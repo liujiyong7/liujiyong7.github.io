@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>乘法分配律 · 点子图乐园</title>
+<!-- 可选：圆润字体，加载失败时自动回退到系统字体 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* ============================================================
+     全局基础样式 & 童趣主题
+     ============================================================ */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --c-a: #475569;   /* 行数 a —— 深灰 */
+    --c-b: #ef4444;   /* 列数 b —— 红 */
+    --c-c: #3b82f6;   /* 列数 c —— 蓝 */
+    --c-d: #22c55e;   /* 列数 d —— 绿 */
+    --c-e: #f59e0b;   /* 第 4 项 —— 黄 */
+    --c-f: #a855f7;   /* 第 5 项 —— 紫 */
+    --ink: #1f2937;
+    --muted: #64748b;
+    --card: #ffffff;
+    --line: #e2e8f0;
+    --split: 30px;    /* 拆开时蓝块平移距离（SVG 用户单位） */
+  }
+
+  body {
+    font-family: 'Baloo 2', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+                 'Comic Sans MS', sans-serif;
+    background:
+      radial-gradient(1200px 500px at 10% -10%, rgba(147,197,253,.55), transparent 60%),
+      radial-gradient(1000px 500px at 100% 0%, rgba(249,168,212,.45), transparent 55%),
+      radial-gradient(900px 600px at 50% 120%, rgba(134,239,172,.45), transparent 55%),
+      linear-gradient(135deg, #eef4ff, #fdf3f9);
+    min-height: 100vh;
+    color: var(--ink);
+    padding: 22px 16px 40px;
+  }
+
+  .wrap { max-width: 1080px; margin: 0 auto; }
+
+  /* ============================================================
+     头部
+     ============================================================ */
+  header { text-align: center; margin-bottom: 18px; }
+  header h1 {
+    font-size: clamp(26px, 4.4vw, 42px);
+    font-weight: 800;
+    letter-spacing: 1px;
+    background: linear-gradient(90deg, #6366f1, #ec4899, #f59e0b);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  header .subtitle { color: var(--muted); margin-top: 6px; font-size: 15px; }
+
+  /* ============================================================
+     关卡 Tab
+     ============================================================ */
+  .tabs {
+    display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 18px;
+  }
+  .tab {
+    border: none; cursor: pointer; padding: 11px 18px; border-radius: 999px;
+    font-size: 16px; font-weight: 700; background: var(--card); color: var(--muted);
+    box-shadow: 0 4px 12px rgba(15,23,42,.07);
+    transition: transform .18s, box-shadow .18s, background .18s, color .18s;
+    font-family: inherit;
+  }
+  .tab:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(15,23,42,.12); }
+  .tab.active {
+    color: #fff;
+    background: linear-gradient(90deg, #6366f1, #8b5cf6);
+    box-shadow: 0 8px 20px rgba(99,102,241,.35);
+  }
+
+  /* ============================================================
+     关卡面板
+     ============================================================ */
+  .level-panel { display: none; }
+  .level-panel.active { display: block; animation: fadeUp .35s ease; }
+
+  .task-hint {
+    background: #fffbeb; border: 2px dashed #fbbf24; border-radius: 16px;
+    padding: 12px 16px; margin-bottom: 14px; color: #92400e;
+    font-size: 15px; font-weight: 600; display: flex; gap: 8px; align-items: center;
+  }
+
+  .level-body {
+    display: grid; grid-template-columns: 280px 1fr; gap: 18px; align-items: start;
+  }
+
+  .controls, .viz {
+    background: var(--card); border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(15,23,42,.08); padding: 18px;
+  }
+  .viz { display: flex; flex-direction: column; gap: 14px; }
+
+  /* ============================================================
+     点子图区域
+     ============================================================ */
+  .matrix-wrap {
+    background: linear-gradient(180deg, #f8fafc, #f1f5f9);
+    border-radius: 16px; padding: 12px; overflow: auto;
+    border: 2px solid var(--line);
+  }
+  .matrix-wrap svg { display: block; width: 100%; height: auto; }
+
+  .dot, .crossed-dot { transform-box: fill-box; transform-origin: center; }
+
+  /* ============================================================
+     公式区域
+     ============================================================ */
+  .formula {
+    background: #f8fafc; border-radius: 16px; padding: 14px 18px; text-align: center;
+    border: 2px solid var(--line); overflow-x: auto;
+  }
+  .eq-num {
+    font-size: clamp(19px, 2.8vw, 28px); font-weight: 700; letter-spacing: .5px;
+    white-space: nowrap; color: var(--ink);
+  }
+  .eq-num .num { font-weight: 800; }
+  .op { color: #94a3b8; font-weight: 700; }
+
+  .side { padding: 3px 10px; border-radius: 10px; display: inline-block;
+          transition: background .3s, transform .3s, box-shadow .3s, opacity .3s; }
+  .eq { margin: 0 6px; }
+
+  /* 合并 / 拆开 的强调状态 */
+  .formula:not(.split) .side-left  { background: #ede9fe; box-shadow: 0 0 0 3px #c4b5fd; }
+  .formula:not(.split) .side-right { opacity: .55; }
+  .formula.split .side-left        { opacity: .5; background: #f1f5f9; transform: scale(.97); }
+  .formula.split .side-right       { background: #fff7ed; box-shadow: 0 0 0 3px #fdba74; }
+
+  /* 减法魔法后，被扣除的 - a×d 部分变淡并划线 */
+  .formula .sub-term { transition: opacity .4s; }
+  .formula.magic-done .sub-term { opacity: .35; text-decoration: line-through; }
+
+  /* ============================================================
+     控制面板
+     ============================================================ */
+  .ctl-title { font-size: 15px; font-weight: 800; color: #334155; margin-bottom: 12px; }
+  .ctl-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; }
+  .ctl-label { font-weight: 700; font-size: 15px; }
+  .stepper { display: flex; align-items: center; gap: 8px; }
+
+  .btn-step {
+    width: 34px; height: 34px; border-radius: 10px; border: none; cursor: pointer;
+    background: #eef2ff; color: #4f46e5; font-size: 20px; font-weight: 800; line-height: 1;
+    transition: transform .15s, background .15s, box-shadow .15s; font-family: inherit;
+  }
+  .btn-step:hover:not(:disabled)  { background: #e0e7ff; transform: scale(1.1); box-shadow: 0 4px 10px rgba(79,70,229,.18); }
+  .btn-step:active:not(:disabled) { transform: scale(.9); }
+  .btn-step:disabled { opacity: .32; cursor: not-allowed; }
+
+  .ctl-value {
+    min-width: 34px; text-align: center; font-size: 22px; font-weight: 800;
+    border-radius: 10px; background: #f1f5f9; padding: 2px 6px;
+  }
+
+  .divider { height: 1px; background: var(--line); margin: 12px 0; }
+  .hint-small { font-size: 13px; color: var(--muted); margin: -4px 0 10px; line-height: 1.4; }
+
+  .term-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .term-chip {
+    width: 16px; height: 16px; border-radius: 50%;
+    border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.12);
+    flex: none;
+  }
+
+  .btn-row { display: flex; gap: 10px; margin-top: 6px; }
+  .btn-mini {
+    flex: 1; padding: 9px 6px; border-radius: 12px; border: none; cursor: pointer;
+    font-weight: 700; font-size: 14px; background: #f0fdf4; color: #16a34a;
+    border: 2px solid #bbf7d0; transition: transform .15s, background .15s; font-family: inherit;
+  }
+  .btn-mini:hover:not(:disabled) { background: #dcfce7; transform: translateY(-1px); }
+  .btn-mini:disabled { opacity: .4; cursor: not-allowed; }
+
+  .btn-big {
+    width: 100%; padding: 13px 14px; border-radius: 14px; border: none; cursor: pointer;
+    font-size: 16px; font-weight: 800; transition: transform .18s, box-shadow .18s;
+    font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .split-btn { background: #eef2ff; color: #4f46e5; border: 2px solid #c7d2fe; }
+  .split-btn.on { background: #ede9fe; color: #7c3aed; border-color: #c4b5fd; }
+  .split-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(79,70,229,.2); }
+
+  .magic-btn { background: linear-gradient(90deg, #f59e0b, #f97316); color: #fff; box-shadow: 0 8px 20px rgba(245,158,11,.4); }
+  .magic-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 24px rgba(245,158,11,.5); }
+  .magic-btn.on { background: linear-gradient(90deg, #10b981, #059669); box-shadow: 0 8px 20px rgba(16,185,129,.4); }
+
+  /* ============================================================
+     动画关键帧
+     ============================================================ */
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  /* 新点子“砰”地弹出 */
+  @keyframes popIn {
+    0%   { transform: scale(0); opacity: 0; }
+    60%  { transform: scale(1.35); opacity: 1; }
+    80%  { transform: scale(.9); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .dot.pop { animation: popIn .5s cubic-bezier(.34,1.56,.64,1) both; }
+
+  /* 蓝块 拆开 / 合并 */
+  @keyframes splitApart { from { transform: translateX(0); } to { transform: translateX(var(--split, 30px)); } }
+  @keyframes mergeBack  { from { transform: translateX(var(--split, 30px)); } to { transform: translateX(0); } }
+  .blue-block.anim-split-apart { animation: splitApart .55s cubic-bezier(.22,1,.36,1) forwards; }
+  .blue-block.anim-merge-back  { animation: mergeBack  .55s cubic-bezier(.22,1,.36,1) forwards; }
+  .blue-block.static-split     { transform: translateX(var(--split, 30px)); }
+
+  /* 打叉点子块 消失 / 恢复（整块连同「− N 列」括号一起淡出） */
+  .crossed-block { transform-box: fill-box; transform-origin: center; }
+  @keyframes vanishFx   { to { opacity: 0; transform: scale(.5); } }
+  @keyframes reappearFx { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: scale(1); } }
+  .crossed-block.vanish   { animation: vanishFx   .75s ease forwards; }
+  .crossed-block.reappear { animation: reappearFx .75s ease forwards; }
+  .crossed-block.hidden   { opacity: 0; transform: scale(.5); }
+
+  /* ============================================================
+     响应式
+     ============================================================ */
+  @media (max-width: 860px) {
+    .level-body { grid-template-columns: 1fr; }
+    .controls { order: 2; }
+    .viz { order: 1; }
+  }
+</style>
+</head>
+<body>
+<!-- ===== 站点统一导航条 ===== -->
+<div style="position:sticky;top:0;z-index:9999;width:max-content;max-width:100%;margin:0 auto 12px;display:flex;align-items:center;gap:8px;padding:7px 9px;background:rgba(255,255,255,.92);border:1px solid rgba(15,23,42,.08);border-radius:999px;box-shadow:0 6px 18px rgba(15,23,42,.16);font:700 14px/1.2 'PingFang SC','Microsoft YaHei',system-ui,sans-serif;">
+  <a href="index.html" style="display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;text-decoration:none;">🏠 首页</a>
+  <span style="display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:999px;background:#f1f5f9;color:#64748b;">🔢 数学 · 乘法分配律</span>
+</div>
+<div class="wrap">
+
+  <header>
+    <h1>🔢 乘法分配律 · 点子图乐园</h1>
+    <div class="subtitle">数形结合——把「外面的数公平分给每一项」看得清清楚楚！</div>
+  </header>
+
+  <!-- 关卡 Tab -->
+  <nav class="tabs" aria-label="关卡切换">
+    <button class="tab active" data-action="switch-level" data-level="1" data-tab="1">🏁 关卡 1 · 基础双拼</button>
+    <button class="tab" data-action="switch-level" data-level="2" data-tab="2">🍢 关卡 2 · 超级串串烧</button>
+    <button class="tab" data-action="switch-level" data-level="3" data-tab="3">🪄 关卡 3 · 消失的魔法</button>
+  </nav>
+
+  <!-- 关卡 1 -->
+  <section class="level-panel active" data-level="1">
+    <div class="task-hint">🧭 任务指引：把红色和蓝色点子拼在一起，再点「拆开」试试——拆成两个长方形后，总数变了吗？</div>
+    <div class="level-body">
+      <aside class="controls" id="controls-1"></aside>
+      <div class="viz">
+        <div class="matrix-wrap" id="matrix-1"></div>
+        <div class="formula" id="formula-1"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 关卡 2 -->
+  <section class="level-panel" data-level="2">
+    <div class="task-hint">🧭 任务指引：点一下「添加一项」，看新点子“砰”地冒出来！括号里不管有几项，外面的数都要公平地乘到每一项上哦。</div>
+    <div class="level-body">
+      <aside class="controls" id="controls-2"></aside>
+      <div class="viz">
+        <div class="matrix-wrap" id="matrix-2"></div>
+        <div class="formula" id="formula-2"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 关卡 3 -->
+  <section class="level-panel" data-level="3">
+    <div class="task-hint">🧭 任务指引：有些点子被施了魔法要消失！先看看打叉的部分，再念咒语「执行减法魔法」，从整体里抠掉一块，还剩多少？</div>
+    <div class="level-body">
+      <aside class="controls" id="controls-3"></aside>
+      <div class="viz">
+        <div class="matrix-wrap" id="matrix-3"></div>
+        <div class="formula" id="formula-3"></div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============================================================
+     1. 状态（单一数据源，驱动整个界面）
+     ============================================================ */
+  const COLORS = {
+    a: '#475569',   // 行数 a —— 深灰
+    b: '#ef4444',   // 列数 b —— 红
+    c: '#3b82f6',   // 列数 c —— 蓝
+    d: '#22c55e',   // 列数 d —— 绿
+    e: '#f59e0b',   // 第 4 项 —— 黄
+    f: '#a855f7'    // 第 5 项 —— 紫
+  };
+
+  // 关卡 2 的动态加数项定义（名称 -> 颜色）
+  const TERM_DEFS = [
+    { name: 'b', color: COLORS.b },
+    { name: 'c', color: COLORS.c },
+    { name: 'd', color: COLORS.d },
+    { name: 'e', color: COLORS.e },
+    { name: 'f', color: COLORS.f }
+  ];
+
+  const state = {
+    level: 1,       // 当前关卡
+    a: 4,           // 行数（3~7）
+    b: 3,           // 红色列（1~5）
+    c: 3,           // 蓝色列（1~5）
+    d: 2,           // 消失列（1~5，且 d <= c）
+    terms: [        // 关卡 2 的加数项（3~5 项）
+      { name: 'b', color: COLORS.b, val: 3 },
+      { name: 'c', color: COLORS.c, val: 2 },
+      { name: 'd', color: COLORS.d, val: 2 }
+    ],
+    split: false,       // 关卡 1：是否拆开
+    magicDone: false,   // 关卡 3：是否已执行减法魔法
+    anim: null          // 一次性动画信号（渲染后清空）
+  };
+
+  /* ============================================================
+     2. 常量与工具函数
+     ============================================================ */
+  const MIN_A = 3, MAX_A = 7;       // 行数范围
+  const MIN_COL = 1, MAX_COL = 5;   // 列数范围
+  const PAD_X = 88;                 // SVG 左右留白（左侧放行数标签）
+  const PAD_BOTTOM = 36;
+  const SPLIT_PX = 30;              // 拆开时蓝块平移量（用户单位）
+  // 点子图垂直布局（各列组大括号的层级）
+  const TOTAL_LABEL_Y = 14;         // 「一共 X 列」文字（baseline，避免顶部被裁）
+  const TOTAL_BRACE_Y = 30;         // 顶部总大括号
+  const GROUP_BRACE_Y = 60;         // 各列组「N 列」大括号
+  const SUB_BRACE_Y = 94;           // 关卡 3 打叉子块「− N 列」大括号
+  const DOTS_TOP_12 = 82;           // 关卡 1/2 点子起始 Y
+  const DOTS_TOP_3 = 110;           // 关卡 3 点子起始 Y（多一行子括号）
+
+  // 根据列数动态决定点子尺寸：各档相近，点子整体更小巧、不忽大忽小
+  function cellFor(totalCols) { return totalCols > 16 ? 30 : totalCols > 10 ? 34 : 38; }
+  function radiusFor(cell)     { return cell === 38 ? 12 : cell === 34 ? 11 : 10; }
+
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+  // 颜色加深（用于描边，让点子更有立体感）
+  function shade(hex, amt) {
+    amt = amt == null ? -18 : amt;
+    const n = parseInt(hex.slice(1), 16);
+    let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    r = clamp(r + amt, 0, 255); g = clamp(g + amt, 0, 255); b = clamp(b + amt, 0, 255);
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+
+  // 上方大括号路径（圆拱形，尖顶朝上）
+  function overbracePath(x0, x1, y0, h) {
+    const mid = (x0 + x1) / 2;
+    return `M ${x0} ${y0} Q ${(x0 + mid) / 2} ${y0 - h}, ${mid} ${y0 - h} Q ${(mid + x1) / 2} ${y0 - h}, ${x1} ${y0}`;
+  }
+  // 左侧大括号路径（圆拱形，尖顶朝右）
+  function leftbracePath(x, y0, y1, h) {
+    const mid = (y0 + y1) / 2;
+    return `M ${x} ${y0} C ${x - h} ${y0}, ${x - h} ${y0 + (y1 - y0) * 0.28}, ${x} ${mid} C ${x - h} ${y0 + (y1 - y0) * 0.72}, ${x - h} ${y1}, ${x} ${y1}`;
+  }
+
+  /* ============================================================
+     3. 数据 -> 图形块的映射
+     ============================================================ */
+  // 每个图形“块”：{ name, color, cols, crossedTail(末尾打叉列数), startCol(起始列) }
+  function getBlocks(level) {
+    if (level === 1) {
+      return [
+        { name: 'b', color: COLORS.b, cols: state.b, crossedTail: 0 },
+        { name: 'c', color: COLORS.c, cols: state.c, crossedTail: 0 }
+      ];
+    }
+    if (level === 2) {
+      return state.terms.map(t => ({ name: t.name, color: t.color, cols: t.val, crossedTail: 0 }));
+    }
+    if (level === 3) {
+      const d = Math.min(state.d, state.c);            // d 不能超过 c
+      return [
+        { name: 'b', color: COLORS.b, cols: state.b, crossedTail: 0 },
+        { name: 'c', color: COLORS.c, cols: state.c, crossedTail: d }       // 蓝色 c 列，末尾 d 列打叉
+      ];
+    }
+    return [];
+  }
+
+  // 顶部大括号上的「共几列」文案
+  function topLabelText(level, totalCols) {
+    if (level === 1) return `一共 ${state.b + state.c} 列`;
+    if (level === 2) return `一共 ${totalCols} 列`;
+    if (level === 3) {
+      const d = Math.min(state.d, state.c);
+      return state.magicDone ? `还剩 ${state.b + state.c - d} 列` : `一共 ${state.b + state.c} 列`;
+    }
+    return '';
+  }
+
+  /* ============================================================
+     4. SVG 元素生成
+     ============================================================ */
+  function plainDot(cx, cy, color, r, dclass) {
+    return `<g transform="translate(${cx},${cy})"><g class="${dclass}">
+      <circle r="${r}" fill="${color}" stroke="${shade(color)}" stroke-width="2"/>
+      <circle r="${r * 0.42}" cx="${-r * 0.28}" cy="${-r * 0.28}" fill="#ffffff" opacity="0.5"/>
+    </g></g>`;
+  }
+
+  function crossedDot(cx, cy, color, r) {
+    return `<g transform="translate(${cx},${cy})"><g class="crossed-dot">
+      <circle r="${r}" fill="${color}" opacity="0.5" stroke="${shade(color)}" stroke-width="2" stroke-dasharray="4 3"/>
+      <circle r="${r}" fill="#94a3b8" opacity="0.32"/>
+      <text x="0" y="0" text-anchor="middle" dominant-baseline="central"
+            font-size="${r * 1.45}" font-weight="900" fill="#dc2626" stroke="#ffffff" stroke-width="1.2">✕</text>
+    </g></g>`;
+  }
+
+  function dashedLine(x, y0, y1, color, w, dash) {
+    return `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y1}" stroke="${color}" stroke-width="${w}"
+                  stroke-dasharray="${dash || '6 5'}" stroke-linecap="round"/>`;
+  }
+
+  // 单个列组的大括号 + 标签（x0/x1 为组内局部坐标，y 为括号基线；minus 时显示「− N 列」）
+  function groupBrace(x0, x1, y, color, cols, minus) {
+    const mid = (x0 + x1) / 2;
+    const h = 14;
+    let s = `<path d="${overbracePath(x0, x1, y, h)}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round"/>`;
+    s += `<line x1="${x0}" y1="${y}" x2="${x0}" y2="${y + 6}" stroke="${color}" stroke-width="2.6" stroke-linecap="round"/>`;
+    s += `<line x1="${x1}" y1="${y}" x2="${x1}" y2="${y + 6}" stroke="${color}" stroke-width="2.6" stroke-linecap="round"/>`;
+    s += `<text x="${mid}" y="${y - h - 8}" text-anchor="middle" font-size="16">`;
+    if (minus) s += `<tspan fill="#64748b" font-weight="700">− </tspan>`;
+    s += `<tspan fill="${color}" font-weight="800">${cols}</tspan>`;
+    s += `<tspan fill="${color}" font-weight="700"> 列</tspan>`;
+    s += `</text>`;
+    return s;
+  }
+
+  /* ============================================================
+     5. 构建点子图 SVG（状态驱动）
+     ============================================================ */
+  function buildMatrix(level) {
+    const a = state.a;
+    const blocks = getBlocks(level);
+    const totalCols = blocks.reduce((s, b) => s + b.cols, 0);
+    const isSplit = level === 1 && state.split;
+    const anim = state.anim;
+
+    const cell = cellFor(totalCols);
+    const r = radiusFor(cell);
+
+    // 垂直布局：关卡 3 多一行「− N 列」子大括号
+    const dotsTop = level === 3 ? DOTS_TOP_3 : DOTS_TOP_12;
+
+    const width = PAD_X + totalCols * cell + (isSplit ? SPLIT_PX : 0) + PAD_X;
+    const height = dotsTop + a * cell + PAD_BOTTOM;
+
+    // 计算每个块的起始列（关卡 1 拆开时蓝块靠 CSS transform 平移，这里不含位移）
+    let cursor = 0;
+    const positioned = blocks.map((blk) => {
+      const startCol = cursor;
+      cursor += blk.cols;
+      return Object.assign({}, blk, { startCol: startCol });
+    });
+
+    const parts = [];
+    const rowTop = dotsTop;
+    const rowBot = dotsTop + a * cell;
+
+    // —— 左侧「N 行」大括号 + 标签 ——
+    const lx = PAD_X - 22;
+    parts.push(`<path d="${leftbracePath(lx, rowTop, rowBot, 16)}" fill="none" stroke="#94a3b8" stroke-width="2.4" stroke-linecap="round"/>`);
+    parts.push(`<text x="${lx - 8}" y="${(rowTop + rowBot) / 2}" text-anchor="end" dominant-baseline="middle"
+                 font-size="15" font-weight="800" fill="${COLORS.a}">${a} 行</text>`);
+
+    // —— 顶部「一共几列」大括号 + 标签 ——
+    const braceX0 = PAD_X;
+    const braceX1 = PAD_X + totalCols * cell + (isSplit ? SPLIT_PX : 0);
+    parts.push(`<path d="${overbracePath(braceX0, braceX1, TOTAL_BRACE_Y, 12)}" fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round"/>`);
+    parts.push(`<text x="${(braceX0 + braceX1) / 2}" y="${TOTAL_LABEL_Y}" text-anchor="middle" font-size="15" font-weight="800" fill="#475569">${topLabelText(level, totalCols)}</text>`);
+
+    // —— 点子块 ——
+    positioned.forEach((blk, bi) => {
+      const originX = PAD_X + blk.startCol * cell;
+      let gclass = 'block';
+
+      if (level === 1 && blk.name === 'c') gclass += ' blue-block';
+
+      // 一次性动画类（关卡 1 蓝块 拆开 / 合并）
+      if (anim && anim.level === level) {
+        if (level === 1 && blk.name === 'c') {
+          if (anim.type === 'split-apart') gclass += ' anim-split-apart';
+          else if (anim.type === 'merge-back') gclass += ' anim-merge-back';
+        }
+      }
+      // 静态状态（无动画，直接落到最终位置）
+      if (level === 1 && blk.name === 'c' && isSplit && !(anim && anim.level === 1)) {
+        gclass += ' static-split';
+      }
+
+      let inner = '';
+      const crossedTail = blk.crossedTail || 0;
+      const normalCols = blk.cols - crossedTail;
+
+      // 正常点子（前 normalCols 列）
+      for (let col = 0; col < normalCols; col++) {
+        const cx = originX + col * cell + cell / 2;
+        for (let row = 0; row < a; row++) {
+          const cy = dotsTop + row * cell + cell / 2;
+          let dclass = 'dot';
+          // 关卡 2：新点子弹出动画
+          if (level === 2 && anim && anim.level === 2 && anim.type === 'pop') {
+            if (anim.termIndex === bi && (anim.col == null || anim.col === col)) dclass += ' pop';
+          }
+          inner += plainDot(cx, cy, blk.color, r, dclass);
+        }
+      }
+
+      // 打叉点子（末尾 crossedTail 列，仅关卡 3）
+      if (crossedTail > 0) {
+        let crossedClass = 'crossed-block';
+        if (anim && anim.level === level) {
+          if (anim.type === 'vanish') crossedClass += ' vanish';
+          else if (anim.type === 'reappear') crossedClass += ' reappear';
+        }
+        if (state.magicDone && !(anim && anim.level === level)) crossedClass += ' hidden';
+
+        let crossedInner = '';
+        for (let col = normalCols; col < blk.cols; col++) {
+          const cx = originX + col * cell + cell / 2;
+          for (let row = 0; row < a; row++) {
+            const cy = dotsTop + row * cell + cell / 2;
+            crossedInner += crossedDot(cx, cy, blk.color, r);
+          }
+        }
+        // 打叉子块的绿色「− N 列」大括号
+        const subX0 = originX + normalCols * cell + cell / 2;
+        const subX1 = originX + (blk.cols - 1) * cell + cell / 2;
+        crossedInner += groupBrace(subX0, subX1, SUB_BRACE_Y, COLORS.d, crossedTail, true);
+        inner += `<g class="${crossedClass}">${crossedInner}</g>`;
+      }
+
+      // 列组「N 列」大括号（关卡 1 蓝块拆开时随块一起滑动）
+      if (blk.cols > 0) {
+        const gx0 = originX + cell / 2;
+        const gx1 = originX + (blk.cols - 1) * cell + cell / 2;
+        inner += groupBrace(gx0, gx1, GROUP_BRACE_Y, blk.color, blk.cols, false);
+      }
+
+      parts.push(`<g class="${gclass}">${inner}</g>`);
+    });
+
+    // —— 分隔虚线 ——
+    if (level === 1) {
+      parts.push(dashedLine(PAD_X + state.b * cell, rowTop, rowBot, '#64748b', 1.8));
+    }
+    if (level === 3) {
+      parts.push(dashedLine(PAD_X + state.b * cell, rowTop, rowBot, '#64748b', 1.8));
+      const d = Math.min(state.d, state.c);
+      if (d > 0 && d < state.c) {
+        // 蓝色列里，正常列与打叉列之间的细分隔线
+        parts.push(dashedLine(PAD_X + (state.b + state.c - d) * cell, rowTop, rowBot, '#94a3b8', 1.4, '4 4'));
+      }
+    }
+
+    return `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="点子图">${parts.join('')}</svg>`;
+  }
+
+  /* ============================================================
+     6. 公式生成
+     ============================================================ */
+  function num(txt, color) { return `<span class="num" style="color:${color}">${txt}</span>`; }
+  function op(txt) { return `<span class="op">${txt}</span>`; }
+
+  function renderFormula(level) {
+    const el = document.getElementById('formula-' + level);
+    const A = num(state.a, COLORS.a), B = num(state.b, COLORS.b),
+          C = num(state.c, COLORS.c), D = num(state.d, COLORS.d);
+    let eqNum = '';
+
+    if (level === 1) {
+      const left  = `${A} ${op('×')} ( ${B} ${op('+')} ${C} )`;
+      const right = `${A} ${op('×')} ${B} ${op('+')} ${A} ${op('×')} ${C}`;
+      eqNum = `<span class="side side-left">${left}</span> <span class="op">=</span> <span class="side side-right">${right}</span>`;
+      el.className = 'formula' + (state.split ? ' split' : '');
+    }
+    else if (level === 2) {
+      const terms = state.terms;
+      let leftInner = num(terms[0].val, terms[0].color);
+      for (let i = 1; i < terms.length; i++) leftInner += ` ${op('+')} ` + num(terms[i].val, terms[i].color);
+      const left = `${A} ${op('×')} ( ${leftInner} )`;
+
+      let right = `${A} ${op('×')} ` + num(terms[0].val, terms[0].color);
+      for (let i = 1; i < terms.length; i++) right += ` ${op('+')} ` + `${A} ${op('×')} ` + num(terms[i].val, terms[i].color);
+
+      eqNum = `<span class="side side-left">${left}</span> <span class="op">=</span> <span class="side side-right">${right}</span>`;
+      el.className = 'formula';
+    }
+    else if (level === 3) {
+      const left  = `${A} ${op('×')} ( ${B} ${op('+')} ${C} <span class="sub-term">${op('−')} ${D}</span> )`;
+      const right = `${A} ${op('×')} ${B} ${op('+')} ${A} ${op('×')} ${C} <span class="sub-term">${op('−')} ${A} ${op('×')} ${D}</span>`;
+      eqNum = `<span class="side side-left">${left}</span> <span class="op">=</span> <span class="side side-right">${right}</span>`;
+      el.className = 'formula' + (state.magicDone ? ' magic-done' : '');
+    }
+
+    el.innerHTML = `<div class="eq-num">${eqNum}</div>`;
+  }
+
+  /* ============================================================
+     7. 控制面板生成
+     ============================================================ */
+  function stepper(key, label, color, value, min, max) {
+    const dec = value <= min;
+    const inc = value >= max;
+    return `
+      <div class="ctl-row">
+        <span class="ctl-label" style="color:${color}">${label}</span>
+        <div class="stepper">
+          <button class="btn-step" data-action="dec" data-key="${key}" ${dec ? 'disabled' : ''} aria-label="减少">−</button>
+          <span class="ctl-value" style="color:${color}">${value}</span>
+          <button class="btn-step" data-action="inc" data-key="${key}" ${inc ? 'disabled' : ''} aria-label="增加">+</button>
+        </div>
+      </div>`;
+  }
+
+  function renderControls1() {
+    document.getElementById('controls-1').innerHTML = `
+      <div class="ctl-title">🕹️ 调整数字</div>
+      ${stepper('a', '行数', COLORS.a, state.a, MIN_A, MAX_A)}
+      ${stepper('b', '红色列', COLORS.b, state.b, MIN_COL, MAX_COL)}
+      ${stepper('c', '蓝色列', COLORS.c, state.c, MIN_COL, MAX_COL)}
+      <div class="divider"></div>
+      <button class="btn-big split-btn ${state.split ? 'on' : ''}" data-action="split">
+        <span>${state.split ? '✂️ 已拆开 · 点击合并' : '🔗 合并中 · 点击拆开'}</span>
+      </button>`;
+  }
+
+  function renderControls2() {
+    const rows = state.terms.map((t, i) => `
+      <div class="term-row">
+        <span class="term-chip" style="background:${t.color}" title="第 ${i + 1} 项"></span>
+        <div class="stepper">
+          <button class="btn-step" data-action="term-dec" data-idx="${i}" ${t.val <= MIN_COL ? 'disabled' : ''}>−</button>
+          <span class="ctl-value" style="color:${t.color}">${t.val}</span>
+          <button class="btn-step" data-action="term-inc" data-idx="${i}" ${t.val >= MAX_COL ? 'disabled' : ''}>+</button>
+        </div>
+      </div>`).join('');
+
+    const canAdd = state.terms.length < 5;
+    const canRemove = state.terms.length > 3;
+
+    document.getElementById('controls-2').innerHTML = `
+      <div class="ctl-title">🕹️ 调整数字</div>
+      ${stepper('a', '行数', COLORS.a, state.a, MIN_A, MAX_A)}
+      <div class="divider"></div>
+      <div>${rows}</div>
+      <div class="btn-row">
+        <button class="btn-mini" data-action="add-term" ${canAdd ? '' : 'disabled'}>➕ 添加一项</button>
+        <button class="btn-mini" data-action="remove-term" ${canRemove ? '' : 'disabled'}>➖ 减少一项</button>
+      </div>`;
+  }
+
+  function renderControls3() {
+    const maxD = Math.min(MAX_COL, state.c);
+    document.getElementById('controls-3').innerHTML = `
+      <div class="ctl-title">🕹️ 调整数字</div>
+      ${stepper('a', '行数', COLORS.a, state.a, MIN_A, MAX_A)}
+      ${stepper('b', '红色列', COLORS.b, state.b, MIN_COL, MAX_COL)}
+      ${stepper('c', '蓝色列', COLORS.c, state.c, MIN_COL, MAX_COL)}
+      ${stepper('d', '消失列', COLORS.d, state.d, MIN_COL, maxD)}
+      <div class="hint-small">💡 消失列不能比蓝色列多哦（从蓝色列里挖掉几列）</div>
+      <div class="divider"></div>
+      <button class="btn-big magic-btn ${state.magicDone ? 'on' : ''}" data-action="magic">
+        <span>${state.magicDone ? '🔄 恢复魔法' : '🪄 执行减法魔法'}</span>
+      </button>`;
+  }
+
+  /* ============================================================
+     8. 主渲染函数（状态 -> 视图）
+     ============================================================ */
+  function render() {
+    // Tab 与面板切换
+    document.querySelectorAll('[data-tab]').forEach(t =>
+      t.classList.toggle('active', +t.dataset.tab === state.level));
+    document.querySelectorAll('.level-panel').forEach(p =>
+      p.classList.toggle('active', +p.dataset.level === state.level));
+
+    renderControls1();
+    renderControls2();
+    renderControls3();
+    renderMatrixInto(1);
+    renderMatrixInto(2);
+    renderMatrixInto(3);
+    renderFormula(1);
+    renderFormula(2);
+    renderFormula(3);
+
+    state.anim = null; // 一次性动画消费完毕
+  }
+
+  function renderMatrixInto(level) {
+    document.getElementById('matrix-' + level).innerHTML = buildMatrix(level);
+  }
+
+  /* ============================================================
+     9. 交互动作（统一修改 state，再触发 render）
+     ============================================================ */
+  function changeValue(key, delta) {
+    if (key === 'a') {
+      state.a = clamp(state.a + delta, MIN_A, MAX_A);
+    } else if (key === 'b') {
+      state.b = clamp(state.b + delta, MIN_COL, MAX_COL);
+    } else if (key === 'c') {
+      state.c = clamp(state.c + delta, MIN_COL, MAX_COL);
+      if (state.d > state.c) state.d = state.c; // 保持 d <= c
+    } else if (key === 'd') {
+      const maxD = Math.min(MAX_COL, state.c);
+      state.d = clamp(state.d + delta, MIN_COL, maxD);
+    }
+    render();
+  }
+
+  function changeTerm(idx, delta) {
+    const t = state.terms[idx];
+    if (!t) return;
+    const nv = clamp(t.val + delta, MIN_COL, MAX_COL);
+    if (nv === t.val) return;
+    t.val = nv;
+    // 增加时让新加入的那一列“砰”地弹出
+    state.anim = delta > 0 ? { level: 2, type: 'pop', termIndex: idx, col: nv - 1 } : null;
+    render();
+  }
+
+  function addTerm() {
+    if (state.terms.length >= 5) return;
+    const def = TERM_DEFS[state.terms.length];
+    state.terms.push({ name: def.name, color: def.color, val: 1 });
+    state.anim = { level: 2, type: 'pop', termIndex: state.terms.length - 1, col: null };
+    render();
+  }
+
+  function removeTerm() {
+    if (state.terms.length <= 3) return;
+    state.terms.pop();
+    render();
+  }
+
+  function toggleSplit() {
+    state.split = !state.split;
+    state.anim = { level: 1, type: state.split ? 'split-apart' : 'merge-back' };
+    render();
+  }
+
+  function toggleMagic() {
+    state.magicDone = !state.magicDone;
+    state.anim = { level: 3, type: state.magicDone ? 'vanish' : 'reappear' };
+    render();
+  }
+
+  function switchLevel(lvl) {
+    state.level = lvl;
+    render();
+  }
+
+  /* ============================================================
+     10. 事件委托（一个监听器处理所有按钮点击）
+     ============================================================ */
+  document.addEventListener('click', function (e) {
+    const el = e.target.closest('[data-action]');
+    if (!el) return;
+    const action = el.dataset.action;
+    switch (action) {
+      case 'inc':          changeValue(el.dataset.key, 1); break;
+      case 'dec':          changeValue(el.dataset.key, -1); break;
+      case 'term-inc':     changeTerm(+el.dataset.idx, 1); break;
+      case 'term-dec':     changeTerm(+el.dataset.idx, -1); break;
+      case 'add-term':     addTerm(); break;
+      case 'remove-term':  removeTerm(); break;
+      case 'split':        toggleSplit(); break;
+      case 'magic':        toggleMagic(); break;
+      case 'switch-level': switchLevel(+el.dataset.level); break;
+    }
+  });
+
+  /* ============================================================
+     11. 初始化
+     ============================================================ */
+  // 让拆开动画的平移量使用统一常量（CSS 变量回退值已设 30px）
+  document.getElementById('matrix-1').style.setProperty('--split', SPLIT_PX + 'px');
+  render();
+})();
+</script>
+</body>
+</html>

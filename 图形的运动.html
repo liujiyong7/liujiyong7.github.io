@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>图形的运动 · 平移·旋转·轴对称</title>
+<style>
+  :root{
+    --bg:#fdf7f2; --card:#ffffff; --ink:#4a4458; --muted:#8a8496;
+    --mint:#a8e6cf; --pink:#ffd3e0; --lav:#d3c4f7; --peach:#ffd9b3; --sky:#a9d9f0; --lemon:#fdeaa8;
+    --ok:#22c55e; --err:#ef4444; --accent:#7c6cf0; --accent2:#5b8def;
+    --shadow:0 6px 20px rgba(120,100,140,.14);
+    --radius:18px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;background:var(--bg);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    color:var(--ink);line-height:1.6;padding:0 0 60px;
+  }
+  header{
+    background:linear-gradient(120deg,#ffe6f0,#e7e9ff 55%,#e0f7ee);
+    padding:20px 22px 14px;text-align:center;border-bottom:3px dashed #e3d9f2;
+  }
+  header h1{margin:0 0 12px;font-size:28px;letter-spacing:2px;color:#5b4bb5}
+  .mode-tabs{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .mode-btn{
+    border:none;cursor:pointer;font-size:19px;font-weight:700;padding:13px 26px;border-radius:999px;
+    background:#fff;color:#7a7288;box-shadow:var(--shadow);transition:.18s;letter-spacing:1px;
+  }
+  .mode-btn.active{background:linear-gradient(120deg,var(--accent),var(--accent2));color:#fff;transform:translateY(-2px)}
+  .mode-btn:active{transform:scale(.96)}
+
+  section{padding:18px 18px 0;max-width:1160px;margin:0 auto}
+  .sub-tabs{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:16px 0 12px}
+  .sub-btn{
+    border:none;cursor:pointer;font-size:17px;font-weight:700;padding:11px 20px;border-radius:14px;
+    background:#fff;color:#7a7288;box-shadow:0 3px 10px rgba(120,100,140,.12);transition:.16s;
+  }
+  .sub-btn.active{background:var(--mint);color:#1f7a4d;outline:3px solid #7fd7ad}
+  .sub-btn:active{transform:scale(.96)}
+
+  .learn-body{display:grid;grid-template-columns:290px 1fr;gap:16px;align-items:start}
+  @media(max-width:880px){.learn-body{grid-template-columns:1fr}}
+  .controls{
+    background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 16px 18px;
+    display:flex;flex-direction:column;gap:14px;
+  }
+  .ctrl-group{border-top:2px dashed #efe7f5;padding-top:12px}
+  .ctrl-group:first-child{border-top:none;padding-top:0}
+  .ctrl-label{font-weight:700;color:#6b6390;font-size:15px;margin-bottom:9px;display:flex;align-items:center;gap:6px}
+  .chip-row{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    border:2px solid #e6def0;background:#fbf8ff;border-radius:12px;padding:9px 13px;cursor:pointer;
+    font-size:15px;font-weight:600;color:#7a7288;transition:.15s;
+  }
+  .chip.active{border-color:var(--accent);background:#efeaff;color:var(--accent);box-shadow:0 3px 8px rgba(124,108,240,.2)}
+  .dpad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,54px);gap:8px;justify-content:center}
+  .dbtn{
+    border:none;border-radius:12px;font-size:22px;font-weight:800;cursor:pointer;background:#fff;
+    box-shadow:0 3px 8px rgba(120,100,140,.16);color:#6b6390;transition:.12s;
+  }
+  .dbtn:active{transform:scale(.9);background:var(--lemon)}
+  .dbtn.up{grid-column:2;grid-row:1}.dbtn.left{grid-column:1;grid-row:2}
+  .dbtn.down{grid-column:2;grid-row:2}.dbtn.right{grid-column:3;grid-row:2}
+  .btn{
+    border:none;border-radius:12px;padding:11px 14px;font-size:16px;font-weight:700;cursor:pointer;
+    transition:.14s;color:#fff;letter-spacing:1px;
+  }
+  .btn:active{transform:scale(.95)}
+  .btn.primary{background:linear-gradient(120deg,var(--accent),var(--accent2))}
+  .btn.success{background:linear-gradient(120deg,#34d399,#16a34a)}
+  .btn.warn{background:linear-gradient(120deg,#fb923c,#f97316)}
+  .btn.soft{background:#efeaff;color:var(--accent)}
+  .btn.ghost{background:#fff;color:#7a7288;box-shadow:0 3px 8px rgba(120,100,140,.16)}
+  .toggle{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:15px;font-weight:600;color:#6b6390;user-select:none}
+  .toggle input{width:20px;height:20px;accent-color:var(--accent);cursor:pointer}
+
+  .stage{
+    background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:10px;
+  }
+  .stage svg{width:100%;height:auto;display:block;border-radius:12px;background:#fffdf9;touch-action:manipulation}
+  .stage svg.grid-cursor{cursor:crosshair}
+
+  .summary-card{
+    background:linear-gradient(120deg,#fffbe9,#eefbf3);border:2px solid #e6dfb8;border-radius:var(--radius);
+    padding:14px 18px;margin-top:16px;font-size:16px;box-shadow:var(--shadow);
+  }
+  .summary-card b{color:#b45309}
+
+  .practice-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:6px 0 12px}
+  .level-nav{display:flex;gap:8px;flex-wrap:wrap}
+  .lv-btn{
+    border:none;cursor:pointer;border-radius:12px;padding:9px 13px;font-size:15px;font-weight:700;
+    background:#fff;color:#7a7288;box-shadow:0 3px 8px rgba(120,100,140,.14);
+  }
+  .lv-btn.active{background:var(--accent);color:#fff}
+  .lv-btn.done{background:var(--mint);color:#1f7a4d}
+  .progress-pill{font-size:14px;font-weight:700;color:#7a7288;background:#fff;border-radius:999px;padding:6px 14px;box-shadow:0 3px 8px rgba(120,100,140,.14)}
+
+  .instruction{
+    background:#f3efff;border-left:6px solid var(--accent);border-radius:12px;padding:12px 15px;margin:0 0 12px;font-size:16px;
+  }
+  .instruction b{color:var(--accent)}
+  .feedback{border-radius:12px;padding:12px 15px;margin:12px 0;font-size:16px;font-weight:600;min-height:20px}
+  .feedback.info{background:#eef6ff;color:#1d4ed8;border:2px solid #bfdbfe}
+  .feedback.ok{background:#ecfdf5;color:#15803d;border:2px solid #86efac}
+  .feedback.err{background:#fef2f2;color:#b91c1c;border:2px solid #fecaca}
+  .practice-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .dir-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .stepper{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:800}
+  .stepper button{width:44px;height:44px;border-radius:12px;border:none;background:#fff;font-size:22px;font-weight:800;box-shadow:0 3px 8px rgba(120,100,140,.16);cursor:pointer}
+  .stepper .val{min-width:44px;text-align:center;color:var(--accent);font-size:22px}
+
+  .modal-mask{position:fixed;inset:0;background:rgba(60,45,90,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  .modal-mask.show{display:flex}
+  .modal{
+    background:#fff;border-radius:22px;max-width:560px;width:100%;padding:26px 28px;box-shadow:0 20px 60px rgba(0,0,0,.3);
+    max-height:88vh;overflow:auto;
+  }
+  .modal h2{margin:0 0 4px;color:#5b4bb5}
+  .modal .sub{color:var(--muted);margin:0 0 14px}
+  .diag-item{display:flex;justify-content:space-between;align-items:center;padding:11px 6px;border-bottom:2px dashed #efe7f5;font-size:16px}
+  .badge{font-weight:800;border-radius:999px;padding:4px 13px;font-size:14px}
+  .badge.master{background:#ecfdf5;color:#15803d}
+  .badge.basic{background:#fff7ed;color:#c2410c}
+  .badge.none{background:#fef2f2;color:#b91c1c}
+  .modal .btn{width:100%;margin-top:16px}
+
+  .note{font-size:13px;color:var(--muted);margin-top:6px}
+</style>
+</head>
+<body>
+<!-- ===== 站点统一导航条 ===== -->
+<div style="position:sticky;top:0;z-index:9999;width:max-content;max-width:100%;margin:0 auto 12px;display:flex;align-items:center;gap:8px;padding:7px 9px;background:rgba(255,255,255,.92);border:1px solid rgba(15,23,42,.08);border-radius:999px;box-shadow:0 6px 18px rgba(15,23,42,.16);font:700 14px/1.2 'PingFang SC','Microsoft YaHei',system-ui,sans-serif;">
+  <a href="index.html" style="display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;text-decoration:none;">🏠 首页</a>
+  <span style="display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:999px;background:#f1f5f9;color:#64748b;">🔢 数学 · 图形的运动</span>
+</div>
+<header>
+  <h1>🔷 图形的运动：平移 · 旋转 · 轴对称</h1>
+  <div class="mode-tabs">
+    <button class="mode-btn active" id="mode-learn" data-action="mode" data-arg="learn">📖 学一学（演示探究）</button>
+    <button class="mode-btn" id="mode-practice" data-action="mode" data-arg="practice">🎯 练一练（闯关验证）</button>
+  </div>
+</header>
+
+<!-- ===================== 学一学 ===================== -->
+<section id="section-learn">
+  <div class="sub-tabs">
+    <button class="sub-btn active" data-action="sub" data-arg="translate">➡️ 平移</button>
+    <button class="sub-btn" data-action="sub" data-arg="rotate">🔄 旋转</button>
+    <button class="sub-btn" data-action="sub" data-arg="symmetry">🦋 轴对称</button>
+  </div>
+
+  <div class="learn-body">
+    <aside class="controls">
+      <!-- 平移控件 -->
+      <div id="panel-translate" class="ctrl-group" style="display:flex;flex-direction:column;gap:14px">
+        <div>
+          <div class="ctrl-label">🧩 选择图形</div>
+          <div class="chip-row">
+            <button class="chip active" data-action="tr-shape" data-arg="triangle">直角三角形</button>
+            <button class="chip" data-action="tr-shape" data-arg="flag">小旗子</button>
+          </div>
+        </div>
+        <div>
+          <div class="ctrl-label">🧭 移动图形（每次 1 格）</div>
+          <div class="dpad">
+            <button class="dbtn up" data-action="tr-move" data-arg="up">↑</button>
+            <button class="dbtn left" data-action="tr-move" data-arg="left">←</button>
+            <button class="dbtn down" data-action="tr-move" data-arg="down">↓</button>
+            <button class="dbtn right" data-action="tr-move" data-arg="right">→</button>
+          </div>
+        </div>
+        <div class="dir-row">
+          <button class="btn ghost" data-action="tr-reset">↺ 重置</button>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="tr-links" checked> 显示对应点连线（A→A′）
+        </label>
+      </div>
+
+      <!-- 旋转控件 -->
+      <div id="panel-rotate" class="ctrl-group" style="display:none;flex-direction:column;gap:14px">
+        <div>
+          <div class="ctrl-label">🧩 选择图形</div>
+          <div class="chip-row">
+            <button class="chip active" data-action="rt-shape" data-arg="triangle">直角三角形</button>
+            <button class="chip" data-action="rt-shape" data-arg="windmill">小风车</button>
+            <button class="chip" data-action="rt-shape" data-arg="flag">小旗子</button>
+          </div>
+        </div>
+        <div>
+          <div class="ctrl-label">📍 旋转中心 O <span style="font-weight:400;color:var(--muted)">（点击方格纸上的格点可设置）</span></div>
+          <button class="btn soft" data-action="rt-reset-center">中心回到图形顶点</button>
+        </div>
+        <div>
+          <div class="ctrl-label">🔁 旋转方向</div>
+          <div class="chip-row">
+            <button class="chip active" data-action="rt-dir" data-arg="cw">顺时针</button>
+            <button class="chip" data-action="rt-dir" data-arg="ccw">逆时针</button>
+          </div>
+        </div>
+        <div>
+          <div class="ctrl-label">⚡ 快捷旋转</div>
+          <div class="dir-row">
+            <button class="btn primary" data-action="rt-rot" data-arg="90">旋转 90°</button>
+            <button class="btn primary" data-action="rt-rot" data-arg="180">旋转 180°</button>
+            <button class="btn primary" data-action="rt-rot" data-arg="270">旋转 270°</button>
+          </div>
+        </div>
+        <div class="dir-row">
+          <button class="btn ghost" data-action="rt-reset">↺ 重置</button>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="rt-arc" checked> 显示旋转轨迹弧线
+        </label>
+      </div>
+
+      <!-- 轴对称控件 -->
+      <div id="panel-symmetry" class="ctrl-group" style="display:none;flex-direction:column;gap:14px">
+        <div>
+          <div class="ctrl-label">🧩 选择图形</div>
+          <div class="chip-row">
+            <button class="chip active" data-action="sy-shape" data-arg="tree">半棵圣诞树</button>
+            <button class="chip" data-action="sy-shape" data-arg="butterfly">半只蝴蝶</button>
+            <button class="chip" data-action="sy-shape" data-arg="polyline">折线多边形</button>
+          </div>
+        </div>
+        <div>
+          <div class="ctrl-label">↔️ 对称轴方向</div>
+          <div class="chip-row">
+            <button class="chip active" data-action="sy-axis" data-arg="vertical">垂直对称轴</button>
+            <button class="chip" data-action="sy-axis" data-arg="horizontal">水平对称轴</button>
+          </div>
+        </div>
+        <div class="dir-row">
+          <button class="btn primary" id="sy-fold-btn" data-action="sy-fold">🪞 沿对称轴对折动画</button>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="sy-ruler" checked> 显示等距标尺（左3格 = 右3格）
+        </label>
+      </div>
+    </aside>
+
+    <main class="stage">
+      <svg id="learn-svg" class="grid-cursor" viewBox="0 0 922 670" preserveAspectRatio="xMidYMid meet"></svg>
+    </main>
+  </div>
+
+  <div class="summary-card" id="learn-summary"></div>
+</section>
+
+<!-- ===================== 练一练 ===================== -->
+<section id="section-practice" hidden>
+  <div class="practice-head">
+    <div class="level-nav">
+      <button class="lv-btn active" data-action="lv" data-arg="1">第1关 找对称轴</button>
+      <button class="lv-btn" data-action="lv" data-arg="2">第2关 补全对称</button>
+      <button class="lv-btn" data-action="lv" data-arg="3">第3关 找旋转中心</button>
+      <button class="lv-btn" data-action="lv" data-arg="4">第4关 平移防坑</button>
+    </div>
+    <span class="progress-pill" id="progress-pill">⭐ 通关 0 / 4</span>
+  </div>
+
+  <div class="instruction" id="practice-instruction"></div>
+
+  <main class="stage">
+    <svg id="practice-svg" class="grid-cursor" viewBox="0 0 922 670" preserveAspectRatio="xMidYMid meet"></svg>
+  </main>
+
+  <div class="feedback info" id="practice-feedback">点一点方格纸上的格点，开始闯关吧！</div>
+  <div class="practice-actions" id="practice-actions"></div>
+</section>
+
+<!-- 结果弹窗 -->
+<div class="modal-mask" id="result-modal">
+  <div class="modal">
+    <h2>🏆 几何小达人诊断单</h2>
+    <p class="sub">你已经完成了全部闯关，来看看自己的掌握情况吧！</p>
+    <div id="diag-list"></div>
+    <button class="btn warn" data-action="modal-close">继续看看</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+   图形的运动（平移·旋转·轴对称）—— 单文件交互式教学与测评
+   ===================================================================== */
+
+/* ------------------------------ 常量 ------------------------------ */
+const COLS = 20, ROWS = 14, CELL = 40;
+const GX0 = 70, GY0 = 52;
+const VIEW_W = 922, VIEW_H = 670;
+
+const X = g => GX0 + g * CELL;
+const Y = g => GY0 + g * CELL;
+
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const PRIME = '\u2032'; // ′
+
+const COLORS = {
+  red:'#ef4444', blue:'#3b82f6', green:'#22c55e', orange:'#f59e0b',
+  purple:'#8b5cf6', pink:'#ec4899', gray:'#94a3b8', dark:'#475569', accent:'#7c6cf0'
+};
+
+/* ------------------------------ 图形 ------------------------------ */
+/* 相对顶点（网格坐标，可含负）。平移/旋转用。 */
+const SHAPES = {
+  triangle:{ label:'直角三角形', color:'#ef4444', verts:[{x:0,y:0},{x:3,y:0},{x:0,y:2}] },
+  flag:{ label:'小旗子', color:'#f59e0b', verts:[{x:0,y:0},{x:0,y:4},{x:3,y:3},{x:1,y:3},{x:1,y:1}] },
+  windmill:{ label:'小风车', color:'#8b5cf6', verts:[
+    {x:0,y:0},{x:3,y:0},{x:1,y:1},{x:0,y:3},{x:-1,y:1},
+    {x:-3,y:0},{x:-1,y:-1},{x:0,y:-3},{x:1,y:-1}
+  ]}
+};
+
+/* 轴对称的半边图形：vertsV 为左半（x≤0，轴边在 x=0）；vertsH 为上半（y≤0，轴边在 y=0）。 */
+const SYM_SHAPES = {
+  tree:{
+    label:'半棵圣诞树', color:'#22c55e',
+    vertsV:[{x:0,y:0},{x:0,y:1},{x:-1,y:1},{x:-1,y:2},{x:-2,y:2},{x:-2,y:3},{x:-3,y:3},{x:-3,y:4},{x:0,y:4}],
+    vertsH:[{x:0,y:0},{x:1,y:0},{x:1,y:-1},{x:2,y:-1},{x:2,y:-2},{x:3,y:-2},{x:3,y:-3},{x:4,y:-3},{x:4,y:0}]
+  },
+  butterfly:{
+    label:'半只蝴蝶', color:'#ec4899',
+    vertsV:[{x:0,y:0},{x:0,y:2},{x:-1,y:2},{x:-3,y:3},{x:-3,y:4},{x:-1,y:4},{x:0,y:4}],
+    vertsH:[{x:0,y:0},{x:2,y:0},{x:2,y:-1},{x:3,y:-3},{x:4,y:-3},{x:4,y:-1},{x:0,y:-4}]
+  },
+  polyline:{
+    label:'折线多边形', color:'#3b82f6',
+    vertsV:[{x:0,y:0},{x:0,y:4},{x:-2,y:4},{x:-3,y:2},{x:-1,y:0}],
+    vertsH:[{x:0,y:0},{x:4,y:0},{x:4,y:-2},{x:2,y:-3},{x:0,y:-1}]
+  }
+};
+
+/* ------------------------------ 状态 ------------------------------ */
+const state = {
+  mode:'learn', // learn | practice
+  learnTab:'translate', // translate | rotate | symmetry
+  tr:{ shape:'triangle', dx:0, dy:0, links:true },
+  rt:{ shape:'triangle', dir:'cw', angle:0, cx:8, cy:6, showArc:true, animating:false, viewAngle:0 },
+  sy:{ shape:'tree', axis:'vertical', ruler:true, folded:false, folding:false, foldT:0 },
+  practice:{
+    level:1,
+    done:{1:false,2:false,3:false,4:false},
+    attempts:{1:0,2:0,3:0,4:0},
+    firstWrong:{1:false,2:false,3:false,4:false},
+    l1:{ selected:null, submitted:false, correct:null, anim:null },
+    l2:{ placed:[null,null,null], current:0, submitted:false, done:false },
+    l3:{ pin:null, submitted:false, correct:null, done:false, animating:false },
+    l4:{ phase:'link', from:null, linked:false, dir:null, count:4, submitted:false, correct:null, done:false }
+  }
+};
+
+/* ------------------------------ 工具函数 ------------------------------ */
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+
+function polyPoints(verts){ return verts.map(v => X(v.x).toFixed(1) + ',' + Y(v.y).toFixed(1)).join(' '); }
+
+function absVerts(verts, bx, by){ return verts.map(v => ({ x:v.x+bx, y:v.y+by })); }
+
+/* 屏幕坐标(y向下)下的旋转。dir='cw' 顺时针 / 'ccw' 逆时针。 */
+function rotateVerts(verts, cx, cy, deg, dir){
+  const rad = deg * Math.PI/180, c = Math.cos(rad), s = Math.sin(rad);
+  return verts.map(p => {
+    const Xd = p.x - cx, Yd = p.y - cy;
+    let nx, ny;
+    if (dir === 'cw'){ nx = Xd*c - Yd*s; ny = Xd*s + Yd*c; }
+    else { nx = Xd*c + Yd*s; ny = -Xd*s + Yd*c; }
+    return { x: cx + nx, y: cy + ny };
+  });
+}
+
+/* 关于直线的反射。line={type:'v'|'h'|'d', c 或 b}。d 表示 y=x+b。 */
+function reflectPt(p, line){
+  if (line.type === 'v') return { x: 2*line.c - p.x, y: p.y };
+  if (line.type === 'h') return { x: p.x, y: 2*line.c - p.y };
+  if (line.type === 'd'){ const b = line.b; return { x: p.y - b, y: p.x + b }; }
+  return { x:p.x, y:p.y };
+}
+
+function lerp(a,b,t){ return a + (b-a)*t; }
+function lerpPt(a,b,t){ return { x: lerp(a.x,b.x,t), y: lerp(a.y,b.y,t) }; }
+
+function bbox(verts){
+  let minx=1e9,miny=1e9,maxx=-1e9,maxy=-1e9;
+  verts.forEach(p=>{ minx=Math.min(minx,p.x);maxx=Math.max(maxx,p.x);miny=Math.min(miny,p.y);maxy=Math.max(maxy,p.y); });
+  return {minx,miny,maxx,maxy};
+}
+
+/* ------------------------------ SVG 片段 ------------------------------ */
+function defsSvg(){
+  const cols = { red:'#ef4444', blue:'#3b82f6', green:'#22c55e', purple:'#8b5cf6', gray:'#64748b', orange:'#f59e0b', accent:'#7c6cf0' };
+  let s = '<defs>';
+  for (const k in cols){
+    s += `<marker id="m-${k}" markerWidth="10" markerHeight="10" refX="8" refY="3.5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,3.5 L0,7 z" fill="${cols[k]}"/></marker>`;
+  }
+  s += '</defs>';
+  return s;
+}
+
+function gridSvg(){
+  let s = '';
+  for (let i=0;i<=COLS;i++) s += `<line x1="${X(i)}" y1="${Y(0)}" x2="${X(i)}" y2="${Y(ROWS)}" class="grid-line" stroke="#e6e0ee" stroke-width="1"/>`;
+  for (let j=0;j<=ROWS;j++) s += `<line x1="${X(0)}" y1="${Y(j)}" x2="${X(COLS)}" y2="${Y(j)}" class="grid-line" stroke="#e6e0ee" stroke-width="1"/>`;
+  // 坐标标签：列 0..20（下），行 0..14（左，自下而上）
+  for (let i=0;i<=COLS;i++) s += `<text x="${X(i)}" y="${Y(ROWS)+20}" class="axis-label" font-size="12" fill="#b3acc4" text-anchor="middle">${i}</text>`;
+  for (let j=0;j<=ROWS;j++) s += `<text x="${X(0)-12}" y="${Y(j)+4}" class="axis-label" font-size="12" fill="#b3acc4" text-anchor="end">${ROWS-j}</text>`;
+  s += `<rect x="${X(0)}" y="${Y(0)}" width="${COLS*CELL}" height="${ROWS*CELL}" fill="none" stroke="#c9bde0" stroke-width="2"/>`;
+  return s;
+}
+
+function shapePath(verts, cls, extra){
+  return `<polygon points="${polyPoints(verts)}" class="${cls}" ${extra||''}/>`;
+}
+function shapeOutline(verts, cls, extra){
+  return `<polygon points="${polyPoints(verts)}" fill="none" class="${cls}" ${extra||''}/>`;
+}
+
+function vertexMark(x,y,label,color,prime){
+  const lx = X(x)+11, ly = Y(y)-10;
+  return `<g class="vmark">
+    <circle cx="${X(x)}" cy="${Y(y)}" r="6.5" fill="${color}" stroke="#fff" stroke-width="2"/>
+    <text x="${lx}" y="${ly}" font-size="14" font-weight="800" fill="${color}" stroke="#fff" stroke-width="3" paint-order="stroke">${label}${prime?PRIME:''}</text>
+  </g>`;
+}
+
+function arrowLine(x0,y0,x1,y1,color){
+  const id = { '#ef4444':'red','#3b82f6':'blue','#22c55e':'green','#8b5cf6':'purple','#64748b':'gray','#f59e0b':'orange','#7c6cf0':'accent' }[color] || 'gray';
+  return `<line x1="${X(x0)}" y1="${Y(y0)}" x2="${X(x1)}" y2="${Y(y1)}" stroke="${color}" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#m-${id})"/>`;
+}
+
+function arcPx(cx,cy,p0,p1,deg,dir){
+  const rpx = Math.hypot(X(p0.x)-X(cx), Y(p0.y)-Y(cy));
+  const large = deg > 180 ? 1 : 0;
+  const sweep = dir === 'cw' ? 1 : 0;
+  return `M ${X(p0.x)} ${Y(p0.y)} A ${rpx} ${rpx} 0 ${large} ${sweep} ${X(p1.x)} ${Y(p1.y)}`;
+}
+
+function rightAngleMark(x,y,orient){
+  /* orient: 'v' 竖直轴(在格点右侧画小方角) / 'h' 水平轴(在格点下方画小方角) */
+  const s = 7;
+  let d;
+  if (orient === 'v') d = `M ${x} ${y-s} L ${x} ${y} L ${x+s} ${y}`;
+  else d = `M ${x-s} ${y} L ${x} ${y} L ${x} ${y+s}`;
+  return `<path d="${d}" fill="none" stroke="#7c6cf0" stroke-width="2"/>`;
+}
+
+function dashedAxis(type, c){
+  if (type === 'v') return `<line x1="${X(c)}" y1="${Y(0)}" x2="${X(c)}" y2="${Y(ROWS)}" stroke="#7c6cf0" stroke-width="3" stroke-dasharray="10 7"/>`;
+  return `<line x1="${X(0)}" y1="${Y(c)}" x2="${X(COLS)}" y2="${Y(c)}" stroke="#7c6cf0" stroke-width="3" stroke-dasharray="10 7"/>`;
+}
+
+function centerPin(x,y,color){
+  return `<g>
+    <circle cx="${X(x)}" cy="${Y(y)}" r="8" fill="${color||'#7c6cf0'}" stroke="#fff" stroke-width="2.5"/>
+    <circle cx="${X(x)}" cy="${Y(y)}" r="2.6" fill="#fff"/>
+    <text x="${X(x)}" y="${Y(y)-13}" font-size="15" font-weight="800" fill="#7c6cf0" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">O</text>
+  </g>`;
+}
+
+/* ------------------------------ 学一学渲染 ------------------------------ */
+function learnSummary(){
+  const t = state.learnTab;
+  const el = document.getElementById('learn-summary');
+  if (t === 'translate'){
+    el.innerHTML = '<b>📐 平移规律：</b>图形的大小和形状都不变，只有位置发生变化；图形上的每一个点都沿着<b>同样的方向</b>移动了<b>同样多的格数</b>。数格数时要数<b>对应点走了几格</b>，不要数中间的空白哦。';
+  } else if (t === 'rotate'){
+    el.innerHTML = '<b>🔄 旋转规律：</b>图形绕着一个固定的点（<b>旋转中心 O</b>）转动；旋转前后图形的大小和形状不变，只是方向变了；<b>对应点到旋转中心 O 的距离始终相等</b>。';
+  } else {
+    el.innerHTML = '<b>🦋 轴对称规律：</b>沿对称轴对折，两边能够<b>完全重合</b>；<b>对称点到对称轴的距离相等</b>（左3格 = 右3格，上2格 = 下2格）。';
+  }
+}
+
+function renderTranslate(){
+  const sh = SHAPES[state.tr.shape];
+  const bx = 5, by = 5;
+  const orig = absVerts(sh.verts, bx, by);
+  const moved = absVerts(sh.verts, bx + state.tr.dx, by + state.tr.dy);
+
+  let s = defsSvg() + gridSvg();
+  // 原图（半透明虚线）
+  s += shapeOutline(orig, 'orig-shape', `stroke="${sh.color}" stroke-width="3" stroke-dasharray="7 6" fill="${sh.color}" fill-opacity="0.12"`);
+  // 新图（实线高亮）
+  s += shapePath(moved, 'moved-shape', `fill="${sh.color}" fill-opacity="0.85" stroke="${sh.color}" stroke-width="3"`);
+
+  // 顶点标注
+  orig.forEach((p,i) => { s += vertexMark(p.x,p.y, LETTERS[i], COLORS.dark, false); });
+  moved.forEach((p,i) => { s += vertexMark(p.x,p.y, LETTERS[i], sh.color, true); });
+
+  // 对应点连线
+  if (state.tr.links && (state.tr.dx !== 0 || state.tr.dy !== 0)){
+    orig.forEach((p,i) => {
+      const q = moved[i];
+      s += arrowLine(p.x,p.y,q.x,q.y, sh.color);
+    });
+    // 移动格数标注（放在最上方顶点箭头附近）
+    const parts = [];
+    if (state.tr.dx > 0) parts.push('向右 ' + state.tr.dx + ' 格');
+    if (state.tr.dx < 0) parts.push('向左 ' + (-state.tr.dx) + ' 格');
+    if (state.tr.dy > 0) parts.push('向下 ' + state.tr.dy + ' 格');
+    if (state.tr.dy < 0) parts.push('向上 ' + (-state.tr.dy) + ' 格');
+    if (parts.length){
+      const txt = parts.join('，');
+      const top = moved.reduce((a,b)=> (b.y < a.y ? b : a), moved[0]);
+      s += `<g><rect x="${X(top.x)-52}" y="${Y(top.y)-46}" width="150" height="30" rx="8" fill="#fffbe9" stroke="#e6dfb8"/>
+        <text x="${X(top.x)+23}" y="${Y(top.y)-26}" font-size="15" font-weight="800" fill="#b45309" text-anchor="middle">${txt}</text></g>`;
+    }
+  }
+  document.getElementById('learn-svg').innerHTML = s;
+  appendHover(document.getElementById('learn-svg'));
+}
+
+function renderRotate(){
+  const sh = SHAPES[state.rt.shape];
+  const bx = state.rt.shape === 'windmill' ? 10 : 8, by = state.rt.shape === 'windmill' ? 7 : 6;
+  const orig = absVerts(sh.verts, bx, by);
+  const deg = state.rt.animating ? state.rt.viewAngle : state.rt.angle;
+  const rot = rotateVerts(orig, state.rt.cx, state.rt.cy, deg, state.rt.dir);
+
+  let s = defsSvg() + gridSvg();
+  // 原图（虚线参照）
+  s += shapeOutline(orig, 'orig-shape', `stroke="#cbd5e1" stroke-width="2.5" stroke-dasharray="7 6" fill="${sh.color}" fill-opacity="0.10"`);
+  // 旋转后的图
+  s += shapePath(rot, 'rot-shape', `fill="${sh.color}" fill-opacity="0.8" stroke="${sh.color}" stroke-width="3"`);
+
+  // 旋转中心
+  s += centerPin(state.rt.cx, state.rt.cy);
+
+  // 顶点标注
+  orig.forEach((p,i) => { s += vertexMark(p.x,p.y, LETTERS[i], COLORS.gray, false); });
+  rot.forEach((p,i) => { s += vertexMark(p.x,p.y, LETTERS[i], sh.color, true); });
+
+  // 轨迹弧线
+  if (state.rt.showArc && deg !== 0){
+    // 关键顶点：离中心最远的顶点
+    let ki = 0, kd = -1;
+    orig.forEach((p,i)=>{ const d = Math.hypot(p.x-state.rt.cx, p.y-state.rt.cy); if (d>kd){ kd=d; ki=i; } });
+    const p0 = orig[ki], p1 = rot[ki];
+    // 半径虚线
+    s += `<line x1="${X(state.rt.cx)}" y1="${Y(state.rt.cy)}" x2="${X(p0.x)}" y2="${Y(p0.y)}" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 4"/>`;
+    s += `<line x1="${X(state.rt.cx)}" y1="${Y(state.rt.cy)}" x2="${X(p1.x)}" y2="${Y(p1.y)}" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 4"/>`;
+    // 弧线
+    const adeg = ((deg % 360) + 360) % 360;
+    if (adeg !== 0){
+      s += `<path d="${arcPx(state.rt.cx,state.rt.cy,p0,p1,adeg,state.rt.dir)}" fill="none" stroke="#7c6cf0" stroke-width="3" marker-end="url(#m-accent)"/>`;
+      // 角度标注
+      const mid = rotateVerts([p0], state.rt.cx, state.rt.cy, adeg/2, state.rt.dir)[0];
+      const dx = mid.x - state.rt.cx, dy = mid.y - state.rt.cy;
+      const len = Math.hypot(dx,dy) || 1;
+      const lx = X(mid.x) + dx/len*24, ly = Y(mid.y) + dy/len*24;
+      s += `<text x="${lx}" y="${ly}" font-size="15" font-weight="800" fill="#7c6cf0" text-anchor="middle">${adeg}°</text>`;
+    }
+  }
+  document.getElementById('learn-svg').innerHTML = s;
+  appendHover(document.getElementById('learn-svg'));
+}
+
+function renderSymmetry(){
+  const sh = SYM_SHAPES[state.sy.shape];
+  const axis = state.sy.axis;
+  const AX = 10, AY = 7;
+  const verts = axis === 'vertical' ? sh.vertsV : sh.vertsH;
+  const base = axis === 'vertical' ? {x:AX, y:5} : {x:8, y:AY};
+  const orig = absVerts(verts, base.x, base.y);
+  const mirror = orig.map(p => axis === 'vertical' ? {x: 2*AX - p.x, y:p.y} : {x:p.x, y:2*AY - p.y});
+
+  let s = defsSvg() + gridSvg();
+  s += dashedAxis(axis, axis === 'vertical' ? AX : AY);
+  s += `<text x="${axis==='vertical'?X(AX)+8:470}" y="${axis==='vertical'?Y(0)-10:Y(AY)-12}" font-size="14" font-weight="800" fill="#7c6cf0" ${axis==='vertical'?'text-anchor="start"':'text-anchor="middle"'}>对称轴</text>`;
+
+  // 目标镜像（半透明虚线提示）
+  s += shapeOutline(mirror, 'mirror-shape', `stroke="${sh.color}" stroke-width="2.5" stroke-dasharray="6 5" fill="${sh.color}" fill-opacity="0.12"`);
+
+  // 可对折的原图（通过 rAF 驱动的缩放实现「压扁→翻到另一侧」的对折动画）
+  const sc = 1 - 2 * state.sy.foldT; // foldT: 0=未折 → 1=已折
+  const foldOrigin = axis === 'vertical' ? `${X(AX)}px 0px` : `0px ${Y(AY)}px`;
+  const foldTransform = axis === 'vertical' ? `scaleX(${sc})` : `scaleY(${sc})`;
+  s += `<g class="foldable" style="transform-box:view-box;transform-origin:${foldOrigin};transform:${foldTransform}">
+    ${shapePath(orig, 'half-shape', `fill="${sh.color}" fill-opacity="0.85" stroke="${sh.color}" stroke-width="3"`)}
+  </g>`;
+
+  // 顶点标注（原图 + 镜像）
+  orig.forEach((p,i) => { s += vertexMark(p.x,p.y, LETTERS[i], sh.color, false); });
+  mirror.forEach((p,i) => { s += vertexMark(p.x,p.y, LETTERS[i], sh.color, true); });
+
+  // 等距标尺：选离轴最远的顶点做示例
+  if (state.sy.ruler){
+    let ki = 0, kd = -1;
+    orig.forEach((p,i)=>{
+      const d = axis === 'vertical' ? Math.abs(p.x - AX) : Math.abs(p.y - AY);
+      if (d > kd){ kd = d; ki = i; }
+    });
+    const p = orig[ki], q = mirror[ki];
+    s += `<line x1="${X(p.x)}" y1="${Y(p.y)}" x2="${X(q.x)}" y2="${Y(q.y)}" stroke="#7c6cf0" stroke-width="2.5" stroke-dasharray="5 5"/>`;
+    if (axis === 'vertical'){
+      s += rightAngleMark(X(AX), Y(p.y), 'v');
+      const mx = (X(p.x)+X(q.x))/2, my = Y(p.y) - 16;
+      s += `<g><rect x="${mx-58}" y="${my-16}" width="116" height="26" rx="8" fill="#efeaff" stroke="#c9b8f7"/>
+        <text x="${mx}" y="${my+2}" font-size="14" font-weight="800" fill="#5b4bb5" text-anchor="middle">左${kd}格 = 右${kd}格</text></g>`;
+    } else {
+      s += rightAngleMark(X(p.x), Y(AY), 'h');
+      const my = (Y(p.y)+Y(q.y))/2, mx = X(p.x) + 16;
+      s += `<g><rect x="${mx}" y="${my-13}" width="116" height="26" rx="8" fill="#efeaff" stroke="#c9b8f7"/>
+        <text x="${mx+58}" y="${my+5}" font-size="14" font-weight="800" fill="#5b4bb5" text-anchor="middle">上${kd}格 = 下${kd}格</text></g>`;
+    }
+  }
+
+  document.getElementById('learn-svg').innerHTML = s;
+  appendHover(document.getElementById('learn-svg'));
+}
+
+/* ------------------------------ 练一练渲染 ------------------------------ */
+const LV_TITLES = {1:'第1关 · 寻找对称轴', 2:'第2关 · 补全轴对称图形', 3:'第3关 · 寻找旋转中心', 4:'第4关 · 平移距离防坑'};
+
+/* —— 第1关：等腰梯形 + 4条虚线 —— */
+const L1 = {
+  trap: [{x:7,y:4},{x:13,y:4},{x:15,y:8},{x:5,y:8}],
+  lines: [
+    { id:'A', type:'v', c:10, correct:true },
+    { id:'B', type:'h', c:6, correct:false },
+    { id:'C', type:'d', b:-2, correct:false },
+    { id:'D', type:'v', c:12, correct:false }
+  ]
+};
+
+function renderL1(){
+  const l1 = state.practice.l1;
+  let s = defsSvg() + gridSvg();
+  // 梯形
+  s += shapePath(L1.trap, 'l1-trap', `fill="#a8e6cf" fill-opacity="0.85" stroke="#16a34a" stroke-width="3"`);
+  // 4条候选虚线
+  L1.lines.forEach(L=>{
+    const sel = l1.selected === L.id;
+    const col = sel ? '#ef4444' : '#94a3b8';
+    let lineStr;
+    if (L.type==='v') lineStr = `<line x1="${X(L.c)}" y1="${Y(0)}" x2="${X(L.c)}" y2="${Y(ROWS)}" stroke="${col}" stroke-width="${sel?4:3}" stroke-dasharray="${sel?'8 6':'12 8'}" data-line="${L.id}" style="cursor:pointer"/>`;
+    else if (L.type==='h') lineStr = `<line x1="${X(0)}" y1="${Y(L.c)}" x2="${X(COLS)}" y2="${Y(L.c)}" stroke="${col}" stroke-width="${sel?4:3}" stroke-dasharray="${sel?'8 6':'12 8'}" data-line="${L.id}" style="cursor:pointer"/>`;
+    else lineStr = `<line x1="${X(0)}" y1="${Y(L.b)}" x2="${X(COLS)}" y2="${Y(COLS+L.b)}" stroke="${col}" stroke-width="${sel?4:3}" stroke-dasharray="${sel?'8 6':'12 8'}" data-line="${L.id}" style="cursor:pointer"/>`;
+    // 加宽透明点击区
+    const hit = `<line x1="${L.type==='v'?X(L.c):X(0)}" y1="${L.type==='h'?Y(L.c):Y(0)}" x2="${L.type==='v'?X(L.c):X(COLS)}" y2="${L.type==='h'?Y(L.c):Y(ROWS)}" stroke="transparent" stroke-width="22" data-line="${L.id}" style="cursor:pointer"/>`;
+    s += hit + lineStr;
+    // 字母标签
+    let lx, ly;
+    if (L.type==='v'){ lx = X(L.c)+8; ly = Y(0)-10; }
+    else if (L.type==='h'){ lx = X(COLS)-8; ly = Y(L.c)-10; }
+    else { lx = X(COLS)-8; ly = Y(COLS+L.b)-10; }
+    s += `<text x="${lx}" y="${ly}" font-size="16" font-weight="800" fill="${sel?'#ef4444':'#64748b'}" text-anchor="${L.type==='v'?'start':'end'}">线 ${L.id}</text>`;
+  });
+
+  // 若已提交：画折叠后的镜像副本
+  if (l1.submitted && l1.selected){
+    const line = L1.lines.find(L=>L.id===l1.selected);
+    const refl = L1.trap.map(p => reflectPt(p, line));
+    if (l1.correct){
+      s += shapeOutline(refl, 'l1-refl', `stroke="#22c55e" stroke-width="4" stroke-dasharray="8 5" fill="#22c55e" fill-opacity="0.25"`);
+    } else {
+      s += shapeOutline(refl, 'l1-refl', `stroke="#ef4444" stroke-width="4" stroke-dasharray="8 5" fill="#ef4444" fill-opacity="0.22"`);
+    }
+  }
+  document.getElementById('practice-svg').innerHTML = s;
+  appendHover(document.getElementById('practice-svg'));
+}
+
+/* —— 第2关 —— */
+const L2 = {
+  axis: 9,
+  pts: [ {x:4,y:3,label:'A'}, {x:6,y:6,label:'B'}, {x:3,y:8,label:'C'} ]
+};
+
+function renderL2(){
+  const l2 = state.practice.l2;
+  let s = defsSvg() + gridSvg();
+  s += dashedAxis('v', L2.axis);
+  s += `<text x="${X(L2.axis)+8}" y="${Y(0)-10}" font-size="14" font-weight="800" fill="#7c6cf0">对称轴</text>`;
+
+  // 原图三点 + 连线成三角形
+  const tri = L2.pts;
+  s += `<polygon points="${tri.map(p=>X(p.x)+','+Y(p.y)).join(' ')}" fill="#ffd3e0" fill-opacity="0.8" stroke="#ec4899" stroke-width="3"/>`;
+  tri.forEach(p=>{ s += vertexMark(p.x,p.y, p.label, '#ec4899', false); });
+
+  // 学生已放的点
+  l2.placed.forEach((q,i)=>{
+    if (q){
+      const ok = Math.abs(q.x - (2*L2.axis - tri[i].x)) < 0.01 && Math.abs(q.y - tri[i].y) < 0.01;
+      const col = ok ? '#22c55e' : '#ef4444';
+      s += vertexMark(q.x,q.y, tri[i].label, col, true);
+      // 对称连线
+      s += `<line x1="${X(tri[i].x)}" y1="${Y(tri[i].y)}" x2="${X(q.x)}" y2="${Y(q.y)}" stroke="${col}" stroke-width="2.5" stroke-dasharray="5 5"/>`;
+    }
+  });
+
+  // 全部放对后，补全图形（镜像三角形）
+  if (l2.done){
+    const mir = L2.pts.map(p=>({x:2*L2.axis-p.x, y:p.y}));
+    s += `<polygon points="${mir.map(p=>X(p.x)+','+Y(p.y)).join(' ')}" fill="#ffd3e0" fill-opacity="0.8" stroke="#ec4899" stroke-width="3"/>`;
+  }
+
+  // 当前待放置点高亮提示
+  if (!l2.done && l2.current < 3){
+    const target = L2.pts[l2.current];
+    const gx = 2*L2.axis - target.x, gy = target.y;
+    s += `<circle cx="${X(gx)}" cy="${Y(gy)}" r="10" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="4 3">
+      <animate attributeName="r" values="8;13;8" dur="1.2s" repeatCount="indefinite"/>
+    </circle>`;
+  }
+  document.getElementById('practice-svg').innerHTML = s;
+  appendHover(document.getElementById('practice-svg'));
+}
+
+/* —— 第3关 —— */
+const L3 = {
+  orig: [{x:5,y:5},{x:8,y:5},{x:5,y:3}],
+  O: {x:5,y:5},
+  target: [{x:5,y:5},{x:5,y:8},{x:7,y:5}]
+};
+
+function renderL3(){
+  const l3 = state.practice.l3;
+  let s = defsSvg() + gridSvg();
+
+  // 原图（灰虚线）
+  s += shapeOutline(L3.orig, 'l3-orig', `stroke="#94a3b8" stroke-width="3" stroke-dasharray="7 6" fill="#94a3b8" fill-opacity="0.12"`);
+  // 目标图（绿实线）
+  s += shapePath(L3.target, 'l3-target', `fill="#a8e6cf" fill-opacity="0.85" stroke="#16a34a" stroke-width="3"`);
+
+  // 学生图钉
+  if (l3.pin){ s += centerPin(l3.pin.x, l3.pin.y, '#f97316'); }
+
+  // 提交后播放旋转动画的结果
+  if (l3.submitted && l3.correct !== null){
+    if (l3.correct){
+      // 正确：画对应点连线到旋转中心
+      s += shapePath(L3.target, 'l3-target', `fill="#a8e6cf" fill-opacity="0.85" stroke="#16a34a" stroke-width="3"`);
+      L3.orig.forEach((p,i)=>{
+        s += `<line x1="${X(l3.pin.x)}" y1="${Y(l3.pin.y)}" x2="${X(p.x)}" y2="${Y(p.y)}" stroke="#7c6cf0" stroke-width="2" stroke-dasharray="4 4"/>`;
+        s += `<line x1="${X(l3.pin.x)}" y1="${Y(l3.pin.y)}" x2="${X(L3.target[i].x)}" y2="${Y(L3.target[i].y)}" stroke="#7c6cf0" stroke-width="2" stroke-dasharray="4 4"/>`;
+      });
+    } else {
+      // 错误：画出转偏的结果
+      const wrong = rotateVerts(L3.orig, l3.pin.x, l3.pin.y, 90, 'cw');
+      s += shapeOutline(wrong, 'l3-wrong', `stroke="#ef4444" stroke-width="3.5" stroke-dasharray="8 5" fill="#ef4444" fill-opacity="0.15"`);
+    }
+  }
+  document.getElementById('practice-svg').innerHTML = s;
+  appendHover(document.getElementById('practice-svg'));
+}
+
+/* —— 第4关 —— */
+const L4 = {
+  orig: [{x:3,y:4,label:'A'},{x:5,y:4,label:'B'},{x:3,y:6,label:'C'}],
+  moved: [{x:7,y:4,label:'A'},{x:9,y:4,label:'B'},{x:7,y:6,label:'C'}],
+  dx: 4, dy: 0
+};
+
+function renderL4(){
+  const l4 = state.practice.l4;
+  let s = defsSvg() + gridSvg();
+
+  // 原图 + 平移后
+  s += shapeOutline(L4.orig, 'l4-orig', `stroke="#94a3b8" stroke-width="3" stroke-dasharray="7 6" fill="#94a3b8" fill-opacity="0.12"`);
+  s += shapePath(L4.moved, 'l4-moved', `fill="#a9d9f0" fill-opacity="0.85" stroke="#3b82f6" stroke-width="3"`);
+
+  L4.orig.forEach(p=>{ s += vertexMark(p.x,p.y,p.label,'#64748b',false); });
+  L4.moved.forEach(p=>{ s += vertexMark(p.x,p.y,p.label,'#3b82f6',true); });
+
+  // 已连接的对应点连线
+  if (l4.linked){
+    const i0 = L4.orig.findIndex(p=>p.label===l4.from);
+    if (i0 >= 0){
+      const p = L4.orig[i0], q = L4.moved[i0];
+      s += arrowLine(p.x,p.y,q.x,q.y,'#7c6cf0');
+      const mx = (X(p.x)+X(q.x))/2, my = Y(p.y) - 18;
+      s += `<g><rect x="${mx-30}" y="${my-15}" width="60" height="25" rx="8" fill="#efeaff" stroke="#c9b8f7"/>
+        <text x="${mx}" y="${my+2}" font-size="14" font-weight="800" fill="#5b4bb5" text-anchor="middle">${Math.abs(L4.dx)+Math.abs(L4.dy)} 格</text></g>`;
+    }
+  }
+
+  // 提交后显示正确/错误连线
+  if (l4.submitted){
+    const ok = l4.dir === '右' && l4.count === 4;
+    const col = ok ? '#22c55e' : '#ef4444';
+    L4.orig.forEach((p,i)=>{
+      s += `<line x1="${X(p.x)}" y1="${Y(p.y)}" x2="${X(L4.moved[i].x)}" y2="${Y(L4.moved[i].y)}" stroke="${col}" stroke-width="3" stroke-dasharray="6 5" marker-end="url(#${ok?'m-green':'m-red'})"/>`;
+    });
+  }
+  document.getElementById('practice-svg').innerHTML = s;
+  appendHover(document.getElementById('practice-svg'));
+}
+
+/* ------------------------------ 练一练指令与按钮 ------------------------------ */
+function practiceInstruction(){
+  const lv = state.practice.level;
+  const el = document.getElementById('practice-instruction');
+  if (lv === 1){
+    el.innerHTML = '🎯 <b>找出这个图形的对称轴！</b>下面有 4 条虚线（线 A、B、C、D），点击你认为的对称轴，再点「提交」。选对的话，图形沿这条线对折会<b>完全重合</b>哦。';
+  } else if (lv === 2){
+    el.innerHTML = '🎯 <b>补全轴对称图形。</b>对称轴已经画好了。请按顺序在对称轴<b>另一侧</b>点击格点，找出 A′、B′、C′ 三个对称点（会自动连线）。记住：<b>对称点到对称轴的距离要相等</b>。';
+  } else if (lv === 3){
+    el.innerHTML = '🎯 <b>找出旋转中心 O。</b>绿色图形是灰色图形<b>顺时针旋转 90°</b>得到的。请点击格点放置「图钉」，找出旋转中心，再点「提交」。';
+  } else {
+    el.innerHTML = '🎯 <b>平移距离防坑题。</b>蓝色图形是灰色图形平移得到的。① 先点击原图上的一个点，再点击平移后<b>对应的点</b>；② 再选择平移的<b>方向和格数</b>。注意：格数要从<b>对应点</b>数起！';
+  }
+}
+
+function practiceActions(){
+  const lv = state.practice.level;
+  const st = state.practice;
+  const el = document.getElementById('practice-actions');
+  let html = '';
+
+  if (lv === 1){
+    if (!st.l1.submitted){
+      html += `<button class="btn primary" data-action="l1-submit">✅ 提交</button>`;
+    } else {
+      if (st.l1.correct){
+        html += `<button class="btn success" data-action="l1-next">下一关 ➜</button>`;
+      } else {
+        html += `<button class="btn warn" data-action="l1-retry">🔁 再试一次</button>`;
+      }
+    }
+  } else if (lv === 2){
+    html += `<button class="btn ghost" data-action="l2-reset">↺ 重新摆放</button>`;
+    if (st.l2.done){
+      html += `<button class="btn success" data-action="l2-next">下一关 ➜</button>`;
+    }
+  } else if (lv === 3){
+    if (!st.l3.submitted){
+      html += `<button class="btn ghost" data-action="l3-reset">↺ 重放图钉</button>
+               <button class="btn primary" data-action="l3-submit">✅ 提交</button>`;
+    } else {
+      if (st.l3.correct){
+        html += `<button class="btn success" data-action="l3-next">下一关 ➜</button>`;
+      } else {
+        html += `<button class="btn warn" data-action="l3-retry">🔁 再试一次</button>`;
+      }
+    }
+  } else if (lv === 4){
+    if (st.l4.phase === 'link'){
+      html += `<button class="btn ghost" data-action="l4-reset">↺ 重新连线</button>`;
+    } else {
+      // 方向选择
+      html += `<span style="font-weight:700;color:#6b6390">方向：</span>`;
+      ['上','下','左','右'].forEach(d=>{
+        html += `<button class="chip ${st.l4.dir===d?'active':''}" data-action="l4-dir" data-arg="${d}">${d}</button>`;
+      });
+      html += `<span style="font-weight:700;color:#6b6390;margin-left:10px">格数：</span>
+        <span class="stepper">
+          <button data-action="l4-dec">−</button><span class="val">${st.l4.count}</span><button data-action="l4-inc">＋</button>
+        </span>`;
+      if (!st.l4.submitted){
+        html += `<button class="btn primary" data-action="l4-submit">✅ 提交</button>`;
+      } else {
+        if (st.l4.correct){
+          html += `<button class="btn success" data-action="l4-finish">🏆 查看诊断单</button>`;
+        } else {
+          html += `<button class="btn warn" data-action="l4-retry">🔁 再试一次</button>`;
+        }
+      }
+    }
+  }
+  el.innerHTML = html;
+}
+
+function setFeedback(text, kind){
+  const el = document.getElementById('practice-feedback');
+  el.className = 'feedback ' + kind;
+  el.textContent = text;
+}
+
+function renderPractice(){
+  const lv = state.practice.level;
+  practiceInstruction();
+  if (lv === 1) renderL1();
+  else if (lv === 2) renderL2();
+  else if (lv === 3) renderL3();
+  else renderL4();
+  practiceActions();
+  updateProgress();
+}
+
+function updateProgress(){
+  const st = state.practice;
+  let done = 0;
+  for (let i=1;i<=4;i++) if (st.done[i]) done++;
+  document.getElementById('progress-pill').textContent = '⭐ 通关 ' + done + ' / 4';
+  document.querySelectorAll('.lv-btn').forEach(b=>{
+    const n = +b.dataset.arg;
+    b.classList.toggle('active', n === st.level);
+    b.classList.toggle('done', !!st.done[n]);
+  });
+}
+
+/* ------------------------------ 动画辅助 ------------------------------ */
+function animate(duration, onFrame, onDone){
+  const t0 = performance.now();
+  function step(now){
+    let t = (now - t0)/duration;
+    if (t > 1) t = 1;
+    onFrame(t);
+    if (t < 1){ requestAnimationFrame(step); }
+    else { onDone && onDone(); }
+  }
+  requestAnimationFrame(step);
+}
+
+/* ------------------------------ 悬停吸附 ------------------------------ */
+function appendHover(svg){
+  if (!svg) return;
+  if (svg.__hover){ try{ svg.removeChild(svg.__hover); }catch(e){} }
+  const ns = 'http://www.w3.org/2000/svg';
+  const c = document.createElementNS(ns, 'circle');
+  c.setAttribute('cx', -100); c.setAttribute('cy', -100); c.setAttribute('r', 11);
+  c.setAttribute('fill', '#facc15'); c.setAttribute('fill-opacity', '0.35');
+  c.setAttribute('stroke', '#f59e0b'); c.setAttribute('stroke-width', '2');
+  c.style.pointerEvents = 'none';
+  svg.appendChild(c);
+  svg.__hover = c;
+}
+
+function svgPoint(svg, e){
+  const rect = svg.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * (VIEW_W / rect.width);
+  const y = (e.clientY - rect.top) * (VIEW_H / rect.height);
+  return { x, y };
+}
+function snapGrid(svg, e){
+  const p = svgPoint(svg, e);
+  const gx = (p.x - GX0)/CELL, gy = (p.y - GY0)/CELL;
+  const rx = Math.round(gx), ry = Math.round(gy);
+  if (Math.abs(gx-rx) < 0.35 && Math.abs(gy-ry) < 0.35 && rx>=0 && rx<=COLS && ry>=0 && ry<=ROWS){
+    return { gx:rx, gy:ry };
+  }
+  return null;
+}
+function showHover(svg, g){
+  if (svg.__hover){
+    svg.__hover.setAttribute('cx', X(g.gx));
+    svg.__hover.setAttribute('cy', Y(g.gy));
+  }
+}
+function hideHover(svg){
+  if (svg.__hover){ svg.__hover.setAttribute('cx', -100); svg.__hover.setAttribute('cy', -100); }
+}
+
+function hoverActive(){
+  if (state.mode === 'learn') return state.learnTab === 'rotate';
+  const lv = state.practice.level;
+  return lv === 2 || lv === 3 || lv === 4;
+}
+
+/* ------------------------------ 主渲染 ------------------------------ */
+function render(){
+  if (state.mode === 'learn'){
+    learnSummary();
+    if (state.learnTab === 'translate') renderTranslate();
+    else if (state.learnTab === 'rotate') renderRotate();
+    else renderSymmetry();
+    // 面板显隐
+    document.getElementById('panel-translate').style.display = state.learnTab==='translate' ? 'flex' : 'none';
+    document.getElementById('panel-rotate').style.display = state.learnTab==='rotate' ? 'flex' : 'none';
+    document.getElementById('panel-symmetry').style.display = state.learnTab==='symmetry' ? 'flex' : 'none';
+    document.querySelectorAll('.sub-btn').forEach(b=>{
+      b.classList.toggle('active', b.dataset.arg === state.learnTab);
+    });
+    document.getElementById('sy-fold-btn').textContent = state.sy.folded ? '↩️ 展开还原' : '🪞 沿对称轴对折动画';
+  } else {
+    renderPractice();
+  }
+}
+
+/* ------------------------------ 事件处理 ------------------------------ */
+function selectShape(group, key){
+  if (group === 'tr'){ state.tr.shape = key; }
+  else if (group === 'rt'){
+    state.rt.shape = key;
+    state.rt.angle = 0; state.rt.viewAngle = 0;
+    state.rt.cx = key === 'windmill' ? 10 : 8;
+    state.rt.cy = key === 'windmill' ? 7 : 6;
+  } else if (group === 'sy'){ state.sy.shape = key; state.sy.folded = false; state.sy.foldT = 0; }
+  updateShapeChips();
+  render();
+}
+function updateShapeChips(){
+  // 平移
+  document.querySelectorAll('#panel-translate [data-action="tr-shape"]').forEach(b=>b.classList.toggle('active', b.dataset.arg===state.tr.shape));
+  document.querySelectorAll('#panel-rotate [data-action="rt-shape"]').forEach(b=>b.classList.toggle('active', b.dataset.arg===state.rt.shape));
+  document.querySelectorAll('#panel-symmetry [data-action="sy-shape"]').forEach(b=>b.classList.toggle('active', b.dataset.arg===state.sy.shape));
+  document.querySelectorAll('#panel-rotate [data-action="rt-dir"]').forEach(b=>b.classList.toggle('active', b.dataset.arg===state.rt.dir));
+  document.querySelectorAll('#panel-symmetry [data-action="sy-axis"]').forEach(b=>b.classList.toggle('active', b.dataset.arg===state.sy.axis));
+}
+
+function trCanMove(dx,dy){
+  const sh = SHAPES[state.tr.shape];
+  const verts = absVerts(sh.verts, 5 + dx, 5 + dy);
+  return verts.every(p => p.x >= 0 && p.x <= COLS && p.y >= 0 && p.y <= ROWS);
+}
+
+function l2place(gx,gy){
+  const l2 = state.practice.l2;
+  if (l2.done) return;
+  const i = l2.current;
+  const t = L2.pts[i];
+  l2.placed[i] = {x:gx,y:gy};
+  const targetX = 2*L2.axis - t.x, targetY = t.y;
+  const ok = Math.abs(gx-targetX) < 0.01 && Math.abs(gy-targetY) < 0.01;
+  if (ok){
+    setFeedback(`✅ A′… 对啦！点 ${t.label} 距对称轴 ${Math.abs(t.x-L2.axis)} 格，你放在 ${Math.abs(gx-L2.axis)} 格处，距离相等！`, 'ok');
+    if (i === 2){ l2.done = true; state.practice.done[2] = true; setFeedback('🎉 太棒了！三个对称点都找对了，轴对称图形补全成功！', 'ok'); }
+    else { l2.current = i+1; setFeedback(`很好！接下来请点击点 ${L2.pts[i+1].label}′ 的位置（距对称轴 ${Math.abs(L2.pts[i+1].x-L2.axis)} 格）。`, 'info'); }
+  } else {
+    state.practice.attempts[2]++;
+    state.practice.firstWrong[2] = true;
+    const dYou = Math.abs(gx - L2.axis);
+    const dNeed = Math.abs(t.x - L2.axis);
+    setFeedback(`❌ 点 ${t.label} 距对称轴 ${dNeed} 格，你点的位置距对称轴 ${dYou} 格，距离不相等哦。再试一次吧！`, 'err');
+    l2.placed[i] = null;
+  }
+  renderPractice();
+}
+
+function l4link(gx,gy){
+  const l4 = state.practice.l4;
+  if (l4.phase !== 'link') return;
+  if (!l4.from){
+    const hit = L4.orig.find(p => Math.abs(p.x-gx) < 0.01 && Math.abs(p.y-gy) < 0.01);
+    if (!hit){
+      setFeedback('请先点击<b>原图（灰色）</b>上的一个顶点（A、B 或 C）。', 'info');
+      return;
+    }
+    l4.from = hit.label;
+    setFeedback(`已选中原图的点 ${hit.label}。现在请点击平移后（蓝色）图形上<b>对应的点</b> ${hit.label}′。`, 'info');
+    renderPractice();
+    return;
+  }
+  const i0 = L4.orig.findIndex(p=>p.label===l4.from);
+  const q = L4.moved[i0];
+  const ok = Math.abs(q.x-gx) < 0.01 && Math.abs(q.y-gy) < 0.01;
+  if (ok){
+    l4.linked = true;
+    l4.phase = 'answer';
+    setFeedback(`✅ 对应点找对了！${l4.from} → ${l4.from}′。下面请选择平移的方向和格数。`, 'ok');
+  } else {
+    state.practice.attempts[4]++;
+    state.practice.firstWrong[4] = true;
+    setFeedback(`❌ 这不是点 ${l4.from}′ 哦。点 ${l4.from} 平移后应该变成 ${l4.from}′，它们的位置要「对应」起来。再点一次试试。`, 'err');
+  }
+  renderPractice();
+}
+
+/* —— 关卡提交逻辑 —— */
+function l1submit(){
+  const st = state.practice;
+  if (!st.l1.selected){ setFeedback('请先点击一条虚线（线 A/B/C/D）再提交哦。', 'info'); return; }
+  const line = L1.lines.find(L=>L.id===st.l1.selected);
+  st.l1.submitted = true;
+  st.l1.correct = line.correct;
+  st.attempts[1]++;
+  if (!line.correct) st.firstWrong[1] = true;
+  // 对折动画：把镜像副本从原位置滑到反射位置
+  const refl = L1.trap.map(p=>reflectPt(p, line));
+  st.l1.anim = { from:L1.trap, to:refl, t:0 };
+  animate(600, t=>{
+    st.l1.anim.t = t;
+    // 直接重绘：临时用插值顶点
+    renderL1Animated(t);
+  }, ()=>{
+    st.l1.anim = null;
+    if (line.correct){
+      st.done[1] = true;
+      setFeedback('✅ 完全正确！沿这条线对折，两边<b>完全重合</b>，它就是对称轴！', 'ok');
+    } else {
+      setFeedback('❌ 看，沿这条线对折后<b>没有完全重合</b>（红色虚线露出错位部分），它不是对称轴。换个试试！', 'err');
+    }
+    renderPractice();
+  });
+}
+function renderL1Animated(t){
+  const st = state.practice.l1;
+  const line = L1.lines.find(L=>L.id===st.selected);
+  const from = st.anim.from, to = st.anim.to;
+  const cur = from.map((p,i)=>lerpPt(p, to[i], t));
+  const col = line.correct ? '#22c55e' : '#ef4444';
+  // 基础图形 + 动画副本
+  let s = defsSvg() + gridSvg();
+  s += shapePath(L1.trap, 'l1-trap', `fill="#a8e6cf" fill-opacity="0.85" stroke="#16a34a" stroke-width="3"`);
+  L1.lines.forEach(L=>{
+    const sel = st.selected === L.id;
+    const c = sel ? '#ef4444' : '#94a3b8';
+    let ls;
+    if (L.type==='v') ls = `<line x1="${X(L.c)}" y1="${Y(0)}" x2="${X(L.c)}" y2="${Y(ROWS)}" stroke="${c}" stroke-width="${sel?4:3}" stroke-dasharray="${sel?'8 6':'12 8'}"/>`;
+    else if (L.type==='h') ls = `<line x1="${X(0)}" y1="${Y(L.c)}" x2="${X(COLS)}" y2="${Y(L.c)}" stroke="${c}" stroke-width="${sel?4:3}" stroke-dasharray="${sel?'8 6':'12 8'}"/>`;
+    else ls = `<line x1="${X(0)}" y1="${Y(L.b)}" x2="${X(COLS)}" y2="${Y(COLS+L.b)}" stroke="${c}" stroke-width="${sel?4:3}" stroke-dasharray="${sel?'8 6':'12 8'}"/>`;
+    s += ls;
+    let lx,ly;
+    if (L.type==='v'){ lx=X(L.c)+8; ly=Y(0)-10; }
+    else if (L.type==='h'){ lx=X(COLS)-8; ly=Y(L.c)-10; }
+    else { lx=X(COLS)-8; ly=Y(COLS+L.b)-10; }
+    s += `<text x="${lx}" y="${ly}" font-size="16" font-weight="800" fill="${sel?'#ef4444':'#64748b'}" text-anchor="${L.type==='v'?'start':'end'}">线 ${L.id}</text>`;
+  });
+  s += shapeOutline(cur, 'l1-anim', `stroke="${col}" stroke-width="4" stroke-dasharray="8 5" fill="${col}" fill-opacity="0.25"`);
+  document.getElementById('practice-svg').innerHTML = s;
+  appendHover(document.getElementById('practice-svg'));
+}
+
+function l3submit(){
+  const st = state.practice;
+  if (!st.l3.pin){ setFeedback('请先点击格点放置「图钉」找出旋转中心 O，再提交。', 'info'); return; }
+  st.l3.submitted = true;
+  st.attempts[3]++;
+  st.l3.correct = (Math.abs(st.l3.pin.x - L3.O.x) < 0.01 && Math.abs(st.l3.pin.y - L3.O.y) < 0.01);
+  if (!st.l3.correct) st.firstWrong[3] = true;
+  // 播放旋转动画：原图绕学生图钉转 90°
+  st.l3.animating = true;
+  animate(700, t=>{
+    renderL3Animated(t);
+  }, ()=>{
+    st.l3.animating = false;
+    if (st.l3.correct){
+      st.done[3] = true;
+      setFeedback('✅ 旋转中心找对了！图形绕 O 旋转 90° 正好落进绿色目标框。对应点到 O 的距离都相等。', 'ok');
+    } else {
+      setFeedback('❌ 哎呀，图形「转偏了」（红色虚线），没有落进目标框。旋转中心不在那里，再找找！', 'err');
+    }
+    renderPractice();
+  });
+}
+function renderL3Animated(t){
+  const st = state.practice.l3;
+  const rot = rotateVerts(L3.orig, st.pin.x, st.pin.y, 90*t, 'cw');
+  let s = defsSvg() + gridSvg();
+  s += shapeOutline(L3.orig, 'l3-orig', `stroke="#94a3b8" stroke-width="3" stroke-dasharray="7 6" fill="#94a3b8" fill-opacity="0.12"`);
+  s += shapePath(L3.target, 'l3-target', `fill="#a8e6cf" fill-opacity="0.85" stroke="#16a34a" stroke-width="3"`);
+  s += centerPin(st.pin.x, st.pin.y, '#f97316');
+  s += shapePath(rot, 'l3-rot', `fill="#f97316" fill-opacity="0.8" stroke="#f97316" stroke-width="3"`);
+  document.getElementById('practice-svg').innerHTML = s;
+  appendHover(document.getElementById('practice-svg'));
+}
+
+function l4submit(){
+  const st = state.practice;
+  if (!st.l4.dir){ setFeedback('请先选择平移方向（上/下/左/右）。', 'info'); return; }
+  st.l4.submitted = true;
+  st.attempts[4]++;
+  st.l4.correct = (st.l4.dir === '右' && st.l4.count === 4);
+  if (!st.l4.correct) st.firstWrong[4] = true;
+  if (st.l4.correct){
+    st.done[4] = true;
+    setFeedback('✅ 完全正确！图形向右平移了 4 格（从对应点 A 到 A′ 数起，共 4 格）。', 'ok');
+  } else {
+    setFeedback('❌ 不对哦。平移的格数要从<b>对应点</b>开始数：A 到 A′ 一共走了 4 格，不是数中间的空白格。', 'err');
+  }
+  renderPractice();
+}
+
+/* —— 诊断单 —— */
+function showDiag(){
+  const st = state.practice;
+  const items = [
+    { name:'① 对称轴判断（对折完全重合）', lv:1 },
+    { name:'② 对称点等距原则（左3格=右3格）', lv:2 },
+    { name:'③ 旋转中心定位（对应点等距）', lv:3 },
+    { name:'④ 平移对应点与格数', lv:4 }
+  ];
+  let html = '';
+  items.forEach(it=>{
+    let badge, txt;
+    if (!st.done[it.lv]){ badge = 'none'; txt = '未完成'; }
+    else if (!st.firstWrong[it.lv]){ badge = 'master'; txt = '完全掌握 ✨'; }
+    else { badge = 'basic'; txt = '基本掌握（需巩固）'; }
+    html += `<div class="diag-item"><span>${it.name}</span><span class="badge ${badge}">${txt}</span></div>`;
+  });
+  document.getElementById('diag-list').innerHTML = html;
+  document.getElementById('result-modal').classList.add('show');
+}
+
+/* ------------------------------ 按钮分发 ------------------------------ */
+document.addEventListener('click', function(e){
+  const btn = e.target.closest ? e.target.closest('[data-action]') : null;
+  if (!btn) return;
+  const act = btn.dataset.action, arg = btn.dataset.arg;
+
+  switch(act){
+    case 'mode':
+      state.mode = arg;
+      document.getElementById('mode-learn').classList.toggle('active', arg==='learn');
+      document.getElementById('mode-practice').classList.toggle('active', arg==='practice');
+      document.getElementById('section-learn').hidden = arg !== 'learn';
+      document.getElementById('section-practice').hidden = arg !== 'practice';
+      render();
+      break;
+    case 'sub':
+      state.learnTab = arg;
+      render();
+      break;
+    case 'tr-shape': selectShape('tr', arg); break;
+    case 'tr-move':{
+      let dx = state.tr.dx, dy = state.tr.dy;
+      if (arg==='up') dy -= 1; else if (arg==='down') dy += 1;
+      else if (arg==='left') dx -= 1; else if (arg==='right') dx += 1;
+      if (trCanMove(dx,dy)){ state.tr.dx = dx; state.tr.dy = dy; }
+      render();
+      break;
+    }
+    case 'tr-reset': state.tr.dx = 0; state.tr.dy = 0; render(); break;
+    case 'rt-shape': selectShape('rt', arg); break;
+    case 'rt-dir':
+      state.rt.dir = arg; updateShapeChips(); render(); break;
+    case 'rt-rot':{
+      const deg = +arg;
+      const target = state.rt.dir === 'cw' ? state.rt.angle + deg : state.rt.angle - deg;
+      rotateAnimateTo(target);
+      break;
+    }
+    case 'rt-reset':
+      state.rt.angle = 0; state.rt.viewAngle = 0;
+      state.rt.cx = state.rt.shape==='windmill'?10:8; state.rt.cy = state.rt.shape==='windmill'?7:6;
+      render(); break;
+    case 'rt-reset-center':
+      state.rt.cx = state.rt.shape==='windmill'?10:8; state.rt.cy = state.rt.shape==='windmill'?7:6;
+      render(); break;
+    case 'sy-shape': selectShape('sy', arg); break;
+    case 'sy-axis':
+      state.sy.axis = arg; state.sy.folded = false; state.sy.foldT = 0;
+      updateShapeChips(); render(); break;
+    case 'sy-fold':{
+      if (state.sy.folding) break; // 动画进行中忽略重复点击
+      const from = state.sy.foldT;
+      const target = state.sy.folded ? 0 : 1;
+      state.sy.folded = !state.sy.folded;
+      state.sy.folding = true;
+      render();
+      animate(900, t=>{
+        state.sy.foldT = from + (target - from) * t;
+        render();
+      }, ()=>{
+        state.sy.foldT = target;
+        state.sy.folding = false;
+        render();
+      });
+      break;
+    }
+    case 'lv':
+      state.practice.level = +arg;
+      render();
+      break;
+    case 'l1-submit': l1submit(); break;
+    case 'l1-next': goLevel(2); break;
+    case 'l1-retry':
+      state.practice.l1 = { selected:null, submitted:false, correct:null, anim:null };
+      render(); break;
+    case 'l2-reset':
+      state.practice.l2 = { placed:[null,null,null], current:0, submitted:false, done:false };
+      setFeedback('重新开始，请点击点 A′ 的位置。', 'info');
+      render(); break;
+    case 'l2-next': goLevel(3); break;
+    case 'l3-submit': l3submit(); break;
+    case 'l3-next': goLevel(4); break;
+    case 'l3-retry':
+      state.practice.l3 = { pin:null, submitted:false, correct:null, done:false, animating:false };
+      setFeedback('重新放图钉吧！', 'info');
+      render(); break;
+    case 'l3-reset':
+      state.practice.l3.pin = null; state.practice.l3.submitted = false; state.practice.l3.correct = null;
+      setFeedback('已清除图钉，请重新点击格点放置。', 'info');
+      render(); break;
+    case 'l4-dir': state.practice.l4.dir = arg; state.practice.l4.submitted = false; state.practice.l4.correct = null; render(); break;
+    case 'l4-inc': state.practice.l4.count = clamp(state.practice.l4.count+1, 1, 9); state.practice.l4.submitted=false; state.practice.l4.correct=null; render(); break;
+    case 'l4-dec': state.practice.l4.count = clamp(state.practice.l4.count-1, 1, 9); state.practice.l4.submitted=false; state.practice.l4.correct=null; render(); break;
+    case 'l4-submit': l4submit(); break;
+    case 'l4-retry':
+      state.practice.l4 = { phase:'link', from:null, linked:false, dir:null, count:4, submitted:false, correct:null, done:false };
+      setFeedback('重新开始：先点击原图顶点，再点击对应的点。', 'info');
+      render(); break;
+    case 'l4-reset':
+      state.practice.l4 = { phase:'link', from:null, linked:false, dir:null, count:4, submitted:false, correct:null, done:false };
+      setFeedback('重新开始连线。', 'info');
+      render(); break;
+    case 'l4-finish': showDiag(); break;
+    case 'modal-close': document.getElementById('result-modal').classList.remove('show'); break;
+  }
+});
+
+function goLevel(n){
+  state.practice.level = n;
+  if (n === 2){ setFeedback('请在对称轴另一侧点击格点，找出 A′、B′、C′。', 'info'); }
+  if (n === 3){ setFeedback('点击格点放置图钉，找出旋转中心 O。', 'info'); }
+  if (n === 4){ setFeedback('先点击原图顶点，再点击平移后对应的点。', 'info'); }
+  render();
+}
+
+function rotateAnimateTo(target){
+  const rt = state.rt;
+  const from = rt.angle;
+  rt.animating = true;
+  animate(650, t=>{
+    rt.viewAngle = from + (target - from) * t;
+    render();
+  }, ()=>{
+    rt.angle = ((target % 360) + 360) % 360;
+    rt.viewAngle = rt.angle;
+    rt.animating = false;
+    render();
+  });
+}
+
+/* —— 复选框 —— */
+document.getElementById('tr-links').addEventListener('change', function(){ state.tr.links = this.checked; render(); });
+document.getElementById('rt-arc').addEventListener('change', function(){ state.rt.showArc = this.checked; render(); });
+document.getElementById('sy-ruler').addEventListener('change', function(){ state.sy.ruler = this.checked; render(); });
+
+/* —— SVG 点击与悬停 —— */
+function attachSvgPointer(svg, onClickGrid, onClickLine){
+  svg.addEventListener('mousemove', function(e){
+    if (!hoverActive()){ hideHover(svg); return; }
+    const g = snapGrid(svg, e);
+    if (g){ showHover(svg, g); }
+    else hideHover(svg);
+  });
+  svg.addEventListener('mouseleave', function(){ hideHover(svg); });
+
+  svg.addEventListener('click', function(e){
+    // 行/线点击（第1关）
+    if (onClickLine){
+      const target = e.target;
+      const lineEl = target && target.closest ? target.closest('[data-line]') : null;
+      if (lineEl){ onClickLine(lineEl.dataset.line); return; }
+    }
+    if (onClickGrid){
+      const g = snapGrid(svg, e);
+      if (g) onClickGrid(g.gx, g.gy);
+    }
+  });
+}
+
+const learnSvg = document.getElementById('learn-svg');
+const practiceSvg = document.getElementById('practice-svg');
+
+attachSvgPointer(learnSvg, function(gx,gy){
+  if (state.mode !== 'learn' || state.learnTab !== 'rotate') return;
+  state.rt.cx = gx; state.rt.cy = gy;
+  render();
+}, null);
+
+attachSvgPointer(practiceSvg, function(gx,gy){
+  if (state.mode !== 'practice') return;
+  const lv = state.practice.level;
+  if (lv === 2){ l2place(gx,gy); }
+  else if (lv === 3){
+    const l3 = state.practice.l3;
+    if (l3.submitted) return;
+    l3.pin = {x:gx,y:gy};
+    setFeedback(`图钉已放在 (${gx}, ${gy})，点「提交」看看是不是旋转中心。`, 'info');
+    renderPractice();
+  }
+  else if (lv === 4){ l4link(gx,gy); }
+}, function(lineId){
+  if (state.mode !== 'practice' || state.practice.level !== 1) return;
+  const st = state.practice.l1;
+  if (st.submitted) return;
+  st.selected = lineId;
+  setFeedback(`已选择「线 ${lineId}」，点「提交」验证。`, 'info');
+  renderPractice();
+});
+
+/* ------------------------------ 初始化 ------------------------------ */
+updateShapeChips();
+render();
+</script>
+</body>
+</html>

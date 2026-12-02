@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>面积公式探究 · 数形结合</title>
+<style>
+  :root{
+    --pink:#ff8fb3; --pink-d:#ff6f9c;
+    --blue:#7cc4ff; --blue-d:#4fa8f5;
+    --green:#7fd8a0; --green-d:#3cbf7a;
+    --yellow:#ffd66b; --orange:#ffab6b;
+    --violet:#c3a6ff; --violet-d:#a784f5;
+    --cream:#fff8e7; --ink:#4a4a6a; --ink-soft:#8b8bb0;
+    --bg:#f4f7fb;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,-apple-system,sans-serif;
+    color:var(--ink); background:var(--bg); min-height:100vh;
+    display:flex; flex-direction:column;
+  }
+  header{
+    background:#fff; border-bottom:1px solid #e8ecf5;
+    padding:12px 20px; display:flex; align-items:center; gap:18px; flex-wrap:wrap;
+    box-shadow:0 1px 6px rgba(74,74,106,.05); position:relative; z-index:5;
+  }
+  header h1{ font-size:18px; margin:0; color:var(--ink); letter-spacing:.5px; }
+  header h1 span{ color:var(--pink-d); }
+  nav{ display:flex; gap:8px; }
+  .tab{
+    border:1.5px solid transparent; background:#f0f3fa; color:var(--ink-soft);
+    padding:7px 16px; border-radius:999px; cursor:pointer; font-size:14px; font-weight:600;
+    transition:.18s;
+  }
+  .tab:hover{ background:#e6ecf8; }
+  .tab.on{ background:var(--blue); color:#fff; box-shadow:0 2px 8px rgba(79,168,245,.35); }
+  .shape-nav{
+    background:#fff; border-bottom:1px solid #e8ecf5; padding:8px 20px;
+    display:flex; gap:8px; align-items:center;
+  }
+  .shape-nav.hidden{ display:none; }
+  .shape-nav .hint{ font-size:12px; color:var(--ink-soft); margin-right:6px; }
+  .shape-tab{
+    border:1.5px solid #dde4f0; background:#fff; color:var(--ink-soft);
+    padding:6px 14px; border-radius:10px; cursor:pointer; font-size:14px; font-weight:600; transition:.18s;
+  }
+  .shape-tab.on{ background:var(--violet); border-color:var(--violet-d); color:#fff; box-shadow:0 2px 8px rgba(167,132,245,.35); }
+  .layout{ display:flex; flex:1; gap:0; min-height:0; }
+  .canvas-panel{
+    flex:0 0 65%; position:relative; background:#fff;
+    display:flex; align-items:center; justify-content:center; padding:14px;
+  }
+  svg#svg{ width:100%; height:100%; touch-action:none; user-select:none; -webkit-user-select:none; display:block; }
+  .formula-panel{
+    flex:1; background:var(--cream); border-left:1px solid #efe6cf;
+    padding:22px 20px; overflow-y:auto;
+  }
+  .formula-panel h2{ margin:0 0 12px; font-size:20px; }
+  .formula-panel .dim{ font-size:15px; margin:8px 0; color:var(--ink); }
+  .formula-panel .dim b{ color:var(--blue-d); font-size:18px; }
+  .formula{
+    background:#fff; border:1.5px dashed var(--pink-d); border-radius:14px;
+    padding:14px 16px; margin:14px 0; font-size:16px; line-height:1.9;
+  }
+  .formula b{ color:var(--pink-d); font-size:19px; }
+  .formula .big{ font-size:22px; }
+  .seg{ display:flex; gap:8px; margin:10px 0; flex-wrap:wrap; }
+  .btn{
+    border:1.5px solid #dde4f0; background:#fff; color:var(--ink); cursor:pointer;
+    padding:8px 14px; border-radius:10px; font-size:14px; font-weight:600; transition:.18s;
+  }
+  .btn:hover{ border-color:var(--blue-d); color:var(--blue-d); }
+  .btn.on{ background:var(--blue); border-color:var(--blue-d); color:#fff; }
+  .btn.violet.on{ background:var(--violet); border-color:var(--violet-d); }
+  .btn:disabled{ opacity:.45; cursor:not-allowed; }
+  .trans-btn{
+    width:100%; margin:12px 0 4px; padding:12px; border:none; border-radius:12px;
+    background:linear-gradient(135deg,var(--pink),var(--pink-d)); color:#fff;
+    font-size:16px; font-weight:700; cursor:pointer; letter-spacing:1px;
+    box-shadow:0 4px 14px rgba(255,111,156,.4); transition:.2s;
+  }
+  .trans-btn:disabled{ filter:grayscale(.5); opacity:.5; cursor:not-allowed; box-shadow:none; }
+  .restore-btn{
+    width:100%; margin:12px 0 4px; padding:12px; border:none; border-radius:12px;
+    background:linear-gradient(135deg,var(--green),var(--green-d)); color:#fff;
+    font-size:16px; font-weight:700; cursor:pointer; letter-spacing:1px;
+    box-shadow:0 4px 14px rgba(60,191,122,.4); transition:.2s;
+  }
+  .note{ font-size:13px; color:var(--ink-soft); line-height:1.7; margin-top:10px; }
+  .note .warn{ color:var(--orange); font-weight:600; }
+  .badge{
+    display:inline-block; background:var(--orange); color:#fff; border-radius:8px;
+    padding:2px 8px; font-size:12px; margin-left:6px;
+  }
+  @media (max-width:840px){
+    .layout{ flex-direction:column; }
+    .canvas-panel{ flex:0 0 56vh; }
+    .formula-panel{ flex:1; }
+  }
+</style>
+</head>
+<body>
+<!-- ===== 站点统一导航条 ===== -->
+<div style="position:sticky;top:0;z-index:9999;width:max-content;max-width:100%;margin:0 auto 12px;display:flex;align-items:center;gap:8px;padding:7px 9px;background:rgba(255,255,255,.92);border:1px solid rgba(15,23,42,.08);border-radius:999px;box-shadow:0 6px 18px rgba(15,23,42,.16);font:700 14px/1.2 'PingFang SC','Microsoft YaHei',system-ui,sans-serif;">
+  <a href="index.html" style="display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;text-decoration:none;">🏠 首页</a>
+  <span style="display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:999px;background:#f1f5f9;color:#64748b;">🔢 数学 · 面积公式</span>
+</div>
+<header>
+  <h1>面积公式探究 <span>· 数形结合</span></h1>
+  <nav>
+    <button class="tab" data-action="stage" data-stage="1">阶段一：长方形</button>
+    <button class="tab" data-action="stage" data-stage="2">阶段二：多元图形</button>
+  </nav>
+</header>
+<div id="shapeNav" class="shape-nav hidden">
+  <span class="hint">选择图形：</span>
+  <button class="shape-tab" data-action="shape" data-shape="para">平行四边形</button>
+  <button class="shape-tab" data-action="shape" data-shape="tri">三角形</button>
+  <button class="shape-tab" data-action="shape" data-shape="trap">梯形</button>
+</div>
+<main class="layout">
+  <section class="canvas-panel">
+    <svg id="svg" viewBox="0 0 720 560" preserveAspectRatio="xMidYMid meet"></svg>
+  </section>
+  <aside class="formula-panel" id="panel"></aside>
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============ 常量：世界坐标(cm) → 屏幕坐标(px) ============ */
+  var OX = 60, OY = 64, S = 44;            // translate(OX,OY) scale(S)
+  var BOUNDS = { x0:0.3, x1:12.2, y0:0.3, y1:9.4 };
+
+  /* ============ 向量与几何基础（纯函数） ============ */
+  var V = {
+    sub:function(p,q){ return {x:p.x-q.x, y:p.y-q.y}; },
+    add:function(p,q){ return {x:p.x+q.x, y:p.y+q.y}; },
+    scale:function(p,k){ return {x:p.x*k, y:p.y*k}; },
+    len:function(p){ return Math.hypot(p.x,p.y); },
+    dot:function(p,q){ return p.x*q.x + p.y*q.y; },
+    cross:function(p,q){ return p.x*q.y - p.y*q.x; },
+    perp:function(p){ return {x:-p.y, y:p.x}; },
+    unit:function(p){ var l=Math.hypot(p.x,p.y)||1; return {x:p.x/l, y:p.y/l}; },
+    angle:function(p){ return Math.atan2(p.y,p.x); },
+    mid:function(p,q){ return {x:(p.x+q.x)/2, y:(p.y+q.y)/2}; }
+  };
+  function footOnLine(P, A, B){
+    var AB = V.sub(B,A);
+    var t = V.dot(V.sub(P,A), AB) / V.dot(AB,AB);
+    return { foot: V.add(A, V.scale(AB, t)), t: t };
+  }
+  function distToLine(P, A, B){
+    return Math.abs(V.cross(V.sub(B,A), V.sub(P,A))) / V.len(V.sub(B,A));
+  }
+  function interiorAngle(a, b){
+    return Math.abs(Math.atan2(V.cross(a,b), V.dot(a,b)));
+  }
+  var DEG = function(d){ return d*Math.PI/180; };
+  function clamp(v, lo, hi){ return v < lo ? lo : (v > hi ? hi : v); }
+  function clampPt(p){ return { x: clamp(p.x, BOUNDS.x0, BOUNDS.x1), y: clamp(p.y, BOUNDS.y0, BOUNDS.y1) }; }
+  function c(n){ return Math.round(n*100)/100; }
+  function fmt(n){ n = Math.round(n*10)/10; return (n % 1 === 0) ? String(n) : n.toFixed(1); }
+
+  /* ============ 状态 ============ */
+  var state = {
+    stage:1,
+    active:'para',
+    ui:{ paraMode:'A', triHeight:'A', dragging:false, animating:false, transformed:false, mid:false },
+    rect:{ w:5, h:3 },
+    para:{ P0:{x:1,y:5}, P1:{x:6,y:5}, P3:{x:3,y:2}, rot:0, rotCx:4.5, rotCy:3.5 },
+    tri:{ A:{x:7,y:2}, B:{x:1,y:5}, C:{x:6,y:5} },
+    trap:{ bl:{x:1,y:5}, br:{x:7,y:5}, tl:{x:2.5,y:2}, tr:{x:4.5,y:2} }
+  };
+
+  function paraP2(){
+    var p = state.para;
+    return V.sub(V.add(p.P1, p.P3), p.P0);
+  }
+  function centroid(pts){
+    var s = {x:0,y:0};
+    for (var i=0;i<pts.length;i++){ s.x+=pts[i].x; s.y+=pts[i].y; }
+    return {x:s.x/pts.length, y:s.y/pts.length};
+  }
+  function reflect180(p, pivot){ return {x:2*pivot.x-p.x, y:2*pivot.y-p.y}; }
+
+  /* ============ 平行四边形：双底双高 ============ */
+  // 返回 { verts:[v0,v1,v2,v3](v0→v1 为当前底), baseFrom, baseTo, label }
+  function paraFrame(P0,P1,P2,P3, mode){
+    var e1 = V.sub(P1,P0), e2 = V.sub(P2,P1);
+    var longIsE1 = V.len(e1) >= V.len(e2);
+    if (mode === 'A'){
+      if (longIsE1) return {verts:[P0,P1,P2,P3], baseFrom:P0, baseTo:P1, label:'长边'};
+      return {verts:[P1,P2,P3,P0], baseFrom:P1, baseTo:P2, label:'长边'};
+    } else {
+      if (longIsE1) return {verts:[P1,P2,P3,P0], baseFrom:P1, baseTo:P2, label:'短边'};
+      return {verts:[P0,P1,P2,P3], baseFrom:P0, baseTo:P1, label:'短边'};
+    }
+  }
+  function paraBaseInfo(verts){
+    var v0=verts[0], v1=verts[1], v2=verts[2], v3=verts[3];
+    var base = V.sub(v1, v0);
+    var f = footOnLine(v3, v0, v1);
+    var h = distToLine(v3, v0, v1);
+    var sign = Math.sign(V.cross(base, V.sub(v3, f.foot))) || 1;
+    return { baseLen:V.len(base), base:base, foot:f.foot, t:f.t, h:h, sign:sign, v0:v0, v1:v1, v2:v2, v3:v3 };
+  }
+  function paraCut(info){
+    return {
+      tri: [info.v3, info.v0, info.foot],
+      rem: [info.v3, info.v2, info.v1, info.foot],
+      translate: info.base,
+      rect: [info.foot, V.add(info.foot, info.base), info.v2, info.v3]
+    };
+  }
+  function paraViewRotation(P0,P1,P2,P3, mode){
+    var f = paraFrame(P0,P1,P2,P3, mode);
+    var edge = V.sub(f.baseTo, f.baseFrom);
+    var deg = -Math.atan2(edge.y, edge.x) * 180/Math.PI;
+    var cc = centroid([P0,P1,P2,P3]);
+    return { deg:deg, cx:cc.x, cy:cc.y };
+  }
+
+  /* ============ 三角形 ============ */
+  function triBaseInfo(apex, from, to){
+    var base = V.sub(to, from);
+    var f = footOnLine(apex, from, to);
+    var h = distToLine(apex, from, to);
+    var sign = Math.sign(V.cross(base, V.sub(apex, f.foot))) || 1;
+    return { apex:apex, from:from, to:to, baseLen:V.len(base), base:base,
+             foot:f.foot, t:f.t, h:h, outside:(f.t<0 || f.t>1), sign:sign };
+  }
+  function triSel(){
+    var t = state.tri, s = state.ui.triHeight;
+    if (s==='A') return triBaseInfo(t.A, t.B, t.C);
+    if (s==='B') return triBaseInfo(t.B, t.C, t.A);
+    return triBaseInfo(t.C, t.A, t.B);
+  }
+  function triDouble(apex, bf, bt){
+    var bt2 = V.sub(V.add(V.add(apex, bf), bt), V.add(bt, bt)); // apex + bf - bt
+    return { para:[bf, bt, apex, bt2], clone:[apex, bf, bt], pivot:V.mid(apex, bf) };
+  }
+
+  /* ============ 梯形（两底水平） ============ */
+  function trapDouble(bl, br, tl, tr){
+    var a = tr.x - tl.x, b = br.x - bl.x;
+    var E = {x: bl.x + a + b, y: bl.y};
+    var G = {x: tl.x + a + b, y: tl.y};
+    return { para:[bl, E, G, tl], copy:[tl, tr, br, bl], pivot:V.mid(br, tr) };
+  }
+
+  /* ============ SVG 工具 ============ */
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function el(name, attrs, parent){
+    var e = document.createElementNS(SVGNS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function pts(points){ return points.map(function(p){ return c(p.x)+','+c(p.y); }).join(' '); }
+  function poly(points, attrs, parent){
+    var e = el('polygon', attrs, parent);
+    e.setAttribute('points', pts(points));
+    return e;
+  }
+  function line(p1,p2,attrs,parent){
+    var e = el('line', attrs, parent);
+    e.setAttribute('x1',c(p1.x)); e.setAttribute('y1',c(p1.y));
+    e.setAttribute('x2',c(p2.x)); e.setAttribute('y2',c(p2.y));
+    return e;
+  }
+  function circle(cx,cy,r,attrs,parent){
+    var e = el('circle', attrs, parent);
+    e.setAttribute('cx',c(cx)); e.setAttribute('cy',c(cy)); e.setAttribute('r',c(r));
+    return e;
+  }
+  function text(t,x,y,attrs,parent){
+    var e = el('text', attrs, parent);
+    e.setAttribute('x',c(x)); e.setAttribute('y',c(y));
+    e.textContent = t;
+    return e;
+  }
+  function rightAngle(F, baseDir, sign, parent){
+    var s = 0.5, u = V.unit(baseDir), v = V.scale(V.perp(u), sign);
+    var A = V.add(F, V.scale(u, s)), B = V.add(A, V.scale(v, s)), C = V.add(F, V.scale(v, s));
+    var e = poly([A,B,C], {fill:'none', stroke:'#ff6f9c', 'stroke-width':0.045, 'stroke-linejoin':'round'}, parent);
+    return e;
+  }
+  function heightLine(apex, foot, parent, color){
+    return line(apex, foot, {stroke: color||'#a784f5', 'stroke-width':0.05, 'stroke-dasharray':'0.24 0.16'}, parent);
+  }
+  function label(t, pos, parent){
+    return text(t, pos.x, pos.y, {'font-size':0.4, 'text-anchor':'middle', 'dominant-baseline':'central', fill:'#4a4a6a'}, parent);
+  }
+  function sideOffset(mid, baseDir, sign, d){
+    return V.add(mid, V.scale(V.perp(V.unit(baseDir)), sign*d));
+  }
+
+  /* ============ 拖拽交互 ============ */
+  var svg = document.getElementById('svg');
+  function screenToWorld(clientX, clientY){
+    var r = svg.getBoundingClientRect();
+    var vb = svg.viewBox.baseVal;
+    var sx = (clientX - r.left) * (vb.width / r.width);
+    var sy = (clientY - r.top) * (vb.height / r.height);
+    var x = (sx - OX)/S, y = (sy - OY)/S;
+    var a = -state.para.rot * Math.PI/180;
+    var cx = state.para.rotCx, cy = state.para.rotCy;
+    var dx = x - cx, dy = y - cy;
+    return { x: cx + dx*Math.cos(a) - dy*Math.sin(a), y: cy + dx*Math.sin(a) + dy*Math.cos(a) };
+  }
+  function snapshotShape(){
+    if (state.stage===1) return {w:state.rect.w, h:state.rect.h};
+    if (state.active==='para'){
+      var p = state.para;
+      return {P0:{x:p.P0.x,y:p.P0.y}, P1:{x:p.P1.x,y:p.P1.y}, P3:{x:p.P3.x,y:p.P3.y}};
+    }
+    if (state.active==='tri'){
+      var t = state.tri;
+      return {A:{x:t.A.x,y:t.A.y}, B:{x:t.B.x,y:t.B.y}, C:{x:t.C.x,y:t.C.y}};
+    }
+    var tr = state.trap;
+    return {bl:{x:tr.bl.x,y:tr.bl.y}, br:{x:tr.br.x,y:tr.br.y}, tl:{x:tr.tl.x,y:tr.tl.y}, tr:{x:tr.tr.x,y:tr.tr.y}};
+  }
+  function paraAngleOK(){
+    var p = state.para, P2 = paraP2();
+    var a = interiorAngle(V.sub(p.P1,p.P0), V.sub(p.P3,p.P0));
+    var deg = a * 180/Math.PI;
+    return deg >= 25 && deg <= 155;
+  }
+  function triAreaOK(){
+    var t = state.tri;
+    return Math.abs(V.cross(V.sub(t.B,t.A), V.sub(t.C,t.A)))/2 >= 0.4;
+  }
+  function trapOK(){
+    var tr = state.trap;
+    var a = Math.abs(tr.tr.x - tr.tl.x), b = Math.abs(tr.br.x - tr.bl.x), h = Math.abs(tr.bl.y - tr.tl.y);
+    return a >= 0.8 && b >= 1.2 && h >= 0.6 && tr.tr.x > tr.tl.x && tr.br.x > tr.bl.x;
+  }
+  function applyDrag(orig, key, dx, dy, cur){
+    if (state.stage===1){
+      state.rect.w = clamp(Math.round(cur.x), 1, 9);
+      state.rect.h = clamp(Math.round(cur.y), 1, 7);
+      return;
+    }
+    if (state.active==='para'){
+      var p = state.para;
+      if (key==='P2'){ // 平移整个图形
+        var nP0 = clampPt(V.add(orig.P0,{x:dx,y:dy}));
+        var nP1 = clampPt(V.add(orig.P1,{x:dx,y:dy}));
+        var nP3 = clampPt(V.add(orig.P3,{x:dx,y:dy}));
+        p.P0 = nP0; p.P1 = nP1; p.P3 = nP3;
+        if (!paraAngleOK()){ p.P0 = orig.P0; p.P1 = orig.P1; p.P3 = orig.P3; }
+        return;
+      }
+      var nv = clampPt(V.add(orig[key], {x:dx,y:dy}));
+      var back = {P0:p.P0, P1:p.P1, P3:p.P3};
+      p[key] = nv;
+      if (!paraAngleOK()){ p.P0=back.P0; p.P1=back.P1; p.P3=back.P3; }
+      return;
+    }
+    if (state.active==='tri'){
+      var t = state.tri;
+      var nv2 = clampPt(V.add(orig[key], {x:dx,y:dy}));
+      var back2 = {A:t.A, B:t.B, C:t.C};
+      t[key] = nv2;
+      if (!triAreaOK()){ t.A=back2.A; t.B=back2.B; t.C=back2.C; }
+      return;
+    }
+    // 梯形
+    var tr = state.trap;
+    var nv3 = clampPt(V.add(orig[key], {x:dx,y:dy}));
+    var back3 = {bl:tr.bl, br:tr.br, tl:tr.tl, tr:tr.tr};
+    if (key==='bl'){ tr.bl = nv3; tr.br.y = nv3.y; }
+    else if (key==='br'){ tr.br = nv3; tr.br.y = tr.bl.y; }
+    else if (key==='tl'){ tr.tl = nv3; tr.tr.y = nv3.y; }
+    else { tr.tr = nv3; tr.tr.y = tr.tl.y; }
+    // 保持上底在上
+    if (tr.tl.y > tr.bl.y - 0.6){ if (key==='tl'||key==='tr') tr.tl.y = tr.bl.y - 0.6; }
+    if (tr.bl.y < tr.tl.y + 0.6){ if (key==='bl'||key==='br') tr.bl.y = tr.tl.y + 0.6; }
+    if (!trapOK()){ tr.bl=back3.bl; tr.br=back3.br; tr.tl=back3.tl; tr.tr=back3.tr; }
+  }
+  function onDragEnd(){
+    if (state.active==='para'){
+      var p = state.para, P2 = paraP2();
+      var t = paraViewRotation(p.P0, p.P1, P2, p.P3, state.ui.paraMode);
+      p.rotCx = t.cx; p.rotCy = t.cy;
+      animateRot(t.deg);
+    }
+  }
+  function handle(p, key, parent){
+    var g = el('g', {class:'handle'}, parent);
+    g.setAttribute('transform','translate('+c(p.x)+' '+c(p.y)+')');
+    circle(0,0,0.19,{fill:'#fff', stroke:'#4fa8f5', 'stroke-width':0.075}, g);
+    circle(0,0,0.06,{fill:'#4fa8f5'}, g);
+    g.addEventListener('pointerdown', function(e){ onHandleDown(e, key); });
+    return g;
+  }
+  function onHandleDown(e, key){
+    if (state.ui.animating) return;
+    if (state.ui.transformed || state.ui.mid){ state.ui.transformed=false; state.ui.mid=false; clearAnim(); render(); }
+    e.preventDefault(); e.stopPropagation();
+    var startPt = screenToWorld(e.clientX, e.clientY);
+    var orig = snapshotShape();
+    state.ui.dragging = true; renderPanel();
+    try { svg.setPointerCapture(e.pointerId); } catch(err){}
+    function move(ev){
+      var p = screenToWorld(ev.clientX, ev.clientY);
+      applyDrag(orig, key, p.x-startPt.x, p.y-startPt.y, p);
+      render();
+    }
+    function up(){
+      try { svg.releasePointerCapture(e.pointerId); } catch(err){}
+      svg.removeEventListener('pointermove', move);
+      svg.removeEventListener('pointerup', up);
+      svg.removeEventListener('pointercancel', up);
+      state.ui.dragging = false;
+      onDragEnd();
+      render();
+    }
+    svg.addEventListener('pointermove', move);
+    svg.addEventListener('pointerup', up);
+    svg.addEventListener('pointercancel', up);
+  }
+
+  /* ============ 动画引擎（rAF 缓动） ============ */
+  function easeOut(k){ return 1 - Math.pow(1-k, 3); }
+  function tween(dur, fn){
+    return new Promise(function(res){
+      var t0 = performance.now();
+      function step(now){
+        var k = (now - t0)/dur; if (k>1) k=1;
+        fn(easeOut(k));
+        if (k<1) requestAnimationFrame(step); else res();
+      }
+      requestAnimationFrame(step);
+    });
+  }
+  function animateRot(targetDeg){
+    var p = state.para, from = p.rot;
+    tween(380, function(k){ p.rot = from + (targetDeg-from)*k; renderWorld(); });
+  }
+  function clearAnim(){ document.getElementById('anim').innerHTML=''; }
+
+  /* ============ 割补 / 倍拼动画 ============ */
+  function startTransform(){
+    if (state.ui.dragging || state.ui.animating) return;
+    state.ui.animating = true; state.ui.transformed = false; state.ui.mid = false;
+    renderPanel();
+    var p;
+    if (state.active==='para') p = animParaCut();
+    else if (state.active==='tri') p = animTriStep1();
+    else p = animTrapStep1();
+    p.then(function(){
+      state.ui.animating = false;
+      if (state.active==='para'){ state.ui.transformed = true; }
+      else { state.ui.mid = true; }
+      render();
+    });
+  }
+  function startStep2(){
+    if (state.ui.animating) return;
+    state.ui.animating = true; state.ui.mid = false;
+    renderPanel();
+    var p = (state.active==='tri') ? animTriStep2() : animTrapStep2();
+    p.then(function(){
+      state.ui.animating = false; state.ui.transformed = true;
+      render();
+    });
+  }
+  function animParaCut(){
+    var p = state.para, P2 = paraP2();
+    var frame = paraFrame(p.P0, p.P1, P2, p.P3, state.ui.paraMode);
+    var info = paraBaseInfo(frame.verts);
+    var cut = paraCut(info);
+    clearAnim();
+    var anim = document.getElementById('anim');
+    poly(cut.rem, {fill:'#bfe3ff', stroke:'#4fa8f5', 'stroke-width':0.06}, anim);
+    var g = el('g',{},anim);
+    poly(cut.tri, {fill:'#ffb56b', stroke:'#e07b39', 'stroke-width':0.06}, g);
+    line(cut.tri[0], V.add(cut.tri[0], cut.translate), {stroke:'#8b8bb0','stroke-width':0.045,'stroke-dasharray':'0.14 0.14'}, anim);
+    return tween(760, function(k){
+      g.setAttribute('transform','translate('+c(cut.translate.x*k)+' '+c(cut.translate.y*k)+')');
+    }).then(function(){
+      poly(cut.rect, {fill:'rgba(127,216,160,0.38)', stroke:'#3cbf7a', 'stroke-width':0.09, 'stroke-dasharray':'0.2 0.12'}, anim);
+    });
+  }
+  function animTriStep1(){
+    var info = triSel();
+    var d = triDouble(info.apex, info.from, info.to);
+    clearAnim();
+    var anim = document.getElementById('anim');
+    var g = el('g',{},anim);
+    poly(d.clone, {fill:'#ffe08a', stroke:'#e0a33c', 'stroke-width':0.06}, g);
+    return tween(760, function(k){
+      g.setAttribute('transform','rotate('+(180*k)+' '+c(d.pivot.x)+' '+c(d.pivot.y)+')');
+    });
+  }
+  function animTriStep2(){
+    var info = triSel();
+    var d = triDouble(info.apex, info.from, info.to);
+    clearAnim();
+    var anim = document.getElementById('anim');
+    var cinfo = paraBaseInfo([d.para[0], d.para[1], d.para[2], d.para[3]]);
+    var cut = paraCut(cinfo);
+    poly(cut.rem, {fill:'#bfe3ff', stroke:'#4fa8f5', 'stroke-width':0.06}, anim);
+    var cg = el('g',{},anim);
+    poly(cut.tri, {fill:'#ffb56b', stroke:'#e07b39', 'stroke-width':0.06}, cg);
+    return tween(700, function(k){
+      cg.setAttribute('transform','translate('+c(cut.translate.x*k)+' '+c(cut.translate.y*k)+')');
+    }).then(function(){
+      poly(cut.rect, {fill:'rgba(127,216,160,0.38)', stroke:'#3cbf7a', 'stroke-width':0.09, 'stroke-dasharray':'0.2 0.12'}, anim);
+    });
+  }
+  function animTrapStep1(){
+    var tr = state.trap;
+    var d = trapDouble(tr.bl, tr.br, tr.tl, tr.tr);
+    clearAnim();
+    var anim = document.getElementById('anim');
+    var g = el('g',{},anim);
+    poly(d.copy, {fill:'#ffe08a', stroke:'#e0a33c', 'stroke-width':0.06}, g);
+    return tween(760, function(k){
+      g.setAttribute('transform','rotate('+(180*k)+' '+c(d.pivot.x)+' '+c(d.pivot.y)+')');
+    });
+  }
+  function animTrapStep2(){
+    var tr = state.trap;
+    var d = trapDouble(tr.bl, tr.br, tr.tl, tr.tr);
+    clearAnim();
+    var anim = document.getElementById('anim');
+    var cinfo = paraBaseInfo([d.para[0], d.para[1], d.para[2], d.para[3]]);
+    var cut = paraCut(cinfo);
+    poly(cut.rem, {fill:'#bfe3ff', stroke:'#4fa8f5', 'stroke-width':0.06}, anim);
+    var cg = el('g',{},anim);
+    poly(cut.tri, {fill:'#ffb56b', stroke:'#e07b39', 'stroke-width':0.06}, cg);
+    return tween(700, function(k){
+      cg.setAttribute('transform','translate('+c(cut.translate.x*k)+' '+c(cut.translate.y*k)+')');
+    }).then(function(){
+      poly(cut.rect, {fill:'rgba(127,216,160,0.38)', stroke:'#3cbf7a', 'stroke-width':0.09, 'stroke-dasharray':'0.2 0.12'}, anim);
+    });
+  }
+
+  /* ============ 渲染：画布 ============ */
+  function renderWorld(){
+    var w = document.getElementById('world');
+    w.innerHTML = '';
+    w.setAttribute('transform','rotate('+c(state.para.rot)+' '+c(state.para.rotCx)+' '+c(state.para.rotCy)+')');
+    var shape = el('g',{},w);
+    var decor = el('g',{},w);
+    var anim = el('g',{id:'anim'},w);
+    var handles = el('g',{},w);
+    if (state.ui.transformed){
+      drawSummary(shape, decor, anim, handles);
+      return;
+    }
+    if (state.ui.mid){
+      drawMid(shape, decor, anim, handles);
+      return;
+    }
+    if (state.stage===1) renderRect(shape, decor, handles);
+    else if (state.active==='para') renderPara(shape, decor, handles);
+    else if (state.active==='tri') renderTri(shape, decor, handles);
+    else renderTrap(shape, decor, handles);
+  }
+  function renderRect(shape, decor, handles){
+    var w = state.rect.w, h = state.rect.h;
+    poly([{x:0,y:0},{x:w,y:0},{x:w,y:h},{x:0,y:h}],
+      {fill:'#bfe3ff', stroke:'#4fa8f5', 'stroke-width':0.08, 'stroke-linejoin':'round'}, shape);
+    // 网格线必须画在矩形填充「之上」，否则会被填充盖住
+    for (var x=0; x<=w; x++) line({x:x,y:0},{x:x,y:h},{stroke:'#6f9fe0','stroke-width':0.06}, decor);
+    for (var y=0; y<=h; y++) line({x:0,y:y},{x:w,y:y},{stroke:'#6f9fe0','stroke-width':0.06}, decor);
+    handle({x:w,y:h},'rect',handles);
+    text('拖我', w, h+0.6, {'font-size':0.4, 'text-anchor':'middle', fill:'#4fa8f5'}, decor);
+  }
+  function renderPara(shape, decor, handles){
+    var p = state.para, P2 = paraP2();
+    var verts = [p.P0, p.P1, P2, p.P3];
+    var frame = paraFrame(p.P0, p.P1, P2, p.P3, state.ui.paraMode);
+    var info = paraBaseInfo(frame.verts);
+    poly(verts, {fill:'#bfe3ff', stroke:'#4fa8f5', 'stroke-width':0.07, 'stroke-linejoin':'round'}, shape);
+    line(frame.baseFrom, frame.baseTo, {stroke:'#4fa8f5', 'stroke-width':0.14, 'stroke-linecap':'round'}, decor);
+    heightLine(info.v3, info.foot, decor);
+    rightAngle(info.foot, info.base, info.sign, decor);
+    label('底', sideOffset(V.mid(frame.baseFrom, frame.baseTo), info.base, -info.sign, 0.55), decor);
+    var hm = V.mid(info.v3, info.foot);
+    label('高', V.add(hm, V.scale(V.unit(info.base), 0.6)), decor);
+    handle(p.P0,'P0',handles); handle(p.P1,'P1',handles); handle(p.P3,'P3',handles); handle(P2,'P2',handles);
+  }
+  function renderTri(shape, decor, handles){
+    var t = state.tri;
+    var info = triSel();
+    poly([t.A,t.B,t.C], {fill:'#bfe3ff', stroke:'#4fa8f5', 'stroke-width':0.07, 'stroke-linejoin':'round'}, shape);
+    line(info.from, info.to, {stroke:'#4fa8f5', 'stroke-width':0.14, 'stroke-linecap':'round'}, decor);
+    if (info.outside){
+      var fromPt, dirv;
+      if (info.t < 0){ fromPt = info.from; dirv = V.unit(V.sub(info.foot, info.from)); }
+      else { fromPt = info.to; dirv = V.unit(V.sub(info.foot, info.to)); }
+      var extEnd = V.add(info.foot, V.scale(dirv, 0.8));
+      line(fromPt, extEnd, {stroke:'#ff7043', 'stroke-width':0.09, 'stroke-dasharray':'0.32 0.18'}, decor);
+      // 箭头，指向延长方向
+      var tip = extEnd;
+      var baseC = V.add(tip, V.scale(dirv, -0.42));
+      var side = V.scale(V.perp(dirv), 0.18);
+      poly([tip, V.add(baseC, side), V.add(baseC, V.scale(side, -1))], {fill:'#ff7043'}, decor);
+      var extMid = sideOffset(V.mid(fromPt, extEnd), V.sub(extEnd, fromPt), -info.sign, 0.55);
+      text('底边延长线', extMid.x, extMid.y, {'font-size':0.34, 'text-anchor':'middle', fill:'#ff7043', 'font-weight':'bold'}, decor);
+    }
+    heightLine(info.apex, info.foot, decor);
+    rightAngle(info.foot, info.base, info.sign, decor);
+    label('底', sideOffset(V.mid(info.from, info.to), info.base, -info.sign, 0.55), decor);
+    label('高', V.add(V.mid(info.apex, info.foot), V.scale(V.unit(info.base), 0.6)), decor);
+    handle(t.A,'A',handles); handle(t.B,'B',handles); handle(t.C,'C',handles);
+  }
+  function renderTrap(shape, decor, handles){
+    var tr = state.trap;
+    var topMid = V.mid(tr.tl, tr.tr);
+    var foot = {x: topMid.x, y: tr.bl.y};
+    var baseDir = V.sub(tr.br, tr.bl);
+    poly([tr.tl,tr.tr,tr.br,tr.bl], {fill:'#bfe3ff', stroke:'#4fa8f5', 'stroke-width':0.07, 'stroke-linejoin':'round'}, shape);
+    line(tr.bl, tr.br, {stroke:'#4fa8f5', 'stroke-width':0.14, 'stroke-linecap':'round'}, decor);
+    line(tr.tl, tr.tr, {stroke:'#4fa8f5', 'stroke-width':0.14, 'stroke-linecap':'round'}, decor);
+    heightLine(topMid, foot, decor);
+    rightAngle(foot, baseDir, (Math.sign(V.cross(baseDir, V.sub(topMid, foot)))||1), decor);
+    label('上底', V.mid(tr.tl, tr.tr), decor);
+    label('下底', V.mid(tr.bl, tr.br), decor);
+    label('高', V.add(V.mid(topMid, foot), {x:0.6, y:0}), decor);
+    handle(tr.bl,'bl',handles); handle(tr.br,'br',handles); handle(tr.tl,'tl',handles); handle(tr.tr,'tr',handles);
+  }
+  /* 转化结果摘要 */
+  function drawSummary(shape, decor, anim, handles){
+    if (state.stage===1){ renderRect(shape, decor, handles); return; }
+    if (state.active==='para'){
+      var p = state.para, P2 = paraP2();
+      var frame = paraFrame(p.P0, p.P1, P2, p.P3, state.ui.paraMode);
+      var info = paraBaseInfo(frame.verts);
+      var cut = paraCut(info);
+      poly([p.P0,p.P1,P2,p.P3], {fill:'none', stroke:'#8b8bb0','stroke-width':0.05,'stroke-dasharray':'0.14 0.12',opacity:0.5}, shape);
+      heightLine(info.v3, info.foot, anim, '#a784f5');
+      poly(cut.rect, {fill:'rgba(127,216,160,0.42)', stroke:'#3cbf7a', 'stroke-width':0.09}, anim);
+      text('拼成了长方形', V.mid(cut.rect[0], cut.rect[2]).x, V.mid(cut.rect[0], cut.rect[2]).y, {'font-size':0.4,'text-anchor':'middle', fill:'#3cbf7a'}, anim);
+      handle(p.P0,'P0',handles); handle(p.P1,'P1',handles); handle(p.P3,'P3',handles); handle(P2,'P2',handles);
+      return;
+    }
+    if (state.active==='tri'){
+      var t = state.tri, info = triSel();
+      var d = triDouble(info.apex, info.from, info.to);
+      poly([t.A,t.B,t.C], {fill:'none', stroke:'#8b8bb0','stroke-width':0.05,'stroke-dasharray':'0.14 0.12',opacity:0.5}, shape);
+      poly(d.clone, {fill:'rgba(255,224,138,0.7)', stroke:'#e0a33c','stroke-width':0.05}, anim);
+      var cinfo = paraBaseInfo([d.para[0], d.para[1], d.para[2], d.para[3]]);
+      var cut = paraCut(cinfo);
+      poly(cut.rect, {fill:'rgba(127,216,160,0.42)', stroke:'#3cbf7a', 'stroke-width':0.09}, anim);
+      text('两个三角形 = 一个长方形', centroid([cut.rect[0],cut.rect[2]]).x, centroid([cut.rect[0],cut.rect[2]]).y, {'font-size':0.4,'text-anchor':'middle', fill:'#3cbf7a'}, anim);
+      handle(t.A,'A',handles); handle(t.B,'B',handles); handle(t.C,'C',handles);
+      return;
+    }
+    // 梯形
+    var tr = state.trap;
+    var dd = trapDouble(tr.bl, tr.br, tr.tl, tr.tr);
+    poly([tr.tl,tr.tr,tr.br,tr.bl], {fill:'none', stroke:'#8b8bb0','stroke-width':0.05,'stroke-dasharray':'0.14 0.12',opacity:0.5}, shape);
+    poly(dd.copy, {fill:'rgba(255,224,138,0.7)', stroke:'#e0a33c','stroke-width':0.05}, anim);
+    var ci2 = paraBaseInfo([dd.para[0], dd.para[1], dd.para[2], dd.para[3]]);
+    var cut2 = paraCut(ci2);
+    poly(cut2.rect, {fill:'rgba(127,216,160,0.42)', stroke:'#3cbf7a', 'stroke-width':0.09}, anim);
+    text('两个梯形 = 一个长方形', centroid([cut2.rect[0],cut2.rect[2]]).x, centroid([cut2.rect[0],cut2.rect[2]]).y, {'font-size':0.4,'text-anchor':'middle', fill:'#3cbf7a'}, anim);
+    handle(tr.bl,'bl',handles); handle(tr.br,'br',handles); handle(tr.tl,'tl',handles); handle(tr.tr,'tr',handles);
+  }
+  /* 倍拼第一步结果：平行四边形 */
+  function drawMid(shape, decor, anim, handles){
+    if (state.active==='tri'){
+      var t = state.tri, info = triSel();
+      var d = triDouble(info.apex, info.from, info.to);
+      poly([t.A,t.B,t.C], {fill:'none', stroke:'#8b8bb0','stroke-width':0.05,'stroke-dasharray':'0.14 0.12',opacity:0.5}, shape);
+      var refl = d.clone.map(function(p){ return reflect180(p, d.pivot); });
+      poly(refl, {fill:'#ffe08a', stroke:'#e0a33c', 'stroke-width':0.06}, anim);
+      poly(d.para, {fill:'none', stroke:'#a784f5', 'stroke-width':0.09, 'stroke-dasharray':'0.18 0.12'}, anim);
+      text('两个三角形拼成了平行四边形', centroid(d.para).x, centroid(d.para).y, {'font-size':0.4,'text-anchor':'middle', fill:'#a784f5'}, anim);
+      handle(t.A,'A',handles); handle(t.B,'B',handles); handle(t.C,'C',handles);
+      return;
+    }
+    var tr = state.trap;
+    var dd = trapDouble(tr.bl, tr.br, tr.tl, tr.tr);
+    poly([tr.tl,tr.tr,tr.br,tr.bl], {fill:'none', stroke:'#8b8bb0','stroke-width':0.05,'stroke-dasharray':'0.14 0.12',opacity:0.5}, shape);
+    var refl2 = dd.copy.map(function(p){ return reflect180(p, dd.pivot); });
+    poly(refl2, {fill:'#ffe08a', stroke:'#e0a33c', 'stroke-width':0.06}, anim);
+    poly(dd.para, {fill:'none', stroke:'#a784f5', 'stroke-width':0.09, 'stroke-dasharray':'0.18 0.12'}, anim);
+    text('两个梯形拼成了平行四边形', centroid(dd.para).x, centroid(dd.para).y, {'font-size':0.4,'text-anchor':'middle', fill:'#a784f5'}, anim);
+    handle(tr.bl,'bl',handles); handle(tr.br,'br',handles); handle(tr.tl,'tl',handles); handle(tr.tr,'tr',handles);
+  }
+
+  /* ============ 渲染：右侧面板 ============ */
+  var panel = document.getElementById('panel');
+  function renderPanel(){
+    if (state.stage===1){ panel.innerHTML = panelRect(); }
+    else if (state.active==='para'){ panel.innerHTML = panelPara(); }
+    else if (state.active==='tri'){ panel.innerHTML = panelTri(); }
+    else { panel.innerHTML = panelTrap(); }
+  }
+  function panelRect(){
+    var w = state.rect.w, h = state.rect.h, area = w*h;
+    return '<h2>长方形面积</h2>'
+      + '<p class="dim">长 = <b>'+w+'</b> cm　宽 = <b>'+h+'</b> cm</p>'
+      + '<div class="formula">每排 <b>'+w+'</b> 个小方格 × 共 <b>'+h+'</b> 排'
+      + '<br>= <b>'+w+' × '+h+'</b> = <span class="big"><b>'+area+'</b> cm²</span></div>'
+      + '<p class="note">拖拽右下角<b>蓝色圆点</b>，网格会自动增减。<br>这就是 <b>面积 = 长 × 宽</b>。</p>';
+  }
+  function panelPara(){
+    var p = state.para, P2 = paraP2();
+    var frame = paraFrame(p.P0, p.P1, P2, p.P3, state.ui.paraMode);
+    var info = paraBaseInfo(frame.verts);
+    var area = info.baseLen * info.h;
+    var dis = (state.ui.dragging || state.ui.animating) ? 'disabled' : '';
+    var modeA = state.ui.paraMode==='A', modeB = state.ui.paraMode==='B';
+    var html = '<h2>平行四边形面积</h2>'
+      + '<p class="dim">现在是「<b>'+frame.label+'</b>为底」</p>'
+      + '<div class="seg">'
+      + '<button class="btn'+ (modeA?' on':'') +'" data-action="paraMode" data-mode="A">模式A · 长边为底</button>'
+      + '<button class="btn'+ (modeB?' on':'') +'" data-action="paraMode" data-mode="B">模式B · 短边为底</button>'
+      + '</div>'
+      + '<p class="dim">底 = <b>'+fmt(info.baseLen)+'</b> cm　高 = <b>'+fmt(info.h)+'</b> cm</p>'
+      + '<div class="formula">底 × 高 = <b>'+fmt(info.baseLen)+' × '+fmt(info.h)+'</b>'
+      + '<br>= <span class="big"><b>'+fmt(area)+'</b> cm²</span></div>'
+      + (state.ui.transformed ? '<button class="restore-btn" data-action="restore">✔ 还原平行四边形</button>'
+         : '<button class="trans-btn" data-action="trans" '+dis+'>'+(state.ui.animating?'转化中…':'点击观看割补转化')+'</button>')
+      + '<p class="note">选不同的底，就有不同的高；<b>面积始终不变</b>。<br>'
+      + (state.ui.transformed ? '<span class="warn">沿高剪开 → 平移 → 拼成长方形！</span>'
+         : '沿<b>高（虚线）</b>剪开，切下三角形平移，就能拼成长方形。') + '</p>';
+    return html;
+  }
+  function panelTri(){
+    var info = triSel();
+    var area = info.baseLen * info.h / 2;
+    var dis = (state.ui.dragging || state.ui.animating) ? 'disabled' : '';
+    var s = state.ui.triHeight;
+    var html = '<h2>三角形面积</h2>'
+      + '<p class="dim">显示哪条高：</p>'
+      + '<div class="seg">'
+      + '<button class="btn violet'+ (s==='A'?' on':'') +'" data-action="triH" data-h="A">A 顶点的高</button>'
+      + '<button class="btn violet'+ (s==='B'?' on':'') +'" data-action="triH" data-h="B">B 顶点的高</button>'
+      + '<button class="btn violet'+ (s==='C'?' on':'') +'" data-action="triH" data-h="C">C 顶点的高</button>'
+      + '</div>'
+      + '<p class="dim">底 = <b>'+fmt(info.baseLen)+'</b> cm　高 = <b>'+fmt(info.h)+'</b> cm</p>'
+      + '<div class="formula">底 × 高 ÷ 2 = <b>'+fmt(info.baseLen)+' × '+fmt(info.h)+' ÷ 2</b>'
+      + '<br>= <span class="big"><b>'+fmt(area)+'</b> cm²</span></div>'
+      + (state.ui.transformed ? '<button class="restore-btn" data-action="restore">✔ 还原三角形</button>'
+         : state.ui.mid ? '<button class="trans-btn" data-action="next">下一步：割补成长方形</button>'
+         : '<button class="trans-btn" data-action="trans" '+dis+'>'+(state.ui.animating?'转化中…':'点击观看倍拼转化')+'</button>')
+      + '<p class="note">' + (info.outside
+          ? '<span class="warn">这是钝角三角形！高落到了底边的延长线上。</span><br>'
+          : '') + (state.ui.mid
+          ? '第①步完成：两个三角形拼成了平行四边形。点「下一步」继续割补。'
+          : state.ui.transformed ? '最终：三角形面积 = 底 × 高 ÷ 2。'
+          : '任意一条边都能作底，对应的高就是顶点到底边（或延长线）的垂线。') + '</p>';
+    return html;
+  }
+  function panelTrap(){
+    var tr = state.trap;
+    var a = Math.abs(tr.tr.x - tr.tl.x), b = Math.abs(tr.br.x - tr.bl.x), h = Math.abs(tr.bl.y - tr.tl.y);
+    var area = (a+b)*h/2;
+    var dis = (state.ui.dragging || state.ui.animating) ? 'disabled' : '';
+    return '<h2>梯形面积</h2>'
+      + '<p class="dim">上底 = <b>'+fmt(a)+'</b> cm　下底 = <b>'+fmt(b)+'</b> cm　高 = <b>'+fmt(h)+'</b> cm</p>'
+      + '<div class="formula">(上底 + 下底) × 高 ÷ 2 = <b>('+fmt(a)+' + '+fmt(b)+') × '+fmt(h)+' ÷ 2</b>'
+      + '<br>= <span class="big"><b>'+fmt(area)+'</b> cm²</span></div>'
+      + (state.ui.transformed ? '<button class="restore-btn" data-action="restore">✔ 还原梯形</button>'
+         : state.ui.mid ? '<button class="trans-btn" data-action="next">下一步：割补成长方形</button>'
+         : '<button class="trans-btn" data-action="trans" '+dis+'>'+(state.ui.animating?'转化中…':'点击观看倍拼转化')+'</button>')
+      + '<p class="note">' + (state.ui.mid
+          ? '第①步完成：两个梯形拼成了平行四边形。点「下一步」继续割补。'
+          : state.ui.transformed ? '最终：梯形面积 = (上底 + 下底) × 高 ÷ 2。'
+          : '两个一模一样的梯形倒置拼起来 = 平行四边形，底 = 上底 + 下底。') + '</p>';
+  }
+
+  /* ============ 顶部标签状态 ============ */
+  function renderNav(){
+    var tabs = document.querySelectorAll('.tab');
+    for (var i=0;i<tabs.length;i++){
+      tabs[i].classList.toggle('on', +tabs[i].getAttribute('data-stage') === state.stage);
+    }
+    var sn = document.getElementById('shapeNav');
+    sn.classList.toggle('hidden', state.stage!==2);
+    var st = document.querySelectorAll('.shape-tab');
+    for (var j=0;j<st.length;j++){
+      st[j].classList.toggle('on', st[j].getAttribute('data-shape') === state.active);
+    }
+  }
+
+  /* ============ 总渲染 ============ */
+  function render(){
+    renderNav();
+    renderWorld();
+    renderPanel();
+  }
+
+  /* ============ 事件委托 ============ */
+  document.addEventListener('click', function(e){
+    var t = e.target.closest ? e.target.closest('[data-action]') : null;
+    if (!t) return;
+    var action = t.getAttribute('data-action');
+    if (action==='stage'){
+      state.stage = +t.getAttribute('data-stage');
+      state.ui.transformed = false; state.ui.mid = false; clearAnim();
+      state.para.rot = 0; render();
+    } else if (action==='shape'){
+      state.active = t.getAttribute('data-shape');
+      state.ui.transformed = false; state.ui.mid = false; clearAnim();
+      state.para.rot = 0; render();
+    } else if (action==='paraMode'){
+      if (state.ui.animating) return;
+      state.ui.paraMode = t.getAttribute('data-mode');
+      state.ui.transformed = false; state.ui.mid = false; clearAnim();
+      var p = state.para, P2 = paraP2();
+      var tgt = paraViewRotation(p.P0, p.P1, P2, p.P3, state.ui.paraMode);
+      p.rotCx = tgt.cx; p.rotCy = tgt.cy;
+      render();
+      animateRot(tgt.deg);
+    } else if (action==='triH'){
+      state.ui.triHeight = t.getAttribute('data-h');
+      state.ui.transformed = false; state.ui.mid = false; clearAnim();
+      render();
+    } else if (action==='trans'){
+      startTransform();
+    } else if (action==='next'){
+      startStep2();
+    } else if (action==='restore'){
+      state.ui.transformed = false; state.ui.mid = false; clearAnim();
+      render();
+    }
+  });
+
+  /* ============ 初始化 ============ */
+  // 建立 SVG 场景骨架
+  var scene = el('g', {transform:'translate('+OX+' '+OY+') scale('+S+')'}, svg);
+  el('g', {id:'world'}, scene);
+  render();
+
+  // 快捷键：空格重放转化
+  document.addEventListener('keydown', function(e){
+    if (e.code==='Space' && state.stage===2){
+      e.preventDefault();
+      if (state.ui.mid) startStep2();
+      else if (!state.ui.transformed) startTransform();
+    }
+  });
+})();
+</script>
+</body>
+</html>

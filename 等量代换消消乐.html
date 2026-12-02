@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>等量代换 · 消消乐（二年级）</title>
+<style>
+  /* ===================== 基础样式 ===================== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --pink: #ff8fb3;
+    --pink-d: #ff6f9c;
+    --blue: #7cc4ff;
+    --blue-d: #4fa8f5;
+    --green: #7fd8a0;
+    --green-d: #3cbf7a;
+    --yellow: #ffd66b;
+    --orange: #ffab6b;
+    --violet: #c3a6ff;
+    --violet-d: #a784f5;
+    --cream: #fff8e7;
+    --ink: #4a4a6a;
+    --ink-soft: #8b8bb0;
+  }
+
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, -apple-system, sans-serif;
+    background: linear-gradient(180deg, #eaf6ff 0%, #fff0f6 55%, #fffbe6 100%);
+    color: var(--ink);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  .wrap { max-width: 940px; margin: 0 auto; padding: 18px 14px 64px; }
+
+  /* ===================== 顶部 ===================== */
+  .topbar {
+    background: linear-gradient(135deg, #ff8fb3 0%, #c3a6ff 100%);
+    border-radius: 22px;
+    padding: 24px 20px;
+    text-align: center;
+    color: #fff;
+    box-shadow: 0 10px 26px rgba(255, 143, 179, .35);
+  }
+  .topbar h1 { font-size: 30px; letter-spacing: 2px; text-shadow: 0 2px 6px rgba(0,0,0,.12); }
+  .topbar .sub { margin-top: 8px; font-size: 16px; opacity: .96; }
+  .topbar .legend { margin-top: 12px; font-size: 15px; background: rgba(255,255,255,.22); display: inline-block; padding: 6px 14px; border-radius: 999px; }
+
+  .btn-regen {
+    margin-top: 16px;
+    border: none;
+    cursor: pointer;
+    font-size: 18px;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, #ffb347, #ff8a5c);
+    padding: 12px 26px;
+    border-radius: 999px;
+    box-shadow: 0 6px 16px rgba(255, 138, 92, .5);
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .btn-regen:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(255, 138, 92, .55); }
+  .btn-regen:active { transform: translateY(1px); box-shadow: 0 4px 10px rgba(255, 138, 92, .5); }
+
+  /* ===================== 步骤卡片 ===================== */
+  .step {
+    margin-top: 24px;
+    background: #fff;
+    border-radius: 22px;
+    padding: 20px 18px 22px;
+    box-shadow: 0 8px 22px rgba(74, 74, 106, .10);
+    border-top: 8px solid var(--pink);
+  }
+  .step.s2 { border-top-color: var(--blue); }
+  .step.s3 { border-top-color: var(--violet); }
+
+  .step h2 { font-size: 23px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .step h2 .sub { font-size: 14px; color: var(--ink-soft); font-weight: 600; }
+  .step .step-tip {
+    margin-top: 8px;
+    font-size: 14.5px;
+    color: var(--ink-soft);
+    background: #f6f9ff;
+    border-left: 4px solid var(--blue);
+    padding: 8px 12px;
+    border-radius: 10px;
+  }
+  .step.s3 .step-tip { border-left-color: var(--violet); }
+
+  /* ===================== 已知式子 ===================== */
+  .known { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .known-eq {
+    background: var(--cream);
+    border: 2px dashed var(--orange);
+    border-radius: 14px;
+    padding: 10px 16px;
+    font-size: 20px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .known-eq .val {
+    background: var(--yellow);
+    border-radius: 10px;
+    padding: 2px 12px;
+    font-size: 22px;
+    color: #8a5a00;
+    box-shadow: inset 0 -2px 0 rgba(0,0,0,.08);
+  }
+  .tag { font-size: 12px; font-weight: 700; color: #fff; border-radius: 999px; padding: 2px 10px; }
+  .tag-a { background: var(--green-d); }
+  .tag-b { background: var(--violet-d); }
+
+  /* ===================== 题目卡片 ===================== */
+  .problems {
+    margin-top: 16px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 14px;
+  }
+  .problem {
+    background: #fbfdff;
+    border: 2px solid #e8ecf7;
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .problem:hover { border-color: var(--blue); box-shadow: 0 6px 16px rgba(124, 196, 255, .25); }
+
+  .q {
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  .q .ask { color: var(--pink-d); font-size: 24px; }
+
+  /* 填空行（第三步） */
+  .fill-line { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-size: 20px; font-weight: 700; }
+  .fill {
+    width: 2.2em;
+    text-align: center;
+    font-size: 19px;
+    font-weight: 800;
+    font-family: inherit;
+    color: var(--ink);
+    border: 2.5px solid var(--violet);
+    border-radius: 10px;
+    padding: 3px 2px;
+    background: #fff;
+    outline: none;
+  }
+  .fill:focus { border-color: var(--pink-d); box-shadow: 0 0 0 3px rgba(255, 111, 156, .18); }
+  .fill-sym { width: 1.6em; }
+  .fill.filled { background: #eafff1; border-color: var(--green-d); color: #1c7a44; }
+  .q .question { margin-top: 8px; font-size: 15.5px; font-weight: 600; color: var(--ink-soft); }
+
+  /* ===================== 输入 + 检查 ===================== */
+  .check-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-weight: 700; }
+  .ans-input {
+    width: 86px;
+    text-align: center;
+    font-size: 19px;
+    font-weight: 800;
+    font-family: inherit;
+    color: var(--ink);
+    border: 2.5px solid var(--green-d);
+    border-radius: 10px;
+    padding: 4px 6px;
+    outline: none;
+    background: #fff;
+  }
+  .ans-input:focus { border-color: var(--blue-d); box-shadow: 0 0 0 3px rgba(79, 168, 245, .18); }
+  .btn-check {
+    border: none;
+    cursor: pointer;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, #7fd8a0, #3cbf7a);
+    padding: 7px 15px;
+    border-radius: 999px;
+    box-shadow: 0 3px 8px rgba(60, 191, 122, .4);
+    transition: transform .12s ease;
+  }
+  .btn-check:hover { transform: translateY(-1px); }
+  .feedback { font-size: 15px; font-weight: 700; }
+  .feedback.ok { color: #1c7a44; }
+  .feedback.no { color: #c0392b; }
+  .feedback.warn { color: #c77b1f; }
+
+  /* 显示答案按钮 */
+  .toggle {
+    align-self: flex-start;
+    border: none;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, #7cc4ff, #4fa8f5);
+    padding: 8px 16px;
+    border-radius: 999px;
+    box-shadow: 0 4px 10px rgba(79, 168, 245, .4);
+    transition: transform .12s ease;
+  }
+  .toggle:hover { transform: translateY(-1px); }
+  .toggle.on { background: linear-gradient(135deg, #c3a6ff, #a784f5); box-shadow: 0 4px 10px rgba(167, 132, 245, .4); }
+
+  /* ===================== 答案与分析 ===================== */
+  .answer { animation: fadein .35s ease; }
+  .answer.hidden { display: none; }
+  .ans {
+    font-size: 18px;
+    font-weight: 700;
+    background: #eafff1;
+    border-left: 5px solid var(--green-d);
+    border-radius: 10px;
+    padding: 8px 12px;
+  }
+  .ans b { color: #1c7a44; font-size: 20px; }
+
+  .analysis {
+    margin-top: 10px;
+    background: #fff7e6;
+    border: 1.5px solid #ffe1a8;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 15.5px;
+    color: #6b5230;
+  }
+  .ana-step { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; }
+  .ana-label {
+    flex: none;
+    font-size: 13px;
+    font-weight: 800;
+    color: #fff;
+    background: var(--violet-d);
+    border-radius: 999px;
+    padding: 2px 10px;
+    margin-top: 2px;
+  }
+  .ana-body { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+  .ana-body b { color: #c0392b; }
+  .ana-body .sub { display: block; width: 100%; color: #8b6b3a; font-size: 14px; font-weight: 600; }
+
+  /* ===================== 图形：大礼包 / 球串 ===================== */
+  .pkg { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 2px; }
+  .pkg-balls {
+    display: flex; gap: 1px;
+    padding: 3px 7px;
+    background: #f3ecff;
+    border: 2px solid var(--violet);
+    border-radius: 9px;
+    font-size: 19px; line-height: 1.1;
+  }
+  .pkg-balls.b { background: #ffeef5; border-color: var(--pink-d); }
+  .pkg-line { width: 2px; height: 7px; background: var(--violet); }
+  .pkg-balls.b ~ .pkg-line { background: var(--pink-d); }
+  .pkg-val {
+    font-size: 13px; font-weight: 800; color: #7c3aed;
+    background: #fff; border: 1.5px solid var(--violet);
+    border-radius: 999px; padding: 0 7px; margin-top: -1px; line-height: 1.4;
+  }
+  .pkg.b .pkg-val { color: #d04a76; border-color: var(--pink-d); }
+
+  .ball-seq { display: inline-flex; flex-wrap: wrap; gap: 2px; font-size: 18px; letter-spacing: 0; }
+  .cnt { font-size: 14px; font-weight: 700; color: #8b6b3a; white-space: nowrap; }
+  .op { font-weight: 800; color: var(--ink-soft); }
+
+  @keyframes fadein {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (max-width: 560px) {
+    .topbar h1 { font-size: 24px; }
+    .q { font-size: 19px; }
+    .known-eq { font-size: 17px; }
+    .ball-seq { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<!-- ===== 站点统一导航条 ===== -->
+<div style="position:sticky;top:0;z-index:9999;width:max-content;max-width:100%;margin:0 auto 12px;display:flex;align-items:center;gap:8px;padding:7px 9px;background:rgba(255,255,255,.92);border:1px solid rgba(15,23,42,.08);border-radius:999px;box-shadow:0 6px 18px rgba(15,23,42,.16);font:700 14px/1.2 'PingFang SC','Microsoft YaHei',system-ui,sans-serif;">
+  <a href="index.html" style="display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;text-decoration:none;">🏠 首页</a>
+  <span style="display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:999px;background:#f1f5f9;color:#64748b;">🔢 数学 · 等量代换</span>
+</div>
+<div class="wrap">
+
+  <!-- ===================== 顶部 ===================== -->
+  <header class="topbar">
+    <h1>🧺 等量代换 · 消消乐</h1>
+    <p class="sub">把 🔴 和 🟢 打包成「大礼包」，整体代入，轻松算一算！</p>
+    <p class="legend">🔴 红球 = 一个数 &nbsp;·&nbsp; 🟢 绿球 = 另一个数 &nbsp;·&nbsp; 先自己填答案，再点「✔ 检查」</p>
+    <br>
+    <button type="button" class="btn-regen" id="btnRegenerate">🎲 重新生成全新题目</button>
+  </header>
+
+  <!-- ===================== 第一步 ===================== -->
+  <section class="step" id="step1">
+    <h2>🌟 第一步：单礼包变身 <span class="sub">（整体代入）</span></h2>
+    <p class="step-tip">🧩 把「1 个大礼包」看成一个整体，直接代入它的值！填好答案后点「✔ 检查」看对错。</p>
+    <div class="known" id="known1"></div>
+    <div class="problems" id="problems1"></div>
+  </section>
+
+  <!-- ===================== 第二步 ===================== -->
+  <section class="step s2" id="step2">
+    <h2>🌟 第二步：双礼包混搭 <span class="sub">（多线索整体代入）</span></h2>
+    <p class="step-tip">🧩 有 A、B 两个大礼包，把它们代入算式。分析会先「展开成红绿球」再「合并化简」。</p>
+    <div class="known" id="known2"></div>
+    <div class="problems" id="problems2"></div>
+  </section>
+
+  <!-- ===================== 第三步 ===================== -->
+  <section class="step s3" id="step3">
+    <h2>🌟 第三步：配系数消消乐 <span class="sub">（逆向消元挑战）</span></h2>
+    <p class="step-tip">🧩 在框里填「系数」和「符号」，让红球或绿球相减后消失。填完点「✔ 检查」判断对不对。</p>
+    <div class="known" id="known3"></div>
+    <div class="problems" id="problems3"></div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ===================== 工具函数 ===================== */
+  function $(id) { return document.getElementById(id); }
+  function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+  function randPick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var t = a % b; a = b; b = t; } return a; }
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  // 生成球串："🔴 + 🔴 + 🟢"（题目/括号里用，带 + 号）
+  function ballSeq(a, b) {
+    var p = [];
+    for (var i = 0; i < a; i++) p.push('🔴');
+    for (var j = 0; j < b; j++) p.push('🟢');
+    return p.join(' + ');
+  }
+  // 紧凑球串："🔴🔴🟢"（大礼包盒子里、展开时用）
+  function ballSeqCompact(a, b) {
+    var s = '';
+    for (var i = 0; i < a; i++) s += '🔴';
+    for (var j = 0; j < b; j++) s += '🟢';
+    return s;
+  }
+  // 括号式子："(🔴 + 🟢)"
+  function parenExpr(a, b) { return '(' + ballSeq(a, b) + ')'; }
+
+  /* ===================== 图形组件 ===================== */
+  // 大礼包盒子：球放在盒子里，下面连线标出值
+  function pkg(a, b, val, color) {
+    var cls = color === 'b' ? 'pkg b' : 'pkg';
+    var ballCls = color === 'b' ? 'pkg-balls b' : 'pkg-balls';
+    return '<span class="' + cls + '"><span class="' + ballCls + '">' + ballSeqCompact(a, b) + '</span>'
+      + '<span class="pkg-line"></span><span class="pkg-val">' + val + '</span></span>';
+  }
+  function pkgA() { return pkg(state.a1, state.b1, state.v1, 'a'); }
+  function pkgB() { return pkg(state.a2, state.b2, state.v2, 'b'); }
+
+  // 分析步骤行：左边小标签 + 右边图形/式子
+  function anaRow(label, html) {
+    return '<div class="ana-step"><span class="ana-label">' + label + '</span><span class="ana-body">' + html + '</span></div>';
+  }
+  function answerBox(ansText, analysisHtml) {
+    return '<div class="ans">🎯 答案：<b>' + ansText + '</b></div>'
+      + '<div class="analysis">' + analysisHtml + '</div>';
+  }
+  // 「展开成球」一行：k × [盒子] = 紧凑球串（红xN 绿xN）
+  function expandRow(k, a, b, val, color) {
+    var ra = k * a, rb = k * b;
+    return k + ' × ' + pkg(a, b, val, color) + ' = '
+      + '<span class="ball-seq">' + ballSeqCompact(ra, rb) + '</span>'
+      + ' <span class="cnt">(🔴×' + ra + ' 🟢×' + rb + ')</span>';
+  }
+
+  /* ===================== 全局状态 ===================== */
+  var state = {
+    red: 0, green: 0,
+    a1: 1, b1: 1, v1: 0,
+    a2: 1, b2: 2, v2: 0,
+    problems: { step1: [], step2: [], step3: [] }
+  };
+
+  /* ===================== 系数生成（1~3，且可正向消元） ===================== */
+  function genCoeffs() {
+    for (var g = 0; g < 1000; g++) {
+      var a1 = randInt(1, 3), b1 = randInt(1, 3);
+      var a2 = randInt(1, 3), b2 = randInt(1, 3);
+      if (a1 === a2 && b1 === b2) continue;
+      var D = a1 * b2 - a2 * b1;
+      if (D > 0) return { a1: a1, b1: b1, a2: a2, b2: b2 };
+    }
+    return { a1: 1, b1: 1, a2: 1, b2: 2 };
+  }
+
+  // 按值大小排序两个礼包（用于减法题型保证结果为正）
+  function orderPackages() {
+    if (state.v2 >= state.v1) {
+      return {
+        big: { a: state.a2, b: state.b2, v: state.v2, name: 'B' },
+        small: { a: state.a1, b: state.b1, v: state.v1, name: 'A' }
+      };
+    }
+    return {
+      big: { a: state.a1, b: state.b1, v: state.v1, name: 'A' },
+      small: { a: state.a2, b: state.b2, v: state.v2, name: 'B' }
+    };
+  }
+
+  /* ===================== 第一步：单礼包（整体代入） ===================== */
+  function genStep1() {
+    var a = state.a1, b = state.b1, v = state.v1;
+    var list = [];
+
+    // 题型1：2 个大礼包
+    list.push({
+      type: 'num',
+      qHtml: ballSeq(a, b) + ' + ' + ballSeq(a, b) + ' = <span class="ask">？</span>',
+      answer: 2 * v,
+      answerHtml: answerBox(String(2 * v),
+        anaRow('① 打包', '1 个大礼包 = ' + pkgA()) +
+        anaRow('② 代入', '2 个礼包：' + v + ' + ' + v + ' = <b>' + (2 * v) + '</b>'))
+    });
+
+    // 题型2：3 个大礼包再减一个数
+    var r2 = randInt(1, 9);
+    list.push({
+      type: 'num',
+      qHtml: ballSeq(a, b) + ' + ' + ballSeq(a, b) + ' + ' + ballSeq(a, b) + ' − ' + r2 + ' = <span class="ask">？</span>',
+      answer: 3 * v - r2,
+      answerHtml: answerBox(String(3 * v - r2),
+        anaRow('① 打包', '1 个大礼包 = ' + pkgA() + '，算式里有 <b>3</b> 个，再减去 ' + r2) +
+        anaRow('② 代入', v + ' + ' + v + ' + ' + v + ' − ' + r2 + ' = ' + (3 * v) + ' − ' + r2 + ' = <b>' + (3 * v - r2) + '</b>'))
+    });
+
+    // 题型3：顺序打乱（3红 + 3绿）仍是 3 个大礼包，再减一个数
+    var r3 = randInt(1, 9);
+    list.push({
+      type: 'num',
+      qHtml: ballSeq(3 * a, 3 * b) + ' − ' + r3 + ' = <span class="ask">？</span>',
+      answer: 3 * v - r3,
+      answerHtml: answerBox(String(3 * v - r3),
+        anaRow('① 打包', '顺序打乱也没关系：' + '<span class="ball-seq">' + ballSeqCompact(3 * a, 3 * b) + '</span>' + '　= <b>3</b> 个礼包 = ' + pkgA() + ' × 3') +
+        anaRow('② 代入', '3 × ' + v + ' − ' + r3 + ' = ' + (3 * v) + ' − ' + r3 + ' = <b>' + (3 * v - r3) + '</b>'))
+    });
+
+    // 题型4：k ×（2 个大礼包）
+    var k4 = randInt(2, 5);
+    list.push({
+      type: 'num',
+      qHtml: k4 + ' × (' + ballSeq(a, b) + ' + ' + ballSeq(a, b) + ') = <span class="ask">？</span>',
+      answer: k4 * 2 * v,
+      answerHtml: answerBox(String(k4 * 2 * v),
+        anaRow('① 打包', '小括号里是 <b>2</b> 个大礼包 = ' + (2 * v)) +
+        anaRow('② 代入', k4 + ' × ' + (2 * v) + ' = <b>' + (k4 * 2 * v) + '</b>'))
+    });
+
+    // 题型5：(2 个大礼包) ÷ 2 或 ÷ 4（确保整除）
+    var d5 = (v % 2 === 0) ? randPick([2, 4]) : 2;
+    list.push({
+      type: 'num',
+      qHtml: '(' + ballSeq(a, b) + ' + ' + ballSeq(a, b) + ') ÷ ' + d5 + ' = <span class="ask">？</span>',
+      answer: (2 * v) / d5,
+      answerHtml: answerBox(String((2 * v) / d5),
+        anaRow('① 打包', '小括号里是 <b>2</b> 个大礼包 = ' + (2 * v)) +
+        anaRow('② 代入', (2 * v) + ' ÷ ' + d5 + ' = <b>' + ((2 * v) / d5) + '</b>'))
+    });
+
+    return shuffle(list);
+  }
+
+  /* ===================== 第二步：双礼包混搭 ===================== */
+  function genStep2() {
+    var a1 = state.a1, b1 = state.b1, v1 = state.v1;
+    var a2 = state.a2, b2 = state.b2, v2 = state.v2;
+    var ord = orderPackages();
+    var list = [];
+
+    // 题型1：大礼包 − 小礼包（结果为正）
+    var d1 = ord.big.v - ord.small.v;
+    list.push({
+      type: 'num',
+      qHtml: parenExpr(ord.big.a, ord.big.b) + ' − ' + parenExpr(ord.small.a, ord.small.b) + ' = <span class="ask">？</span>',
+      answer: d1,
+      answerHtml: answerBox(String(d1),
+        anaRow('① 认识', pkgA() + '　' + pkgB()) +
+        anaRow('② 代入', ord.big.v + ' − ' + ord.small.v + ' = <b>' + d1 + '</b>'))
+    });
+
+    // 题型2：A + B
+    list.push({
+      type: 'num',
+      qHtml: parenExpr(a1, b1) + ' + ' + parenExpr(a2, b2) + ' = <span class="ask">？</span>',
+      answer: v1 + v2,
+      answerHtml: answerBox(String(v1 + v2),
+        anaRow('① 认识', pkgA() + ' ＋ ' + pkgB()) +
+        anaRow('② 化简', '<span class="ball-seq">' + ballSeqCompact(a1 + a2, b1 + b2) + '</span>' + ' <span class="cnt">= 🔴×' + (a1 + a2) + ' 🟢×' + (b1 + b2) + '</span>') +
+        anaRow('③ 代入', v1 + ' + ' + v2 + ' = <b>' + (v1 + v2) + '</b>'))
+    });
+
+    // 题型3：k1×A + k2×B（展开 → 化简 → 代入）
+    var k3a = randInt(2, 4), k3b = randInt(2, 4);
+    var t3red = k3a * a1 + k3b * a2, t3green = k3a * b1 + k3b * b2;
+    list.push({
+      type: 'num',
+      qHtml: k3a + ' × ' + parenExpr(a1, b1) + ' + ' + k3b + ' × ' + parenExpr(a2, b2) + ' = <span class="ask">？</span>',
+      answer: k3a * v1 + k3b * v2,
+      answerHtml: answerBox(String(k3a * v1 + k3b * v2),
+        anaRow('① 展开', expandRow(k3a, a1, b1, v1, 'a') + '<span class="sub"></span>' + expandRow(k3b, a2, b2, v2, 'b')) +
+        anaRow('② 化简', '合起来：' + '<span class="ball-seq">' + ballSeqCompact(t3red, t3green) + '</span>' + ' <span class="cnt">= 🔴×' + t3red + ' 🟢×' + t3green + '</span>') +
+        anaRow('③ 代入', k3a + ' × ' + v1 + ' + ' + k3b + ' × ' + v2 + ' = ' + (k3a * v1) + ' + ' + (k3b * v2) + ' = <b>' + (k3a * v1 + k3b * v2) + '</b>'))
+    });
+
+    // 题型4：k1×大礼包 − k2×小礼包（结果为正，直接代入）
+    var k4a, k4b, r4, guard = 0;
+    do {
+      k4a = randInt(2, 4);
+      k4b = randInt(2, 4);
+      r4 = k4a * ord.big.v - k4b * ord.small.v;
+      guard++;
+    } while (r4 <= 0 && guard < 500);
+    list.push({
+      type: 'num',
+      qHtml: k4a + ' × ' + parenExpr(ord.big.a, ord.big.b) + ' − ' + k4b + ' × ' + parenExpr(ord.small.a, ord.small.b) + ' = <span class="ask">？</span>',
+      answer: r4,
+      answerHtml: answerBox(String(r4),
+        anaRow('① 认识', pkgA() + '　' + pkgB()) +
+        anaRow('② 代入', k4a + ' × ' + ord.big.v + ' − ' + k4b + ' × ' + ord.small.v + ' = ' + (k4a * ord.big.v) + ' − ' + (k4b * ord.small.v) + ' = <b>' + r4 + '</b>'))
+    });
+
+    // 题型5：A × B
+    list.push({
+      type: 'num',
+      qHtml: parenExpr(a1, b1) + ' × ' + parenExpr(a2, b2) + ' = <span class="ask">？</span>',
+      answer: v1 * v2,
+      answerHtml: answerBox(String(v1 * v2),
+        anaRow('① 认识', pkgA() + ' × ' + pkgB()) +
+        anaRow('② 代入', v1 + ' × ' + v2 + ' = <b>' + (v1 * v2) + '</b>'))
+    });
+
+    return shuffle(list);
+  }
+
+  /* ===================== 第三步：配系数消消乐 ===================== */
+  function genStep3() {
+    var a1 = state.a1, b1 = state.b1, v1 = state.v1;
+    var a2 = state.a2, b2 = state.b2, v2 = state.v2;
+    var red = state.red, green = state.green;
+
+    // 挑战1：消掉红球 🔴 —— k1×(B) − k2×(A)，k1=a1/g, k2=a2/g
+    var g1 = gcd(a1, a2);
+    var c1k1 = a1 / g1, c1k2 = a2 / g1;
+    var c1coef = (a1 * b2 - a2 * b1) / g1;
+    var c1value = c1k1 * v2 - c1k2 * v1;
+
+    // 挑战2：消掉绿球 🟢 —— k1×(A) − k2×(B)，k1=b2/g, k2=b1/g
+    var g2 = gcd(b1, b2);
+    var c2k1 = b2 / g2, c2k2 = b1 / g2;
+    var c2coef = (a1 * b2 - a2 * b1) / g2;
+    var c2value = c2k1 * v1 - c2k2 * v2;
+
+    function valRow(ballName, coef, value, ballValue) {
+      if (coef === 1) {
+        return '剩下 <b>1</b> 个 ' + ballName + ' = ' + value + '，所以 ' + ballName + ' = <b>' + ballValue + '</b>。';
+      }
+      return '剩下 <b>' + coef + '</b> 个 ' + ballName + ' = ' + value + '，所以 ' + ballName + ' = ' + value + ' ÷ ' + coef + ' = <b>' + ballValue + '</b>。';
+    }
+
+    var c1 = {
+      type: 'elim', target: 'red',
+      a1: a1, b1: b1, a2: a2, b2: b2,
+      ak1: c1k1, asign: '−', ak2: c1k2,
+      coef: c1coef, result: c1value,
+      qHtml: '<div class="fill-line">'
+        + '<input class="fill" data-slot="k1" maxlength="2" placeholder="?"> × ' + parenExpr(a2, b2)
+        + '<input class="fill fill-sym" data-slot="sign" maxlength="1" placeholder="±">'
+        + '<input class="fill" data-slot="k2" maxlength="2" placeholder="?"> × ' + parenExpr(a1, b1)
+        + '</div>'
+        + '<div class="question">🧠 我想消掉<b>红球 🔴</b>，三个框分别填什么数字和符号？</div>',
+      answerHtml: answerBox(c1k1 + '，−，' + c1k2,
+        anaRow('① 配系数', c1k1 + ' × ' + pkgB() + '　−　' + c1k2 + ' × ' + pkgA()
+          + '<span class="sub">两边红球：' + (c1k1 * a2) + ' 个 = ' + (c1k2 * a1) + ' 个，正好抵消！</span>') +
+        anaRow('② 相减', c1k1 + ' × ' + v2 + ' − ' + c1k2 + ' × ' + v1 + ' = ' + (c1k1 * v2) + ' − ' + (c1k2 * v1) + ' = ' + c1value) +
+        anaRow('③ 求值', valRow('🟢', c1coef, c1value, green)))
+    };
+
+    var c2 = {
+      type: 'elim', target: 'green',
+      a1: a1, b1: b1, a2: a2, b2: b2,
+      ak1: c2k1, asign: '−', ak2: c2k2,
+      coef: c2coef, result: c2value,
+      qHtml: '<div class="fill-line">'
+        + '<input class="fill" data-slot="k1" maxlength="2" placeholder="?"> × ' + parenExpr(a1, b1)
+        + '<input class="fill fill-sym" data-slot="sign" maxlength="1" placeholder="±">'
+        + '<input class="fill" data-slot="k2" maxlength="2" placeholder="?"> × ' + parenExpr(a2, b2)
+        + '</div>'
+        + '<div class="question">🧠 我想消掉<b>绿球 🟢</b>，三个框分别填什么数字和符号？</div>',
+      answerHtml: answerBox(c2k1 + '，−，' + c2k2,
+        anaRow('① 配系数', c2k1 + ' × ' + pkgA() + '　−　' + c2k2 + ' × ' + pkgB()
+          + '<span class="sub">两边绿球：' + (c2k1 * b1) + ' 个 = ' + (c2k2 * b2) + ' 个，正好抵消！</span>') +
+        anaRow('② 相减', c2k1 + ' × ' + v1 + ' − ' + c2k2 + ' × ' + v2 + ' = ' + (c2k1 * v1) + ' − ' + (c2k2 * v2) + ' = ' + c2value) +
+        anaRow('③ 求值', valRow('🔴', c2coef, c2value, red)))
+    };
+
+    return [c1, c2];
+  }
+
+  /* ===================== 生成全部数据 ===================== */
+  function generate() {
+    // 反复抽取，直到两个礼包的值不同（否则「大礼包 − 小礼包」会得到 0）
+    var guard = 0;
+    do {
+      state.red = randInt(3, 9);
+      state.green = randInt(2, 6);
+      var c = genCoeffs();
+      state.a1 = c.a1; state.b1 = c.b1;
+      state.a2 = c.a2; state.b2 = c.b2;
+      state.v1 = state.a1 * state.red + state.b1 * state.green;
+      state.v2 = state.a2 * state.red + state.b2 * state.green;
+      guard++;
+    } while (state.v1 === state.v2 && guard < 1000);
+    state.problems.step1 = genStep1();
+    state.problems.step2 = genStep2();
+    state.problems.step3 = genStep3();
+  }
+
+  /* ===================== 渲染 ===================== */
+  function renderKnown() {
+    var eq1 = '<div class="known-eq">' + ballSeq(state.a1, state.b1) + ' = <span class="val">' + state.v1 + '</span></div>';
+    var eq2 = '<div class="known-eq"><span class="tag tag-a">大礼包A</span>' + ballSeq(state.a1, state.b1) + ' = <span class="val">' + state.v1 + '</span></div>'
+      + '<div class="known-eq"><span class="tag tag-b">大礼包B</span>' + ballSeq(state.a2, state.b2) + ' = <span class="val">' + state.v2 + '</span></div>';
+    $('known1').innerHTML = eq1;
+    $('known2').innerHTML = eq2;
+    $('known3').innerHTML = eq2;
+  }
+
+  function problemCard(p) {
+    var dataAttr, checkRow;
+    if (p.type === 'elim') {
+      dataAttr = 'data-type="elim" data-target="' + p.target + '"'
+        + ' data-a1="' + p.a1 + '" data-b1="' + p.b1 + '"'
+        + ' data-a2="' + p.a2 + '" data-b2="' + p.b2 + '"'
+        + ' data-ak1="' + p.ak1 + '" data-asign="' + p.asign + '" data-ak2="' + p.ak2 + '"';
+      checkRow = '<div class="check-row"><button type="button" class="btn-check">✔ 检查</button><span class="feedback"></span></div>';
+    } else {
+      dataAttr = 'data-type="num" data-answer="' + p.answer + '"';
+      checkRow = '<div class="check-row">答案：<input class="ans-input" inputmode="numeric" placeholder="?"><button type="button" class="btn-check">✔ 检查</button><span class="feedback"></span></div>';
+    }
+    return '<div class="problem" ' + dataAttr + '>'
+      + '<div class="q">' + p.qHtml + '</div>'
+      + checkRow
+      + '<button type="button" class="toggle">👀 显示答案</button>'
+      + '<div class="answer hidden">' + p.answerHtml + '</div>'
+      + '</div>';
+  }
+
+  function renderProblems(containerId, list) {
+    var html = '';
+    for (var i = 0; i < list.length; i++) html += problemCard(list[i]);
+    $(containerId).innerHTML = html;
+  }
+
+  function renderAll() {
+    renderKnown();
+    renderProblems('problems1', state.problems.step1);
+    renderProblems('problems2', state.problems.step2);
+    renderProblems('problems3', state.problems.step3);
+  }
+
+  /* ===================== 判断对错 ===================== */
+  function checkNum(card) {
+    var fb = card.querySelector('.feedback');
+    var input = card.querySelector('.ans-input');
+    var raw = input.value.trim();
+    var correct = Number(card.getAttribute('data-answer'));
+    if (raw === '') { fb.textContent = '先填一个数字哦～'; fb.className = 'feedback warn'; return; }
+    var val = Number(raw);
+    if (isNaN(val)) { fb.textContent = '要填数字哦～'; fb.className = 'feedback warn'; return; }
+    if (val === correct) { fb.textContent = '✅ 答对啦！太棒了！'; fb.className = 'feedback ok'; }
+    else { fb.textContent = '❌ 不对哦，可以点「显示答案」看分析～'; fb.className = 'feedback no'; }
+  }
+
+  function checkElim(card) {
+    var fb = card.querySelector('.feedback');
+    var k1i = card.querySelector('[data-slot="k1"]');
+    var si = card.querySelector('[data-slot="sign"]');
+    var k2i = card.querySelector('[data-slot="k2"]');
+    var k1 = parseInt(k1i.value, 10);
+    var k2 = parseInt(k2i.value, 10);
+    var s = si.value.trim().replace(/-/g, '−');
+    var target = card.getAttribute('data-target');
+    var a1 = Number(card.getAttribute('data-a1')), b1 = Number(card.getAttribute('data-b1'));
+    var a2 = Number(card.getAttribute('data-a2')), b2 = Number(card.getAttribute('data-b2'));
+
+    if (isNaN(k1) || isNaN(k2) || s === '') { fb.textContent = '先把三个框都填上哦～'; fb.className = 'feedback warn'; return; }
+    if (s !== '−' && s !== '+') { fb.textContent = '符号框填「−」（减号）哦～'; fb.className = 'feedback warn'; return; }
+    if (k1 <= 0 || k2 <= 0) { fb.textContent = '数字要是比 0 大的数哦～'; fb.className = 'feedback warn'; return; }
+
+    var ok = (s === '−') && (target === 'red' ? (k1 * a2 === k2 * a1) : (k1 * b1 === k2 * b2));
+    if (ok) {
+      fb.textContent = '🎉 太棒了！' + (target === 'red' ? '红球' : '绿球') + '成功消掉啦！';
+      fb.className = 'feedback ok';
+    } else {
+      if (s === '+') fb.textContent = '要用「−」才能把球消掉哦～';
+      else fb.textContent = '再想想：要让两边' + (target === 'red' ? '红球' : '绿球') + '的个数一样多，才能相减消掉～';
+      fb.className = 'feedback no';
+    }
+  }
+
+  /* ===================== 显示/隐藏答案 ===================== */
+  function toggleAnswer(btn) {
+    var card = btn.parentNode;
+    var ans = card.querySelector('.answer');
+    if (!ans) return;
+    var hidden = ans.classList.contains('hidden');
+    if (hidden) {
+      ans.classList.remove('hidden');
+      btn.classList.add('on');
+      btn.innerHTML = '🙈 隐藏答案';
+      var k1 = card.querySelector('[data-slot="k1"]');
+      if (k1) { k1.value = card.getAttribute('data-ak1'); k1.classList.add('filled'); }
+      var s = card.querySelector('[data-slot="sign"]');
+      if (s) { s.value = card.getAttribute('data-asign'); s.classList.add('filled'); }
+      var k2 = card.querySelector('[data-slot="k2"]');
+      if (k2) { k2.value = card.getAttribute('data-ak2'); k2.classList.add('filled'); }
+    } else {
+      ans.classList.add('hidden');
+      btn.classList.remove('on');
+      btn.innerHTML = '👀 显示答案';
+      var k1b = card.querySelector('[data-slot="k1"]'); if (k1b) { k1b.value = ''; k1b.classList.remove('filled'); }
+      var sb = card.querySelector('[data-slot="sign"]'); if (sb) { sb.value = ''; sb.classList.remove('filled'); }
+      var k2b = card.querySelector('[data-slot="k2"]'); if (k2b) { k2b.value = ''; k2b.classList.remove('filled'); }
+    }
+  }
+
+  /* ===================== 事件绑定 ===================== */
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    while (t && t !== document) {
+      if (t.classList && t.classList.contains('btn-check')) {
+        var c = t.parentNode.parentNode;
+        if (c.getAttribute('data-type') === 'elim') checkElim(c); else checkNum(c);
+        return;
+      }
+      if (t.classList && t.classList.contains('toggle')) { toggleAnswer(t); return; }
+      t = t.parentNode;
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target && e.target.classList && e.target.classList.contains('ans-input')) {
+      checkNum(e.target.parentNode.parentNode);
+    }
+  });
+
+  $('btnRegenerate').addEventListener('click', function () {
+    generate();
+    renderAll();
+  });
+
+  /* ===================== 初始化 ===================== */
+  generate();
+  renderAll();
+})();
+</script>
+</body>
+</html>

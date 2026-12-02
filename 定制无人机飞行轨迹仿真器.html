@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>定制无人机飞行轨迹仿真器 · 青少年无人机大赛</title>
+<style>
+  /* =========================================================
+     全局与主题：干净、现代、科技感，适合青少年与教师使用
+     ========================================================= */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ink: #232b3a;          /* 主文字 */
+    --sub: #6b7690;          /* 次要文字 */
+    --line: #e4eaf4;         /* 边框 */
+    --bg: #eef2f9;           /* 页面背景 */
+    --card: #ffffff;         /* 卡片背景 */
+    --primary: #4e6ef2;      /* 主蓝 */
+    --primary-dark: #3a57d8;
+    --cyan: #17b8c8;         /* 青色科技点缀 */
+    --green: #24a86f;        /* 成功/运行 */
+    --red: #f4586d;          /* 危险/清空 */
+    --orange: #ff8a3d;       /* 无人机/起飞 */
+    --yellow-hl: #fff3c4;    /* 伪代码高亮背景 */
+    --violet: #8b5cf6;       /* 轨迹变换功能点缀 */
+    --shadow: 0 6px 22px rgba(66, 92, 160, .10);
+  }
+  html, body { height: 100%; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", system-ui, -apple-system, sans-serif;
+    background: linear-gradient(160deg, #e9effa 0%, #f6f8fd 60%, #eef3fb 100%);
+    color: var(--ink);
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* 顶部横幅 */
+  .page-header {
+    background: linear-gradient(120deg, #3a57d8 0%, #5b7cff 45%, #17b8c8 100%);
+    color: #fff;
+    padding: 18px 26px;
+    box-shadow: 0 4px 18px rgba(58, 87, 216, .28);
+  }
+  .page-header h1 { font-size: 22px; font-weight: 700; letter-spacing: .5px; display: flex; align-items: center; gap: 10px; }
+  .page-header h1 .logo { font-size: 28px; }
+  .page-header p { font-size: 13px; opacity: .92; margin-top: 4px; }
+
+  /* 左右分栏布局 */
+  .layout {
+    display: flex; gap: 16px;
+    padding: 16px;
+    max-width: 1560px; margin: 0 auto;
+    align-items: flex-start;
+  }
+  .col-left { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  .col-right { flex: 0 0 380px; width: 380px; position: sticky; top: 16px; }
+
+  /* 卡片 */
+  .card {
+    background: var(--card);
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    padding: 14px 16px;
+  }
+  .card h2 {
+    font-size: 15px; font-weight: 700; color: var(--ink);
+    margin-bottom: 10px; display: flex; align-items: center; gap: 8px;
+  }
+  .card h2 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--primary); display: inline-block; }
+
+  /* 表单控件 */
+  .form-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 12px; color: var(--sub); font-weight: 600; }
+  .field input, .field select {
+    font: inherit; font-size: 14px; color: var(--ink);
+    border: 1px solid #cfd8ea; border-radius: 9px;
+    padding: 7px 9px; width: 96px; background: #fbfcff;
+    outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  .field input:focus, .field select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(78,110,242,.12); }
+  .field input.wide { width: 120px; }
+
+  .btn {
+    font: inherit; font-size: 14px; font-weight: 700;
+    border: none; border-radius: 10px; cursor: pointer;
+    padding: 9px 16px; color: #fff;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: transform .08s, box-shadow .15s, filter .15s;
+    box-shadow: 0 3px 10px rgba(60,80,140,.16);
+    white-space: nowrap;
+  }
+  .btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; filter: none; }
+  .btn-primary { background: var(--primary); }
+  .btn-green { background: var(--green); }
+  .btn-red { background: var(--red); }
+  .btn-orange { background: var(--orange); }
+  .btn-ghost { background: #eef1f8; color: var(--ink); box-shadow: none; border: 1px solid #dbe2f0; }
+
+  /* 画板区域 */
+  .board-wrap {
+    position: relative;
+    background: #fbfdff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: inset 0 1px 4px rgba(66,92,160,.06);
+  }
+  #board { width: 100%; height: 560px; display: block; cursor: crosshair; }
+  .coords {
+    position: absolute; right: 10px; bottom: 10px;
+    background: rgba(255,255,255,.9); border: 1px solid var(--line);
+    border-radius: 8px; padding: 3px 9px;
+    font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .hint {
+    margin-top: 8px; font-size: 12px; color: var(--sub);
+    display: flex; flex-wrap: wrap; gap: 4px 14px;
+  }
+  .hint b { color: var(--ink); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; font-size: 12px; color: var(--sub); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+
+  /* 右侧伪代码控制台 */
+  .console-card { display: flex; flex-direction: column; height: calc(100vh - 40px); }
+  .console-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 10px;
+  }
+  .console-head h2 { margin: 0; }
+  .console-head .badge { font-size: 11px; color: var(--sub); font-weight: 600; }
+  .console-actions { display: flex; gap: 6px; align-items: center; }
+  .console {
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+    padding-right: 4px;
+    scroll-behavior: smooth;
+  }
+  .cmd {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 8px 11px; border-radius: 9px;
+    background: #f6f8fd; border: 1px solid #edf1f9; border-left: 3px solid transparent;
+    font-size: 14px; transition: background .18s, border-color .18s, transform .12s;
+    word-break: break-all;
+  }
+  .cmd .idx {
+    flex: 0 0 auto; width: 22px; height: 22px; border-radius: 6px;
+    background: #e7ecf8; color: var(--sub); font-size: 12px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .cmd .txt { font-weight: 600; color: #33405c; }
+  /* 指令类型小标签 */
+  .cmd.kind-activate .idx, .cmd.kind-takeoff .idx { background: #d9f0f4; color: #0e8893; }
+  .cmd.kind-rotate .idx { background: #ffe8d6; color: #e06f0c; }
+  .cmd.kind-fly .idx { background: #dde4ff; color: #3a57d8; }
+  .cmd.kind-land .idx { background: #d9f2e5; color: #1c8b57; }
+
+  /* 伪代码中的可编辑数字 */
+  .cmd .num {
+    font: inherit; font-weight: 700; font-size: 13px;
+    width: 62px; padding: 2px 5px;
+    border: 1px solid #c9d4ea; border-radius: 6px;
+    background: #fff; text-align: center;
+    outline: none; color: #3a57d8;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .cmd.kind-rotate .num { color: #e06f0c; }
+  .cmd.kind-fly .num { color: #3a57d8; }
+  .cmd .num:focus { border-color: #f5a623; box-shadow: 0 0 0 3px rgba(245,166,35,.18); }
+  .cmd .num::-webkit-outer-spin-button,
+  .cmd .num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .console.running .num { pointer-events: none; opacity: .55; }
+
+  /* 高亮状态：当前执行的指令 */
+  .cmd.active {
+    background: var(--yellow-hl);
+    border-color: #ffd66b;
+    border-left-color: #f5a623;
+    transform: translateX(3px);
+    box-shadow: 0 2px 8px rgba(245,166,35,.18);
+  }
+  .cmd.active .idx { background: #f5a623; color: #fff; }
+
+  .console-empty { color: var(--sub); font-size: 13px; text-align: center; padding: 30px 10px; }
+
+  /* 响应式：窄屏改为上下堆叠 */
+  @media (max-width: 980px) {
+    .layout { flex-direction: column; }
+    .col-right { flex: 1 1 auto; width: 100%; position: static; }
+    .console-card { height: 460px; }
+    #board { height: 440px; }
+  }
+</style>
+</head>
+<body>
+  <!-- ===== 站点统一导航条 ===== -->
+  <div style="position:sticky;top:0;z-index:9999;width:max-content;max-width:100%;margin:0 auto 12px;display:flex;align-items:center;gap:8px;padding:7px 9px;background:rgba(255,255,255,.92);border:1px solid rgba(15,23,42,.08);border-radius:999px;box-shadow:0 6px 18px rgba(15,23,42,.16);font:700 14px/1.2 'PingFang SC','Microsoft YaHei',system-ui,sans-serif;">
+    <a href="index.html" style="display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:999px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;text-decoration:none;">🏠 首页</a>
+    <span style="display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:999px;background:#f1f5f9;color:#64748b;">🔬 科学 · 无人机仿真器</span>
+  </div>
+  <header class="page-header">
+    <h1><span class="logo">🛸</span>定制无人机飞行轨迹仿真器</h1>
+    <p>青少年无人机大赛 · 编程挑战赛 —— 用「厘米」规划现实空间，自动生成飞行伪代码并仿真运行</p>
+  </header>
+
+  <div class="layout">
+    <!-- ======================= 左列：设置 + 画板 + 快捷按钮 ======================= -->
+    <section class="col-left">
+
+      <!-- 现实环境尺寸 -->
+      <div class="card">
+        <h2><span class="dot"></span>现实环境（画板）</h2>
+        <div class="form-row">
+          <div class="field">
+            <label>长度（厘米）</label>
+            <input id="inpLen" type="number" value="500" min="100" max="5000" step="10">
+          </div>
+          <div class="field">
+            <label>宽度（厘米）</label>
+            <input id="inpWid" type="number" value="500" min="100" max="5000" step="10">
+          </div>
+          <button id="btnApply" class="btn btn-primary">应用尺寸</button>
+          <div style="flex:1;min-width:120px;font-size:12px;color:var(--sub);align-self:center;">
+            网格间距 = <b>100 厘米（1 米）</b>，坐标单位一律为 cm。
+          </div>
+        </div>
+      </div>
+
+      <!-- 起飞设置 -->
+      <div class="card">
+        <h2><span class="dot" style="background:var(--orange)"></span>起飞点设置</h2>
+        <div class="form-row">
+          <div class="field">
+            <label>起点坐标 X（厘米）</label>
+            <input id="inpX" type="number" value="250" min="0" step="1">
+          </div>
+          <div class="field">
+            <label>起点坐标 Y（厘米）</label>
+            <input id="inpY" type="number" value="250" min="0" step="1">
+          </div>
+          <div class="field">
+            <label>初始朝向（0–360°）</label>
+            <input id="inpHead" type="number" value="0" min="0" max="360" step="1">
+          </div>
+          <div style="flex:1;min-width:150px;font-size:12px;color:var(--sub);align-self:center;">
+            0° = 正上方（北方），顺时针增加；90° = 右，180° = 下，270° = 左。
+          </div>
+        </div>
+      </div>
+
+      <!-- 画板 -->
+      <div class="board-wrap">
+        <canvas id="board"></canvas>
+        <div class="coords" id="coords">X：—&nbsp;&nbsp;Y：—&nbsp;(cm)</div>
+      </div>
+      <div class="hint">
+        <span>🖱️ <b>单击空白处</b> = 追加航点</span>
+        <span>✋ <b>拖拽航点</b> = 移动</span>
+        <span>🗑️ <b>右键航点</b> = 删除</span>
+        <span>⏹️ <b>起飞点</b> 由上方输入框控制</span>
+      </div>
+      <div class="legend">
+        <span><span class="swatch" style="background:var(--orange)"></span>无人机 / 起飞点</span>
+        <span><span class="swatch" style="background:var(--primary)"></span>航点与航线</span>
+        <span><span class="swatch" style="background:#ffd66b"></span>转弯角度</span>
+        <span><span class="swatch" style="background:#d4deee"></span>1 米网格</span>
+      </div>
+
+      <!-- 一键生成图形 + 轨迹操作 -->
+      <div class="card">
+        <h2><span class="dot" style="background:var(--cyan)"></span>一键生成图形轨迹</h2>
+        <div class="form-row">
+          <div class="field">
+            <label>正 n 边形（n=）</label>
+            <input id="inpN" type="number" value="4" min="3" max="24" step="1">
+          </div>
+          <button id="btnPoly" class="btn btn-ghost">⬡ 生成正多边形</button>
+          <button id="btnStar" class="btn btn-ghost">★ 生成五角星</button>
+          <span style="flex:1"></span>
+        </div>
+        <div class="form-row" style="margin-top:12px;">
+          <button id="btnClear" class="btn btn-red">🧹 清空轨迹</button>
+          <button id="btnUndo" class="btn btn-orange">↩ 删除末点</button>
+          <div class="field">
+            <label>仿真速度</label>
+            <select id="selSpeed">
+              <option value="0.5">慢速 ×0.5</option>
+              <option value="1" selected>正常 ×1</option>
+              <option value="1.6">快速 ×1.6</option>
+              <option value="2.6">极速 ×2.6</option>
+            </select>
+          </div>
+          <span style="flex:1"></span>
+        </div>
+      </div>
+
+      <!-- 轨迹整体变换 -->
+      <div class="card">
+        <h2><span class="dot" style="background:var(--violet)"></span>轨迹整体变换</h2>
+        <div class="form-row">
+          <div class="field">
+            <label>平移 X（cm）</label>
+            <input id="inpDx" type="number" value="0" step="10">
+          </div>
+          <div class="field">
+            <label>平移 Y（cm）</label>
+            <input id="inpDy" type="number" value="0" step="10">
+          </div>
+          <button id="btnMove" class="btn btn-ghost">⇄ 平移</button>
+          <div class="field">
+            <label>旋转（度，顺为正）</label>
+            <input id="inpRot" type="number" value="90" step="15">
+          </div>
+          <button id="btnRot" class="btn btn-ghost">↻ 旋转</button>
+        </div>
+        <div class="form-row" style="margin-top:10px;">
+          <button id="btnFlipH" class="btn btn-ghost">⇋ 水平翻转</button>
+          <button id="btnFlipV" class="btn btn-ghost">⇵ 垂直翻转</button>
+          <span style="flex:1;min-width:180px;font-size:12px;color:var(--sub);align-self:center;">变换作用于整个轨迹（含起飞点与初始朝向）</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= 右列：伪代码控制台 ======================= -->
+    <aside class="col-right">
+      <div class="card console-card">
+        <div class="console-head">
+          <h2><span class="dot" style="background:var(--green)"></span>伪代码控制台</h2>
+          <div class="console-actions">
+            <button id="btnStep" class="btn btn-ghost" style="padding:6px 12px;font-size:13px;">⏭ 单步</button>
+            <button id="btnRun" class="btn btn-green" style="padding:6px 12px;font-size:13px;">▶ 运行仿真</button>
+            <button id="btnCopy" class="btn btn-ghost" style="padding:6px 12px;font-size:13px;">📋 复制</button>
+          </div>
+        </div>
+        <div class="console" id="console"></div>
+        <div class="hint" style="margin-top:8px;">
+          无人机<b>先原地转向</b>目标航向，再<b>直线飞行</b>，故飞行指令均为「向前飞行」。
+        </div>
+      </div>
+    </aside>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* =====================================================================
+   * 0. 数据模型（单位：厘米 / 度）
+   * ---------------------------------------------------------------------
+   * 世界坐标系：原点在画布左上角，X 向右（长度方向），Y 向下（宽度方向）。
+   * 朝向 heading：0° = 正上方（北方），顺时针增加（90° 右、180° 下、270° 左）。
+   * takeoff  : { x, y, heading }  起飞点与初始朝向
+   * waypoints: [ {x,y}, ... ]      用户追加的航点（不含起飞点）
+   * 完整路径  : path = [takeoff, ...waypoints]
+   * ===================================================================== */
+  var worldW = 500;                       // 现实长度（厘米）
+  var worldH = 500;                       // 现实宽度（厘米）
+  var takeoff = { x: 250, y: 250, heading: 0 };
+  var waypoints = [];                     // 航点数组
+
+  /* 视口换算用（像素） */
+  var view = { w: 800, h: 560, scale: 1, ox: 0, oy: 0 };
+
+  /* 伪代码指令列表（同时携带动画所需数据） */
+  var cmds = [];
+
+  /* 轨迹的「单一数据源」：每段 = { turn(相对转向角, 带符号), dist(飞行距离 cm) } */
+  var segments = [];
+
+  /* 动画状态 */
+  var animating = false;
+  var dronePose = { x: 250, y: 250, heading: 0, lift: 0 };
+  var animState = { kind: null, segIndex: -1, wpIndex: -1 }; // 用于高亮当前线段/航点
+  var rafId = null;
+  var schedule = [];        // [{cmd, start, end}]
+  var simStart = null;      // 动画起始时间戳
+  var totalDur = 0;
+  var currentIdx = -1;      // 当前高亮的伪代码行号
+  var stepIndex = -1;       // 单步模式下当前执行到的指令下标（-1 = 尚未开始）
+
+  /* =====================================================================
+   * 1. 画布与视口
+   * ===================================================================== */
+  var board = document.getElementById('board');
+  var ctx = board.getContext('2d');
+  var coordsEl = document.getElementById('coords');
+  var consoleEl = document.getElementById('console');
+
+  /* 像素 → 厘米 / 厘米 → 像素 的核心换算。
+   * ---------------------------------------------------------------
+   * 思路：
+   *  1) 拿画布的 CSS 显示尺寸（view.w / view.h，单位像素）；
+   *  2) 目标：把「worldW × worldH 厘米」的场地完整、等比地放进画布，
+   *     四周留 pad 像素空白给刻度文字；
+   *  3) scale = min(可用宽 / 世界宽, 可用高 / 世界高) —— 取较小者，
+   *     保证长宽都不会溢出（等比缩放，绝不拉伸变形）；
+   *  4) ox / oy = 把世界居中后，世界原点在画布上的偏移量；
+   *  5) 屏幕X = ox + 世界X * scale ； 屏幕Y = oy + 世界Y * scale。
+   * 反向：世界X = (屏幕X - ox) / scale 。
+   * --------------------------------------------------------------- */
+  function computeView() {
+    var pad = 30;
+    var availW = view.w - pad * 2;
+    var availH = view.h - pad * 2;
+    var scale = Math.min(availW / worldW, availH / worldH);
+    scale = Math.max(scale, 0.01);
+    view.scale = scale;
+    view.ox = (view.w - worldW * scale) / 2;
+    view.oy = (view.h - worldH * scale) / 2;
+  }
+  function sx(x) { return view.ox + x * view.scale; }  // 世界厘米X → 屏幕像素X
+  function sy(y) { return view.oy + y * view.scale; }  // 世界厘米Y → 屏幕像素Y
+  function toWorldX(px) { return (px - view.ox) / view.scale; }
+  function toWorldY(py) { return (py - view.oy) / view.scale; }
+
+  function resizeCanvas() {
+    var rect = board.getBoundingClientRect();
+    var dpr = window.devicePixelRatio || 1;
+    board.width = Math.round(rect.width * dpr);
+    board.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);   // 之后一律用 CSS 像素作画，保持清晰
+    view.w = rect.width;
+    view.h = rect.height;
+    computeView();
+    render();
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  /* =====================================================================
+   * 2. 几何 / 角度工具函数（纯函数，与渲染无关）
+   * ===================================================================== */
+  function deg2rad(d) { return d * Math.PI / 180; }
+  function rad2deg(r) { return r * 180 / Math.PI; }
+
+  /* 归一化到 [0, 360) */
+  function norm360(a) {
+    a = a % 360;
+    if (a < 0) a += 360;
+    return a;
+  }
+  /* 归一化到 (-180, 180]，用于表达「最小转向角」 */
+  function norm180(a) {
+    a = a % 360;
+    if (a > 180) a -= 360;
+    if (a <= -180) a += 360;
+    return a;
+  }
+
+  /* -------------------------------------------------------------------
+   * 朝向 → 世界方向向量。
+   * 约定 0° 指向上方（世界 Y 减小），顺时针旋转角度增大。
+   *   0°   → (0, -1)  向上
+   *   90°  → (1,  0)  向右
+   *   180° → (0,  1)  向下
+   *   270° → (-1, 0)  向左
+   * 因此  dx = sin(θ) ，dy = -cos(θ) 。
+   * ------------------------------------------------------------------- */
+  function dirVec(heading) {
+    var a = deg2rad(heading);
+    return { x: Math.sin(a), y: -Math.cos(a) };
+  }
+
+  /* 两点连线的「朝向角」。
+   * 由 dx = sin(θ), dy = -cos(θ) 反解：
+   *   tan(θ) = sin/cos = dx / (-dy)  →  θ = atan2(dx, -dy)
+   * ------------------------------------------------------------------- */
+  function headingOf(a, b) {
+    var dx = b.x - a.x;
+    var dy = b.y - a.y;
+    return norm360(rad2deg(Math.atan2(dx, -dy)));
+  }
+
+  /* -------------------------------------------------------------------
+   * 相对旋转角度：从 hIn 转到 hOut 需要转多少度（带符号）。
+   * 返回值为 (-180, 180]：
+   *   > 0  → 顺时针 → 向右旋转
+   *   < 0  → 逆时针 → 向左旋转
+   * 这正是题目要求的「基于上一段航向的相对顺时针/逆时针夹角」。
+   * ------------------------------------------------------------------- */
+  function turnBetween(hIn, hOut) {
+    return norm180(hOut - hIn);
+  }
+
+  function dist(a, b) {
+    var dx = a.x - b.x, dy = a.y - b.y;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  function normalize(v) {
+    var l = Math.hypot ? Math.hypot(v.x, v.y) : Math.sqrt(v.x * v.x + v.y * v.y);
+    if (l < 1e-9) return { x: 0, y: -1 };
+    return { x: v.x / l, y: v.y / l };
+  }
+
+  /* 数字格式化：距离保留 1 位小数（整数则不带小数），角度同理 */
+  function fmtNum(v) {
+    var r = Math.round(v * 10) / 10;
+    return (r === Math.round(r)) ? String(Math.round(r)) : String(r);
+  }
+
+  /* =====================================================================
+   * 3. 轨迹的「单一数据源」：segments
+   * ---------------------------------------------------------------------
+   * segments[i] = { turn, dist } —— 第 i 段：先原地转向 turn 度，再直飞 dist 厘米。
+   *   turn > 0 = 右转(顺时针)，turn < 0 = 左转(逆时针)，turn ≈ 0 = 直线。
+   * 「航点图形」与「伪代码」都是这份 segments 的两种呈现，可双向同步：
+   *   图形 → segments  （拖拽 / 生成 / 变换 后调用 regenerate()）
+   *   segments → 图形  （修改伪代码数字后，重算航点）
+   * 指令严格仅使用以下五种：
+   *   激活起飞 / 起飞 / 向[左|右]旋转 XX 角度 / 向前飞行 XX 厘米 / 降落
+   * 飞行方向恒为「向前」：因为每段都先「原地转向」到该段方向，再直线飞行。
+   * ===================================================================== */
+  function rotDur(turn) {          // 转向动画时长（ms），与角度成正比
+    return Math.max(400, Math.min(1600, Math.abs(turn) * 7));
+  }
+  function flyDur(d) {             // 飞行动画时长（ms），按固定速度换算
+    var SPEED = 66.7;              // 厘米/秒
+    return Math.max(500, Math.min(9000, (d / SPEED) * 1000));
+  }
+
+  /* 路径点列（起飞点 + 航点） → segments */
+  function segmentsFromPath(path) {
+    var segs = [];
+    var heading = takeoff.heading;
+    for (var i = 0; i < path.length - 1; i++) {
+      var a = path[i], b = path[i + 1];
+      var segHeading = headingOf(a, b);
+      segs.push({ turn: turnBetween(heading, segHeading), dist: dist(a, b) });
+      heading = segHeading;
+    }
+    return segs;
+  }
+
+  /* segments → 路径点列（起飞点 + 航点） */
+  function pathFromSegments() {
+    var pts = [{ x: takeoff.x, y: takeoff.y }];
+    var heading = takeoff.heading;
+    var p = pts[0];
+    for (var i = 0; i < segments.length; i++) {
+      heading = norm360(heading + segments[i].turn);
+      var v = dirVec(heading);
+      p = { x: p.x + v.x * segments[i].dist, y: p.y + v.y * segments[i].dist };
+      pts.push(p);
+    }
+    return pts;
+  }
+
+  /* segments → 伪代码指令序列（携带动画所需数据） */
+  function cmdsFromSegments() {
+    var list = [];
+    list.push({ kind: 'activate', text: '激活起飞', dur: 700, pos: { x: takeoff.x, y: takeoff.y }, heading: takeoff.heading });
+    list.push({ kind: 'takeoff',   text: '起飞',     dur: 900, pos: { x: takeoff.x, y: takeoff.y }, heading: takeoff.heading });
+
+    var heading = takeoff.heading;
+    var pos = { x: takeoff.x, y: takeoff.y };
+    for (var i = 0; i < segments.length; i++) {
+      var seg = segments[i];
+
+      // 只有实际需要转向时才生成「旋转」指令（0° 转向省略）
+      if (Math.abs(seg.turn) > 0.5) {
+        var fromHeading = heading;
+        heading = norm360(heading + seg.turn);
+        list.push({
+          kind: 'rotate',
+          text: '向' + (seg.turn > 0 ? '右' : '左') + '旋转 ' + fmtNum(Math.abs(seg.turn)) + ' 角度',
+          turn: seg.turn,
+          fromHeading: fromHeading,
+          toHeading: heading,
+          pos: { x: pos.x, y: pos.y },
+          wpIndex: i,               // 对应路径点下标（用于高亮该拐点）
+          segIndex: i,
+          dur: rotDur(seg.turn)
+        });
+      }
+
+      var v = dirVec(heading);
+      var from = { x: pos.x, y: pos.y };
+      pos = { x: pos.x + v.x * seg.dist, y: pos.y + v.y * seg.dist };
+      list.push({
+        kind: 'fly',
+        text: '向前飞行 ' + fmtNum(seg.dist) + ' 厘米',
+        dist: seg.dist,
+        from: from, to: { x: pos.x, y: pos.y },
+        segHeading: heading,
+        segIndex: i,                // 对应线段下标（用于高亮该线段）
+        dur: flyDur(seg.dist)
+      });
+    }
+
+    list.push({ kind: 'land', text: '降落', dur: 900, pos: { x: pos.x, y: pos.y }, heading: heading });
+    return list;
+  }
+
+  /* 图形变更 → 重建 segments 与伪代码（拖拽 / 生成 / 变换 后调用） */
+  function regenerate() {
+    segments = segmentsFromPath([takeoff].concat(waypoints));
+    rebuildFromSegments();
+  }
+
+  /* segments（可能已被编辑） → 重建伪代码 + 重绘画布 */
+  function rebuildFromSegments() {
+    cmds = cmdsFromSegments();
+    renderConsole();
+    render();
+  }
+
+  /* =====================================================================
+   * 4. 伪代码控制台渲染
+   * ===================================================================== */
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function renderConsole() {
+    var html = '';
+    for (var i = 0; i < cmds.length; i++) {
+      html += renderCmd(cmds[i], i);
+    }
+    consoleEl.innerHTML = html;
+    currentIdx = -1;
+  }
+
+  /* 渲染单条指令；rotate / fly 中的数字渲染为可编辑 <input> */
+  function renderCmd(c, i) {
+    var body;
+    if (c.kind === 'rotate') {
+      var dir = c.turn > 0 ? '右' : '左';
+      body = '向' + dir + '旋转 <input class="num" type="number" inputmode="decimal" data-seg="' + c.segIndex + '" data-field="turn" value="' + fmtNum(Math.abs(c.turn)) + '" step="1"> 角度';
+    } else if (c.kind === 'fly') {
+      body = '向前飞行 <input class="num" type="number" inputmode="decimal" data-seg="' + c.segIndex + '" data-field="dist" value="' + fmtNum(c.dist) + '" step="0.1"> 厘米';
+    } else {
+      body = esc(c.text);
+    }
+    return '<div class="cmd kind-' + c.kind + '" data-i="' + i + '">' +
+           '<span class="idx">' + (i + 1) + '</span>' +
+           '<span class="txt">' + body + '</span></div>';
+  }
+
+  /* 高亮第 idx 行（-1 表示取消全部高亮） */
+  function highlight(idx) {
+    var items = consoleEl.children;
+    for (var i = 0; i < items.length; i++) {
+      if (i === idx) {
+        items[i].classList.add('active');
+        // 让当前行始终可见
+        items[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      } else {
+        items[i].classList.remove('active');
+      }
+    }
+  }
+
+  /* ---- 伪代码数字编辑：修改角度/距离，图形随之改变 ----
+   * 编辑只影响「其后」的航点（前面已飞完的段不变）。
+   * 采用「实时预览 + 提交规范化」两步，避免输入框中途失焦。 */
+  function applyNumEdit(t) {
+    var seg = parseInt(t.getAttribute('data-seg'), 10);
+    var field = t.getAttribute('data-field');
+    var val = parseFloat(t.value);
+    if (isNaN(val)) return false;
+    if (field === 'turn') {
+      // 只改角度大小，旋转方向（左/右）保持不变
+      var sign = segments[seg].turn >= 0 ? 1 : -1;
+      segments[seg].turn = sign * Math.abs(val);
+    } else {
+      segments[seg].dist = Math.max(0, Math.abs(val));
+    }
+    return true;
+  }
+  consoleEl.addEventListener('input', function (e) {
+    var t = e.target;
+    if (!t || !t.classList || !t.classList.contains('num') || animating) return;
+    if (applyNumEdit(t)) {
+      // 实时重算航点并重绘画布，但不重建控制台（保持输入框焦点）
+      var path = pathFromSegments();
+      waypoints = path.slice(1);
+      cmds = cmdsFromSegments();
+      render();
+    }
+  });
+  consoleEl.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t || !t.classList || !t.classList.contains('num') || animating) return;
+    applyNumEdit(t);
+    rebuildFromSegments();   // 提交：规范化所有数字显示
+  });
+  consoleEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target && e.target.classList && e.target.classList.contains('num')) {
+      e.target.blur();
+    }
+  });
+
+  /* =====================================================================
+   * 5. 画布渲染
+   * ===================================================================== */
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function drawPill(cx, cy, text, bg, border, color, size) {
+    size = size || 12;
+    ctx.font = '600 ' + size + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    var w = ctx.measureText(text).width;
+    var h = size + 6;
+    rr(cx - w / 2 - 7, cy - h / 2, w + 14, h, 8);
+    ctx.fillStyle = bg; ctx.fill();
+    if (border) { ctx.strokeStyle = border; ctx.lineWidth = 1; ctx.stroke(); }
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, cx, cy + 0.5);
+  }
+  function drawArrowHead(x, y, ang, size, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.fillStyle = color || '#4e6ef2';
+    ctx.beginPath();
+    ctx.moveTo(size, 0);
+    ctx.lineTo(-size * 0.7, size * 0.55);
+    ctx.lineTo(-size * 0.25, 0);
+    ctx.lineTo(-size * 0.7, -size * 0.55);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function render() {
+    var w = view.w, h = view.h;
+    ctx.clearRect(0, 0, w, h);
+
+    drawGrid();
+    drawPath();
+    drawDrone();
+  }
+
+  /* 网格：主网格 100cm，次网格 25cm，顶部/左侧标注厘米刻度 */
+  function drawGrid() {
+    var x, y;
+    ctx.fillStyle = '#fbfdff';
+    ctx.fillRect(0, 0, view.w, view.h);
+
+    // 次网格（25cm）
+    ctx.strokeStyle = '#eef3fa'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (x = 0; x <= worldW; x += 25) {
+      ctx.moveTo(sx(x), sy(0)); ctx.lineTo(sx(x), sy(worldH));
+    }
+    for (y = 0; y <= worldH; y += 25) {
+      ctx.moveTo(sx(0), sy(y)); ctx.lineTo(sx(worldW), sy(y));
+    }
+    ctx.stroke();
+
+    // 主网格（100cm = 1 米）
+    ctx.strokeStyle = '#d4deee'; ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    for (x = 0; x <= worldW; x += 100) {
+      ctx.moveTo(sx(x), sy(0)); ctx.lineTo(sx(x), sy(worldH));
+    }
+    for (y = 0; y <= worldH; y += 100) {
+      ctx.moveTo(sx(0), sy(y)); ctx.lineTo(sx(worldW), sy(y));
+    }
+    ctx.stroke();
+
+    // 边界
+    ctx.strokeStyle = '#b7c4da'; ctx.lineWidth = 2;
+    ctx.strokeRect(sx(0), sy(0), worldW * view.scale, worldH * view.scale);
+
+    // 刻度数字（厘米）
+    ctx.fillStyle = '#8a94a6';
+    ctx.font = '11px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textBaseline = 'bottom'; ctx.textAlign = 'center';
+    for (x = 0; x <= worldW; x += 100) {
+      ctx.fillText(String(x), sx(x), sy(0) - 6);
+    }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (y = 0; y <= worldH; y += 100) {
+      ctx.fillText(String(y), sx(0) - 8, sy(y));
+    }
+  }
+
+  /* 航线：折线 + 箭头 + 距离标注 + 航点 + 转弯角标注 + 起飞点 */
+  function drawPath() {
+    var path = [takeoff].concat(waypoints);
+    var N = path.length;
+
+    // 1) 各段折线（带箭头 + 距离标注）
+    for (var i = 0; i < N - 1; i++) {
+      drawSegment(path[i], path[i + 1], i);
+    }
+
+    // 2) 起飞点（虚线环 + 标注）
+    drawTakeoffMarker();
+
+    // 3) 航点
+    for (var j = 0; j < waypoints.length; j++) {
+      drawWaypoint(waypoints[j], j);
+    }
+
+    // 4) 中间拐点的转弯角标注（起点和终点不算拐弯）
+    for (var k = 1; k < N - 1; k++) {
+      drawTurnLabel(path[k - 1], path[k], path[k + 1]);
+    }
+
+    // 5) 起飞点的「起步转向」标注（若有）
+    if (N >= 2) {
+      var h0 = takeoff.heading;
+      var h1 = headingOf(path[0], path[1]);
+      var t0 = turnBetween(h0, h1);
+      if (Math.abs(t0) > 0.5) {
+        var p0x = sx(takeoff.x), p0y = sy(takeoff.y);
+        var txt0 = '起步' + (t0 > 0 ? '右转' : '左转') + fmtNum(Math.abs(t0)) + '°';
+        drawPill(p0x + 46, p0y - 26, txt0, '#f2f4fb', '#c8d2e8', '#6b7690', 11);
+      }
+    }
+  }
+
+  function drawSegment(a, b, segIndex) {
+    var x1 = sx(a.x), y1 = sy(a.y);
+    var x2 = sx(b.x), y2 = sy(b.y);
+    var active = (animState.kind === 'fly' && animState.segIndex === segIndex);
+
+    // 航线
+    ctx.strokeStyle = active ? '#ff6b35' : '#4e6ef2';
+    ctx.lineWidth = active ? 5 : 3;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    // 中点箭头
+    var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    var ang = Math.atan2(y2 - y1, x2 - x1);
+    drawArrowHead(mx, my, ang, 7, active ? '#ff6b35' : '#4e6ef2');
+
+    // 距离标注（垂直偏移到航线左侧）
+    var dx = x2 - x1, dy = y2 - y1;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var px = -dy / len, py = dx / len;         // 左侧法向量
+    var d = dist(a, b);
+    drawPill(mx + px * 17, my + py * 17, fmtNum(d) + ' cm', '#ffffff', '#dbe3f2', '#33405c', 12);
+  }
+
+  function drawTakeoffMarker() {
+    var px = sx(takeoff.x), py = sy(takeoff.y);
+    // 虚线环
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = '#ff8a3d'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(px, py, 16, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    // 标注
+    drawPill(px, py + 26, '起飞点', '#fff4ec', '#ffd9b8', '#e06f0c', 11);
+  }
+
+  function drawWaypoint(p, j) {
+    var px = sx(p.x), py = sy(p.y);
+    var pathIndex = j + 1; // 该航点在完整路径中的下标
+    var active = (animState.kind === 'rotate' && animState.wpIndex === pathIndex);
+
+    // 外发光（当前旋转点）
+    if (active) {
+      ctx.beginPath(); ctx.arc(px, py, 13, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,138,61,.28)'; ctx.fill();
+    }
+    // 圆点
+    ctx.beginPath(); ctx.arc(px, py, active ? 9 : 7, 0, Math.PI * 2);
+    ctx.fillStyle = active ? '#ff8a3d' : '#4e6ef2';
+    ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+    // 编号
+    drawPill(px, py - 18, 'W' + (j + 1), '#eef1fb', '#d4ddf2', '#3a57d8', 10);
+  }
+
+  /* -------------------------------------------------------------------
+   * 拐点处的转弯角标注 + 转向弧线。
+   * 「外角平分线」决定标注放在拐角外侧，避免压在航线上：
+   *   uBack = 指向上一航点的单位向量
+   *   uFwd  = 指向下一航点的单位向量
+   *   内角平分线 = normalize(uBack + uFwd)
+   *   外角平分线 = 其反方向（拐角凸出的那一侧）
+   * ------------------------------------------------------------------- */
+  function exteriorBisector(prev, p, next) {
+    var uBack = normalize({ x: p.x - prev.x, y: p.y - prev.y });
+    var uFwd = normalize({ x: next.x - p.x, y: next.y - p.y });
+    var bis = normalize({ x: uBack.x + uFwd.x, y: uBack.y + uFwd.y });
+    return { x: -bis.x, y: -bis.y };
+  }
+
+  function drawTurnLabel(prev, p, next) {
+    var hIn = headingOf(prev, p);
+    var hOut = headingOf(p, next);
+    var turn = turnBetween(hIn, hOut);
+    if (Math.abs(turn) < 0.5) return;
+
+    var px = sx(p.x), py = sy(p.y);
+
+    // 前一段航线的延伸虚线：从拐点沿「来向」继续延伸一段淡淡的虚线，
+    // 直观展示「若不转弯本应继续前进的方向」，让转向角一目了然。
+    var extLen = 38;                       // 延伸长度（屏幕像素）
+    var vIn = dirVec(hIn);                 // 来向单位向量（世界坐标与屏幕同向，scale 等比）
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = 'rgba(122, 138, 178, 0.45)';
+    ctx.lineWidth = 1.3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px + vIn.x * extLen, py + vIn.y * extLen);
+    ctx.stroke();
+    ctx.restore();
+
+    // 转向弧线（顺时针向右 / 逆时针向左）
+    ctx.strokeStyle = '#ff8a3d'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    var a0 = deg2rad(hIn - 90);          // 朝向角 → 画布弧度角（0°=右，顺时针增）
+    var sweep = deg2rad(turn);
+    ctx.beginPath();
+    ctx.arc(px, py, 16, a0, a0 + sweep, sweep < 0);
+    ctx.stroke();
+    // 弧线末端小箭头，指示旋转方向
+    var aEnd = a0 + sweep;
+    var tx = px + Math.cos(aEnd) * 16;
+    var ty = py + Math.sin(aEnd) * 16;
+    var tangent = aEnd + (sweep > 0 ? Math.PI / 2 : -Math.PI / 2);
+    drawArrowHead(tx, ty, tangent, 5, '#ff8a3d');
+
+    // 标注文字
+    var txt = (turn > 0 ? '↻ 右转 ' : '↺ 左转 ') + fmtNum(Math.abs(turn)) + '°';
+    var ext = exteriorBisector(prev, p, next);
+    drawPill(px + ext.x * 32, py + ext.y * 32, txt, '#fff7ef', '#ffd9b8', '#e06f0c', 12);
+  }
+
+  /* 无人机图标：带机头朝向的小飞机（四旋翼造型） */
+  function drawDrone() {
+    var px = sx(dronePose.x), py = sy(dronePose.y) + (dronePose.lift || 0);
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(deg2rad(dronePose.heading));
+
+    // 旋翼臂（十字）
+    ctx.strokeStyle = '#55617a'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-13, 0); ctx.lineTo(13, 0);
+    ctx.moveTo(0, -13); ctx.lineTo(0, 13);
+    ctx.stroke();
+    // 旋翼盘
+    ctx.fillStyle = '#c8d2e4';
+    [[-13, 0], [13, 0], [0, -13], [0, 13]].forEach(function (c) {
+      ctx.beginPath(); ctx.arc(c[0], c[1], 4, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // 机身
+    ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.fillStyle = '#ff8a3d'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+
+    // 机头（朝前，指向当前 heading）
+    ctx.beginPath();
+    ctx.moveTo(0, -14);
+    ctx.lineTo(-6, 0);
+    ctx.lineTo(6, 0);
+    ctx.closePath();
+    ctx.fillStyle = '#e0631b'; ctx.fill();
+
+    ctx.restore();
+  }
+
+  /* =====================================================================
+   * 6. 交互：点击追加航点 / 拖拽移动 / 右键删除
+   * ===================================================================== */
+  var dragIdx = -1;          // 正在拖拽的航点在 waypoints 中的下标
+  var downPos = { x: 0, y: 0 };
+  var hasMoved = false;
+
+  function mouseWorld(e) {
+    var rect = board.getBoundingClientRect();
+    var px = e.clientX - rect.left;
+    var py = e.clientY - rect.top;
+    return { x: toWorldX(px), y: toWorldY(py) };
+  }
+  function clampWorld(p) {
+    return {
+      x: Math.max(0, Math.min(worldW, p.x)),
+      y: Math.max(0, Math.min(worldH, p.y))
+    };
+  }
+  function hitWaypoint(e) {
+    var rect = board.getBoundingClientRect();
+    var mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    for (var i = 0; i < waypoints.length; i++) {
+      var wx = sx(waypoints[i].x), wy = sy(waypoints[i].y);
+      var dx = mx - wx, dy = my - wy;
+      if (Math.sqrt(dx * dx + dy * dy) < 14) return i;
+    }
+    return -1;
+  }
+
+  board.addEventListener('mousedown', function (e) {
+    if (animating) return;
+    downPos = { x: e.clientX, y: e.clientY };
+    hasMoved = false;
+    dragIdx = hitWaypoint(e);
+    if (dragIdx >= 0) board.style.cursor = 'grabbing';
+  });
+
+  window.addEventListener('mousemove', function (e) {
+    if (Math.abs(e.clientX - downPos.x) + Math.abs(e.clientY - downPos.y) > 3) hasMoved = true;
+
+    // 坐标实时显示
+    var rect = board.getBoundingClientRect();
+    var px = e.clientX - rect.left, py = e.clientY - rect.top;
+    if (px >= 0 && py >= 0 && px <= rect.width && py <= rect.height) {
+      var w = mouseWorld(e);
+      coordsEl.textContent = 'X：' + fmtNum(w.x) + '　Y：' + fmtNum(w.y) + ' (cm)';
+    }
+
+    if (animating) return;
+    if (dragIdx >= 0) {
+      var p = clampWorld(mouseWorld(e));
+      waypoints[dragIdx] = p;
+      regenerate();
+    } else {
+      board.style.cursor = (hitWaypoint(e) >= 0) ? 'grab' : 'crosshair';
+    }
+  });
+
+  window.addEventListener('mouseup', function (e) {
+    if (animating) return;
+    if (dragIdx >= 0) {
+      dragIdx = -1;
+      board.style.cursor = 'crosshair';
+    } else if (!hasMoved) {
+      // 空白处单击 → 追加航点
+      var p = clampWorld(mouseWorld(e));
+      waypoints.push(p);
+      regenerate();
+    }
+  });
+
+  board.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    if (animating) return;
+    var idx = hitWaypoint(e);
+    if (idx >= 0) {
+      waypoints.splice(idx, 1);
+      regenerate();
+    }
+  });
+
+  /* =====================================================================
+   * 7. 一键生成图形轨迹（正多边形 / 五角星）
+   * ---------------------------------------------------------------------
+   * 图形以「当前起飞点」作为第 0 个顶点（起飞点即轨迹起点），
+   * 圆心放在起飞点正下方 R 处，保证顶点 0 恰好落在起飞点上。
+   * ===================================================================== */
+  function baseRadius() {
+    return Math.min(worldW, worldH) * 0.26;
+  }
+
+  function genPolygon(n) {
+    n = Math.max(3, Math.min(24, Math.round(n)));
+    var R = baseRadius();
+    // 尽量让图形不越界：底边不能超出世界高度、左右不能超出世界宽度
+    R = Math.min(R, (worldH - takeoff.y) / 2 - 6, takeoff.x - 6, worldW - takeoff.x - 6);
+    if (R < 30) R = baseRadius(); // 兜底，避免退化
+
+    var cx = takeoff.x, cy = takeoff.y + R;   // 圆心：顶点0(起飞点)正下方 R
+    var pts = [];
+    for (var k = 1; k < n; k++) {             // k=0 就是起飞点本身，故从 1 开始
+      var ang = k * (360 / n);   // 0° = 正上方，故顶点0（起飞点）在正上方
+      var v = dirVec(ang);
+      pts.push({ x: cx + v.x * R, y: cy + v.y * R });
+    }
+    pts.push({ x: takeoff.x, y: takeoff.y }); // 闭合：回到起飞点
+    waypoints = pts;
+    regenerate();
+  }
+
+  function genStar() {
+    var R1 = baseRadius();
+    R1 = Math.min(R1, (worldH - takeoff.y) / 2 - 6, takeoff.x - 6, worldW - takeoff.x - 6);
+    if (R1 < 30) R1 = baseRadius();
+    var R2 = R1 * 0.5;                        // 内顶点半径（内:外 = 1:2，星形饱满）
+    var cx = takeoff.x, cy = takeoff.y + R1;
+
+    function pt(k, r) {                       // 第 k 个外/内顶点
+      var ang = k * 72 + (r === R2 ? 36 : 0);   // 0° = 正上方（外顶点0 = 起飞点）
+      var v = dirVec(ang);
+      return { x: cx + v.x * r, y: cy + v.y * r };
+    }
+    // 五角星轮廓顺序：外0 → 内0 → 外1 → 内1 → … → 外4 → 内4 → 外0
+    var seq = [];
+    for (var k = 0; k < 5; k++) {
+      if (k > 0) seq.push(pt(k, R1));
+      seq.push(pt(k, R2));
+    }
+    seq.push({ x: takeoff.x, y: takeoff.y }); // 闭合回到外0（起飞点）
+    // 注意：外0 = 起飞点，从内0 开始排航点
+    waypoints = seq;
+    regenerate();
+  }
+
+  /* =====================================================================
+   * 7.5 轨迹整体变换：平移 / 旋转 / 翻转
+   * ---------------------------------------------------------------------
+   * 均作用于「起飞点 + 全部航点」；旋转/翻转还会同步调整初始朝向。
+   * 旋转为顺时针（与朝向约定一致），翻转分水平(左右镜像)与垂直(上下镜像)。
+   * ===================================================================== */
+  function trajPoints() { return [takeoff].concat(waypoints); }
+
+  function centroid() {
+    var pts = trajPoints();
+    var cx = 0, cy = 0;
+    for (var i = 0; i < pts.length; i++) { cx += pts[i].x; cy += pts[i].y; }
+    return { x: cx / pts.length, y: cy / pts.length };
+  }
+
+  function bbox() {
+    var pts = trajPoints();
+    var b = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+    for (var i = 0; i < pts.length; i++) {
+      var p = pts[i];
+      if (p.x < b.minX) b.minX = p.x;
+      if (p.x > b.maxX) b.maxX = p.x;
+      if (p.y < b.minY) b.minY = p.y;
+      if (p.y > b.maxY) b.maxY = p.y;
+    }
+    return b;
+  }
+
+  function clampPoint(p) {
+    p.x = Math.max(0, Math.min(worldW, p.x));
+    p.y = Math.max(0, Math.min(worldH, p.y));
+  }
+  function clampAllToWorld() {
+    clampPoint(takeoff);
+    for (var i = 0; i < waypoints.length; i++) clampPoint(waypoints[i]);
+  }
+
+  /* 起飞点变化后，把新坐标/朝向写回上方输入框 */
+  function setTakeoffInputs() {
+    document.getElementById('inpX').value = Math.round(takeoff.x * 10) / 10;
+    document.getElementById('inpY').value = Math.round(takeoff.y * 10) / 10;
+    document.getElementById('inpHead').value = Math.round(takeoff.heading * 10) / 10;
+  }
+
+  function afterTransform() {
+    clampAllToWorld();
+    setTakeoffInputs();
+    if (!animating) {
+      dronePose = { x: takeoff.x, y: takeoff.y, heading: takeoff.heading, lift: 0 };
+    }
+    regenerate();
+  }
+
+  /* 平移（刚性位移，并把整体夹回世界边界内，避免飞出画面） */
+  function translateTraj(dx, dy) {
+    var b = bbox();
+    var adx = dx, ady = dy;
+    if (dx > 0) adx = Math.min(dx, worldW - b.maxX);
+    else if (dx < 0) adx = Math.max(dx, -b.minX);
+    if (dy > 0) ady = Math.min(dy, worldH - b.maxY);
+    else if (dy < 0) ady = Math.max(dy, -b.minY);
+    takeoff.x += adx; takeoff.y += ady;
+    for (var i = 0; i < waypoints.length; i++) {
+      waypoints[i].x += adx; waypoints[i].y += ady;
+    }
+    afterTransform();
+  }
+
+  /* 旋转：绕轨迹质心顺时针旋转 deg 度。
+   * 世界 Y 向下，顺时针旋转矩阵为：x' = x·cos - y·sin ； y' = x·sin + y·cos  */
+  function rotateTraj(deg) {
+    var a = deg2rad(deg);
+    var ca = Math.cos(a), sa = Math.sin(a);
+    var c = centroid();
+    function rot(p) {
+      var dx = p.x - c.x, dy = p.y - c.y;
+      p.x = c.x + dx * ca - dy * sa;
+      p.y = c.y + dx * sa + dy * ca;
+    }
+    rot(takeoff);
+    for (var i = 0; i < waypoints.length; i++) rot(waypoints[i]);
+    takeoff.heading = norm360(takeoff.heading + deg);
+    afterTransform();
+  }
+
+  /* 翻转：h = 水平(左右镜像)，v = 垂直(上下镜像)，均绕质心进行 */
+  function flipTraj(axis) {
+    var c = centroid();
+    if (axis === 'h') {
+      takeoff.x = 2 * c.x - takeoff.x;
+      for (var i = 0; i < waypoints.length; i++) waypoints[i].x = 2 * c.x - waypoints[i].x;
+      takeoff.heading = norm360(-takeoff.heading);
+    } else {
+      takeoff.y = 2 * c.y - takeoff.y;
+      for (var j = 0; j < waypoints.length; j++) waypoints[j].y = 2 * c.y - waypoints[j].y;
+      takeoff.heading = norm360(180 - takeoff.heading);
+    }
+    afterTransform();
+  }
+
+  /* =====================================================================
+   * 8. 动画仿真运行 + 伪代码实时高亮 + 单步执行
+   * ---------------------------------------------------------------------
+   * 「动画帧 ↔ 伪代码行」的绑定逻辑：
+   *   1) 由 cmds 生成 schedule（每条指令的起止时间，按速度倍率缩放）；
+   *   2) 每一帧由「已过时间」定位当前指令下标 idx；
+   *   3) highlight(idx) 高亮伪代码第 idx 行；
+   *   4) 依据指令类型插值无人机位姿（旋转 / 飞行 / 起飞 / 降落）。
+   * 运行模式：
+   *   连续运行 —— 从时刻 0 连续播到 totalDur；
+   *   单步执行 —— 每次点击只播放下一条指令（从该指令起点到终点）。
+   * ===================================================================== */
+  function buildSchedule() {
+    var speedMul = parseFloat(document.getElementById('selSpeed').value) || 1;
+    schedule = [];
+    var t = 0;
+    for (var i = 0; i < cmds.length; i++) {
+      var d = cmds[i].dur / speedMul;
+      schedule.push({ cmd: cmds[i], start: t, end: t + d });
+      t += d;
+    }
+    totalDur = t;
+  }
+
+  function resetDrone() {
+    dronePose = { x: takeoff.x, y: takeoff.y, heading: takeoff.heading, lift: 0 };
+    animState = { kind: null, segIndex: -1, wpIndex: -1 };
+  }
+
+  function setControlsEnabled(enabled) {
+    var dis = !enabled;
+    document.getElementById('btnPoly').disabled = dis;
+    document.getElementById('btnStar').disabled = dis;
+    document.getElementById('btnClear').disabled = dis;
+    document.getElementById('btnUndo').disabled = dis;
+    document.getElementById('btnApply').disabled = dis;
+    document.getElementById('btnMove').disabled = dis;
+    document.getElementById('btnRot').disabled = dis;
+    document.getElementById('btnFlipH').disabled = dis;
+    document.getElementById('btnFlipV').disabled = dis;
+    document.getElementById('inpLen').disabled = dis;
+    document.getElementById('inpWid').disabled = dis;
+    document.getElementById('inpX').disabled = dis;
+    document.getElementById('inpY').disabled = dis;
+    document.getElementById('inpHead').disabled = dis;
+    document.getElementById('inpN').disabled = dis;
+    document.getElementById('inpDx').disabled = dis;
+    document.getElementById('inpDy').disabled = dis;
+    document.getElementById('inpRot').disabled = dis;
+    document.getElementById('selSpeed').disabled = dis;
+    document.getElementById('btnStep').disabled = dis;
+    // 运行中禁止编辑伪代码数字
+    consoleEl.classList.toggle('running', dis);
+    // 运行/停止按钮文案（保持可点击，作为「停止」）
+    document.getElementById('btnRun').textContent = enabled ? '▶ 运行仿真' : '■ 停止';
+  }
+
+  /* 连续运行：从 0 播放到 totalDur */
+  function startRun() {
+    if (animating) return;
+    animating = true;
+    setControlsEnabled(false);
+    buildSchedule();
+    resetDrone();
+    stepIndex = -1;
+    currentIdx = -1;
+    highlight(-1);
+    animateRange(0, totalDur, finishRun);
+  }
+
+  /* 连续运行结束：短暂停留后复位 */
+  function finishRun() {
+    animating = false;
+    highlight(cmds.length - 1);                 // 停在「降落」高亮
+    currentIdx = cmds.length - 1;
+    render();
+    setTimeout(function () {
+      resetDrone();
+      highlight(-1);
+      currentIdx = -1;
+      setControlsEnabled(true);
+      render();
+    }, 700);
+  }
+
+  /* 停止（连续运行 / 单步 均可随时中断） */
+  function stopAnim() {
+    animating = false;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    resetDrone();
+    highlight(-1);
+    currentIdx = -1;
+    stepIndex = -1;
+    setControlsEnabled(true);
+    render();
+  }
+
+  /* 单步执行：点击一次执行一条指令 */
+  function doStep() {
+    if (animating) return;
+    buildSchedule();
+    if (stepIndex < 0) {                        // 尚未开始：从第 1 条指令起
+      resetDrone();
+      highlight(-1);
+      currentIdx = -1;
+      stepIndex = 0;
+    } else if (stepIndex < cmds.length - 1) {   // 顺序推进到下一条
+      stepIndex++;
+    } else {                                    // 全部执行完：复位
+      stepIndex = -1;
+      resetDrone();
+      highlight(-1);
+      currentIdx = -1;
+      render();
+      return;
+    }
+    animating = true;
+    setControlsEnabled(false);
+    animateRange(schedule[stepIndex].start, schedule[stepIndex].end, function () {
+      animating = false;
+      highlight(stepIndex);
+      currentIdx = stepIndex;
+      setControlsEnabled(true);
+    });
+  }
+
+  /* 定位当前时间点所在的指令下标 */
+  function indexAt(t) {
+    for (var i = 0; i < schedule.length; i++) {
+      if (t < schedule[i].end) return i;
+    }
+    return schedule.length - 1;
+  }
+
+  /* 计算无人机在 t 时刻的位姿。
+   * 注意：显式按指令类型插值 x/y/heading，不读取指令对象上可能缺失的 pos/heading，
+   * 避免 rotate 无 heading、fly 无 pos 导致抛异常（这就是之前「跑到第3步卡死」的原因）。 */
+  function poseAt(t) {
+    var i = indexAt(t);
+    var s = schedule[i];
+    var p = (t - s.start) / (s.end - s.start);
+    if (p < 0) p = 0; if (p > 1) p = 1;
+    var c = s.cmd;
+    var pose = { x: 0, y: 0, heading: 0, lift: 0 };
+    switch (c.kind) {
+      case 'activate':
+      case 'takeoff':
+        pose.x = c.pos.x; pose.y = c.pos.y; pose.heading = c.heading;
+        if (c.kind === 'takeoff') pose.lift = (1 - p) * 18;   // 起飞：从地面抬升
+        break;
+      case 'rotate':
+        pose.x = c.pos.x; pose.y = c.pos.y;
+        pose.heading = c.fromHeading + c.turn * p;            // 原地转向（插值航向）
+        break;
+      case 'fly':
+        pose.x = c.from.x + (c.to.x - c.from.x) * p;
+        pose.y = c.from.y + (c.to.y - c.from.y) * p;
+        pose.heading = c.segHeading;                          // 飞行中保持该段航向
+        break;
+      case 'land':
+        pose.x = c.pos.x; pose.y = c.pos.y; pose.heading = c.heading;
+        pose.lift = p * 18;                                   // 降落：下降贴地
+        break;
+    }
+    return { pose: pose, index: i, cmd: c };
+  }
+
+  /* 把 t 时刻的位姿 / 高亮 / 动画状态应用到画面 */
+  function applyFrame(t) {
+    var r = poseAt(t);
+    dronePose = r.pose;
+    animState = {
+      kind: r.cmd.kind,
+      segIndex: r.cmd.segIndex != null ? r.cmd.segIndex : -1,
+      wpIndex: r.cmd.wpIndex != null ? r.cmd.wpIndex : -1
+    };
+    if (r.index !== currentIdx) {
+      currentIdx = r.index;
+      highlight(currentIdx);
+    }
+    render();
+  }
+
+  /* 通用播放：把 schedule 时刻从 fromT 播到 toT，播完回调 onComplete */
+  function animateRange(fromT, toT, onComplete) {
+    var dur = toT - fromT;
+    var startTs = null;
+    function frame(ts) {
+      if (!animating) return;                    // 被停止则退出
+      if (startTs === null) startTs = ts;
+      var elapsed = ts - startTs;
+      if (elapsed >= dur) {
+        applyFrame(toT - 0.001);                 // 停在当前指令末端，不越界到下一条
+        rafId = null;
+        if (onComplete) onComplete();
+        return;
+      }
+      applyFrame(fromT + elapsed);
+      rafId = requestAnimationFrame(frame);
+    }
+    rafId = requestAnimationFrame(frame);
+  }
+
+  /* =====================================================================
+   * 9. 控件事件绑定
+   * ===================================================================== */
+  function readNumber(id, def, min, max) {
+    var v = parseFloat(document.getElementById(id).value);
+    if (isNaN(v)) v = def;
+    if (min != null && v < min) v = min;
+    if (max != null && v > max) v = max;
+    document.getElementById(id).value = v;
+    return v;
+  }
+
+  document.getElementById('btnApply').addEventListener('click', function () {
+    worldW = readNumber('inpLen', 500, 100, 5000);
+    worldH = readNumber('inpWid', 500, 100, 5000);
+    // 尺寸变化后，把起飞点和航点夹回新边界
+    takeoff.x = Math.max(0, Math.min(worldW, takeoff.x));
+    takeoff.y = Math.max(0, Math.min(worldH, takeoff.y));
+    setTakeoffInputs();
+    for (var i = 0; i < waypoints.length; i++) {
+      waypoints[i] = clampWorld(waypoints[i]);
+    }
+    computeView();
+    regenerate();
+  });
+
+  // 起飞点三个输入：实时更新无人机位置与朝向
+  document.getElementById('inpX').addEventListener('input', function () {
+    takeoff.x = readNumber('inpX', 250, 0, worldW);
+    syncTakeoff();
+  });
+  document.getElementById('inpY').addEventListener('input', function () {
+    takeoff.y = readNumber('inpY', 250, 0, worldH);
+    syncTakeoff();
+  });
+  document.getElementById('inpHead').addEventListener('input', function () {
+    takeoff.heading = norm360(readNumber('inpHead', 0, 0, 360));
+    document.getElementById('inpHead').value = takeoff.heading; // 360° 归一化为 0°，写回保持显示一致
+    syncTakeoff();
+  });
+  function syncTakeoff() {
+    if (!animating) {
+      dronePose = { x: takeoff.x, y: takeoff.y, heading: takeoff.heading, lift: 0 };
+      regenerate();
+    }
+  }
+
+  document.getElementById('btnClear').addEventListener('click', function () {
+    waypoints = [];
+    regenerate();
+  });
+  document.getElementById('btnUndo').addEventListener('click', function () {
+    waypoints.pop();
+    regenerate();
+  });
+  document.getElementById('btnPoly').addEventListener('click', function () {
+    genPolygon(readNumber('inpN', 4, 3, 24));
+  });
+  document.getElementById('btnStar').addEventListener('click', genStar);
+
+  /* 轨迹整体变换 */
+  document.getElementById('btnMove').addEventListener('click', function () {
+    translateTraj(readNumber('inpDx', 0), readNumber('inpDy', 0));
+  });
+  document.getElementById('btnRot').addEventListener('click', function () {
+    rotateTraj(readNumber('inpRot', 90));
+  });
+  document.getElementById('btnFlipH').addEventListener('click', function () { flipTraj('h'); });
+  document.getElementById('btnFlipV').addEventListener('click', function () { flipTraj('v'); });
+
+  document.getElementById('btnRun').addEventListener('click', function () {
+    if (animating) stopAnim();
+    else startRun();
+  });
+  document.getElementById('btnStep').addEventListener('click', doStep);
+
+  /* 复制伪代码 */
+  document.getElementById('btnCopy').addEventListener('click', function () {
+    var txt = cmds.map(function (c) { return c.text; }).join('\n');
+    var btn = document.getElementById('btnCopy');
+    function done() {
+      var old = btn.textContent;
+      btn.textContent = '✅ 已复制';
+      setTimeout(function () { btn.textContent = old; }, 1200);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done, function () { legacyCopy(txt); done(); });
+    } else {
+      legacyCopy(txt); done();
+    }
+  });
+  function legacyCopy(txt) {
+    var ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  /* =====================================================================
+   * 10. 初始化
+   * ===================================================================== */
+  function init() {
+    // 默认起飞点写回输入框
+    document.getElementById('inpX').value = takeoff.x;
+    document.getElementById('inpY').value = takeoff.y;
+    document.getElementById('inpHead').value = takeoff.heading;
+    resizeCanvas();
+    regenerate();
+  }
+  window.addEventListener('load', init);
+})();
+</script>
+</body>
+</html>
