@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="面向小学生的除法比大小闯关游戏：6个关卡，30题全对解锁下一关，盲答比大小，带错题复盘与可视化对比。">
+<title>除法比大小闯关游戏</title>
+<style>
+  :root{
+    --bg1:#7cc6fe; --bg2:#c9a7ff; --bg3:#a0f0c8;
+    --card:#ffffff; --ink:#2b2d42; --sub:#8a94a6;
+    --pink:#ff5d8f; --teal:#06d6a0; --orange:#ff9f1c; --blue:#4cc9f0; --yellow:#ffd166;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0; min-height:100vh; color:var(--ink);
+    font-family:"Comic Sans MS","PingFang SC","Microsoft YaHei","Hiragino Sans GB","Noto Sans SC",system-ui,sans-serif;
+    background:linear-gradient(160deg,var(--bg1),var(--bg2),var(--bg3));
+    background-attachment:fixed;
+    display:flex; flex-direction:column; align-items:center;
+    user-select:none; -webkit-user-select:none; touch-action:manipulation;
+  }
+
+  /* 背景装饰 */
+  .deco{position:fixed; pointer-events:none; font-size:46px; opacity:.14; z-index:0; animation:float 9s ease-in-out infinite;}
+  .d1{top:12%; left:6%;  animation-delay:0s;}
+  .d2{top:30%; right:8%; animation-delay:1.4s;}
+  .d3{bottom:16%; left:10%; animation-delay:2.6s;}
+  .d4{bottom:10%; right:6%; animation-delay:3.8s; font-size:58px;}
+  @keyframes float{0%,100%{transform:translateY(0) rotate(-4deg);}50%{transform:translateY(-20px) rotate(5deg);}}
+
+  /* 顶部导航条 */
+  .topbar{
+    position:sticky; top:0; z-index:50; width:100%; max-width:760px;
+    display:flex; align-items:center; justify-content:space-between; padding:10px 14px;
+  }
+  .brand{
+    font-size:20px; font-weight:800; color:#fff; background:rgba(255,255,255,.18);
+    border:none; border-radius:999px; padding:8px 16px; cursor:pointer;
+    backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+    text-shadow:0 1px 2px rgba(0,0,0,.2); font-family:inherit;
+    display:inline-flex; align-items:center; gap:6px;
+  }
+  .brand:hover{background:rgba(255,255,255,.28);}
+  .icon-btn{
+    font-size:22px; width:46px; height:46px; border-radius:50%; border:none;
+    background:rgba(255,255,255,.9); cursor:pointer; font-family:inherit;
+    box-shadow:0 3px 8px rgba(0,0,0,.12); transition:transform .1s;
+  }
+  .icon-btn:active{transform:scale(.88);}
+
+  main.screen{position:relative; z-index:1; width:100%; max-width:760px; padding:8px 14px 34px; display:flex; flex-direction:column; gap:14px;}
+  .hidden{display:none !important;}
+
+  /* ===== 地图屏 ===== */
+  .map-head{text-align:center; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.15);}
+  .map-head h1{font-size:30px; margin:4px 0 6px;}
+  .map-head .sub{font-size:15px; opacity:.96; margin:0; line-height:1.6;}
+  .level-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:14px;}
+  .level-card{
+    border:none; border-radius:20px; padding:18px 14px; background:#fff;
+    box-shadow:0 6px 16px rgba(0,0,0,.12); cursor:pointer; text-align:center;
+    transition:transform .15s; font-family:inherit; color:inherit;
+  }
+  .level-card:active{transform:scale(.96);}
+  .level-card.locked{background:#e9edf5; color:#9aa3b2; cursor:not-allowed;}
+  .level-card.done{border:3px solid var(--yellow);}
+  .level-card .lv-icon{font-size:42px; line-height:1.1;}
+  .level-card .lv-name{font-size:18px; font-weight:800; margin-top:6px;}
+  .level-card .lv-sub{font-size:13px; color:var(--sub); margin-top:4px; line-height:1.5;}
+  .level-card .lv-star{font-size:13px; color:#f59f00; margin-top:6px; font-weight:800;}
+  .shake{animation:shake .4s;}
+  @keyframes shake{0%,100%{transform:translateX(0);}20%{transform:translateX(-8px);}40%{transform:translateX(8px);}60%{transform:translateX(-6px);}80%{transform:translateX(6px);}}
+
+  /* ===== 游戏屏 ===== */
+  .game-top{display:flex; align-items:center; gap:10px;}
+  .game-top .level-title{flex:1; text-align:center; font-size:20px; font-weight:800; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.2);}
+  .progress-row{display:flex; align-items:center; gap:10px;}
+  .progress-bar{flex:1; height:16px; background:rgba(255,255,255,.4); border-radius:999px; overflow:hidden;}
+  #progressFill{height:100%; width:0; background:linear-gradient(90deg,var(--yellow),var(--orange)); border-radius:999px; transition:width .3s;}
+  #progressText{font-weight:800; color:#fff; min-width:74px; text-align:right; font-size:15px; text-shadow:0 1px 2px rgba(0,0,0,.2);}
+  .timer-row{text-align:center; color:#fff; font-size:16px; font-weight:800; text-shadow:0 1px 2px rgba(0,0,0,.2);}
+
+  .equation-panel{
+    background:#fff; border-radius:24px; padding:24px 14px; box-shadow:0 10px 24px rgba(0,0,0,.16);
+    display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;
+  }
+  .eq-side{display:flex; align-items:center; gap:6px; font-weight:800; color:var(--ink);}
+  .eq-side .num{
+    font-size:clamp(30px,8vw,50px); background:#eef2ff; border-radius:14px; padding:6px 14px;
+    min-width:56px; text-align:center; display:inline-block; line-height:1.15;
+  }
+  .eq-side .op{font-size:clamp(24px,6vw,38px); color:var(--sub);}
+  .eq-side .num.same{
+    background:var(--yellow); color:#7a4a00;
+    animation:glow 1s infinite alternate;
+  }
+  @keyframes glow{from{box-shadow:0 0 0 3px rgba(255,209,102,.45);}to{box-shadow:0 0 0 8px rgba(255,166,0,.85);}}
+  .eq-vs{font-size:28px; animation:bounce 1.2s infinite;}
+  @keyframes bounce{0%,100%{transform:translateY(0);}50%{transform:translateY(-6px);}}
+  .pop{animation:pop .28s ease;}
+  @keyframes pop{0%{transform:scale(.92); opacity:.4;}100%{transform:scale(1); opacity:1;}}
+
+  .hint{text-align:center; color:#fff; font-size:14px; opacity:.97; text-shadow:0 1px 2px rgba(0,0,0,.15);}
+
+  .cmp-buttons{display:grid; grid-template-columns:repeat(3,1fr); gap:14px;}
+  .cmp{
+    font-size:clamp(34px,9vw,58px); font-weight:800; line-height:1;
+    height:clamp(78px,17vw,112px); border:none; border-radius:22px; cursor:pointer; color:#fff;
+    box-shadow:0 8px 0 rgba(0,0,0,.18), 0 12px 22px rgba(0,0,0,.15);
+    transition:transform .08s, box-shadow .08s; font-family:inherit;
+  }
+  .cmp:active{transform:translateY(5px); box-shadow:0 3px 0 rgba(0,0,0,.18), 0 6px 12px rgba(0,0,0,.15);}
+  .cmp.gt{background:linear-gradient(180deg,#ff9f1c,#f3722c);}
+  .cmp.eq{background:linear-gradient(180deg,#06d6a0,#02a878);}
+  .cmp.lt{background:linear-gradient(180deg,#ff5d8f,#ef476f);}
+
+  /* ===== 结算屏 ===== */
+  .result-card{background:#fff; border-radius:24px; padding:22px 16px; box-shadow:0 10px 24px rgba(0,0,0,.16); display:flex; flex-direction:column; gap:14px;}
+  .result-card h2{text-align:center; margin:0; font-size:28px;}
+  .score-row{display:flex; gap:10px; justify-content:center;}
+  .score-box{flex:1; background:#f3f6ff; border-radius:16px; padding:14px 6px; text-align:center;}
+  .score-box .v{font-size:26px; font-weight:800; color:#4c6fff;}
+  .score-box .l{font-size:13px; color:var(--sub); margin-top:4px;}
+  .result-msg{text-align:center; font-size:16px; margin:0; line-height:1.6;}
+  .result-msg.crown{font-size:18px; color:#f59f00; font-weight:800;}
+  .big-btn{
+    border:none; border-radius:999px; padding:14px 22px; font-size:18px; font-weight:800; cursor:pointer;
+    color:#fff; background:linear-gradient(90deg,#ff9f1c,#ff5d8f); font-family:inherit;
+    box-shadow:0 6px 14px rgba(0,0,0,.15); transition:transform .12s;
+  }
+  .big-btn:active{transform:scale(.96);}
+  .big-btn.ghost{background:#eef2ff; color:#4c6fff;}
+  .result-actions{display:flex; gap:10px; justify-content:center; flex-wrap:wrap;}
+
+  .wrong-title{font-weight:800; color:#ef476f; text-align:center; font-size:17px; margin-top:4px;}
+  .wrong-list{display:flex; flex-direction:column; gap:12px; max-height:56vh; overflow:auto; padding:2px;}
+  .wrong-item{background:#fff8f8; border:2px solid #ffd6de; border-radius:16px; padding:12px; display:flex; flex-direction:column; gap:8px;}
+  .wi-expr{display:flex; align-items:center; justify-content:center; gap:12px; font-size:20px; font-weight:800; flex-wrap:wrap;}
+  .wi-side{background:#eef2ff; border-radius:10px; padding:4px 12px;}
+  .wi-vs{color:var(--pink); font-size:24px;}
+  .wi-answer{text-align:center; font-size:14px;}
+  .wi-answer .bad{color:#ef476f; font-weight:800;}
+  .wi-answer .good{color:#06a878; font-weight:800;}
+  .wi-rule{font-size:14px; color:#5a6272; background:#fff; border-radius:10px; padding:8px 10px; line-height:1.6;}
+  .wi-bars{display:flex; flex-direction:column; gap:6px;}
+  .wi-bar-row{display:flex; align-items:center; gap:8px; font-size:13px;}
+  .wi-bar-label{min-width:64px; text-align:right; font-weight:800; flex:0 0 auto;}
+  .wi-bar{flex:1; height:20px; background:#eef2ff; border-radius:999px; overflow:hidden;}
+  .wi-bar-fill{height:100%; border-radius:999px; min-width:4px;}
+  .f-left{background:linear-gradient(90deg,#4cc9f0,#4361ee);}
+  .f-right{background:linear-gradient(90deg,#ff9f1c,#ef476f);}
+  .wi-bar-num{min-width:30px; text-align:right; font-weight:800; flex:0 0 auto;}
+
+  #confetti{position:fixed; inset:0; pointer-events:none; z-index:999; display:none;}
+
+  @media (max-width:420px){
+    .eq-side .num{min-width:48px; padding:5px 10px;}
+    .brand{font-size:17px;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none !important; animation:none !important;}
+  }
+</style>
+</head>
+<body>
+
+  <div class="deco d1">➗</div>
+  <div class="deco d2">🍭</div>
+  <div class="deco d3">⭐</div>
+  <div class="deco d4">🎈</div>
+
+  <header class="topbar">
+    <button class="brand" id="brandHome">➗ 除法比大小闯关</button>
+    <button class="icon-btn" id="muteBtn" aria-label="静音开关">🔊</button>
+  </header>
+
+  <!-- 关卡地图 -->
+  <main id="mapScreen" class="screen">
+    <div class="map-head">
+      <h1>🗺️ 关卡地图</h1>
+      <p class="sub">从第 1 关开始，每关 30 题全部答对，就能解锁下一关！<br>比一比、想一想，做个除法小达人～</p>
+    </div>
+    <div class="level-grid" id="levelGrid"></div>
+  </main>
+
+  <!-- 游戏屏 -->
+  <main id="gameScreen" class="screen hidden">
+    <div class="game-top">
+      <button class="icon-btn" id="backBtn" aria-label="回到地图">🗺️</button>
+      <div class="level-title" id="levelTitle"></div>
+      <div style="width:46px;"></div>
+    </div>
+    <div class="progress-row">
+      <div class="progress-bar"><div id="progressFill"></div></div>
+      <span id="progressText">0 / 30</span>
+    </div>
+    <div class="timer-row">⏱️ <span id="timer">0.0</span> 秒</div>
+
+    <div class="equation-panel" id="equationPanel">
+      <div class="eq-side" id="eqLeft"></div>
+      <div class="eq-vs">⚖️</div>
+      <div class="eq-side" id="eqRight"></div>
+    </div>
+
+    <div class="hint" id="hint"></div>
+
+    <div class="cmp-buttons">
+      <button class="cmp gt" data-cmp="&gt;" aria-label="大于">＞</button>
+      <button class="cmp eq" data-cmp="=" aria-label="等于">＝</button>
+      <button class="cmp lt" data-cmp="&lt;" aria-label="小于">＜</button>
+    </div>
+  </main>
+
+  <!-- 结算屏 -->
+  <main id="resultScreen" class="screen hidden">
+    <div class="result-card" id="resultContent"></div>
+  </main>
+
+  <canvas id="confetti"></canvas>
+
+<script>
+"use strict";
+
+/* ================= 工具 ================= */
+function el(id){ return document.getElementById(id); }
+function rand(a,b){ return a + Math.floor(Math.random()*(b-a+1)); }
+function pick(arr){ return arr[rand(0,arr.length-1)]; }
+function shuffle(arr){
+  for(var i=arr.length-1;i>0;i--){
+    var j=Math.floor(Math.random()*(i+1));
+    var t=arr[i]; arr[i]=arr[j]; arr[j]=t;
+  }
+  return arr;
+}
+function divisorsOf(n){
+  var r=[];
+  for(var d=2;d<=9;d++){ if(n%d===0) r.push(d); }
+  return r;
+}
+function randNonDiv(lo,hi,d){
+  var n;
+  do{ n=rand(lo,hi); }while(n%d===0);
+  return n;
+}
+
+/* ================= 出题 =================
+   每题：{ left:{a,b}, right:{a,b}, ans:'>'|'<'|'=' }
+   a = 被除数, b = 除数 */
+function makeQ(left,right){
+  var lv=left.a/left.b, rv=right.a/right.b;
+  var ans = lv>rv ? ">" : (lv<rv ? "<" : "=");
+  return { left:left, right:right, ans:ans };
+}
+
+/* 第1关：相同除数，表内整除 */
+function genL1(t){
+  var d=rand(2,9), x=rand(1,9), y=rand(1,9);
+  if(t==="="){ y=x; }
+  else{
+    while(x===y) y=rand(1,9);
+    if(t===">" && x<y){ var s=x; x=y; y=s; }
+    if(t==="<" && x>y){ var s=x; x=y; y=s; }
+  }
+  return makeQ({a:x*d,b:d},{a:y*d,b:d});
+}
+
+/* 第2关：相同被除数 */
+function genL2(t){
+  var D=pick([12,18,24,30,36,48]);
+  var ds=divisorsOf(D);
+  var d1=pick(ds), d2=pick(ds);
+  if(t==="="){ d2=d1; }
+  else{
+    while(d1===d2) d2=pick(ds);
+    if(t===">" && d1>d2){ var s=d1; d1=d2; d2=s; }
+    if(t==="<" && d1<d2){ var s=d1; d1=d2; d2=s; }
+  }
+  return makeQ({a:D,b:d1},{a:D,b:d2});
+}
+
+/* 第3关：混合第1、2关 */
+function genL3(t){ return Math.random()<0.5 ? genL1(t) : genL2(t); }
+
+/* 第4关：被除数放大10/100倍 */
+function genL4(t){
+  var scale=pick([10,100]);
+  var q = Math.random()<0.5 ? genL1(t) : genL2(t);
+  q.left.a*=scale; q.right.a*=scale;
+  return makeQ(q.left,q.right);
+}
+
+/* 第5关：不整除估算 */
+function genL5(t){
+  if(Math.random()<0.5){
+    /* 相同除数，被除数不整除 */
+    var d=rand(2,9);
+    var a=randNonDiv(10,99,d), b=randNonDiv(10,99,d);
+    if(t==="="){ b=a; }
+    else{
+      while(a===b) b=randNonDiv(10,99,d);
+      if(t===">" && a<b){ var s=a; a=b; b=s; }
+      if(t==="<" && a>b){ var s=a; a=b; b=s; }
+    }
+    return makeQ({a:a,b:d},{a:b,b:d});
+  }else{
+    /* 相同被除数，除数不整除 */
+    var D=rand(10,99);
+    var ds=[];
+    for(var dd=2;dd<=9;dd++){ if(D%dd!==0) ds.push(dd); }
+    if(ds.length<2) return genL5(t);
+    var d1=pick(ds), d2=pick(ds);
+    if(t==="="){ d2=d1; }
+    else{
+      while(d1===d2) d2=pick(ds);
+      if(t===">" && d1>d2){ var s=d1; d1=d2; d2=s; }
+      if(t==="<" && d1<d2){ var s=d1; d1=d2; d2=s; }
+    }
+    return makeQ({a:D,b:d1},{a:D,b:d2});
+  }
+}
+
+/* 明显大小对比：一边被除数更大、除数更小 */
+function genObvious(t){
+  var a1=rand(11,99), a2=rand(10,a1-1);
+  var b1=rand(2,9), b2=rand(2,9);
+  while(b1===b2) b2=rand(2,9);
+  var sm=Math.min(b1,b2), bg=Math.max(b1,b2);
+  var left={a:a1,b:sm}, right={a:a2,b:bg};  /* 左边更大 */
+  var ans=">";
+  if(t==="<"){ var tmp=left; left=right; right=tmp; ans="<"; }
+  return makeQ(left,right);
+}
+
+/* 第6关：混合第4、5关 + 明显对比 */
+function genL6(t){
+  if(t==="=") return Math.random()<0.5 ? genL4("=") : genL5("=");
+  var r=Math.random();
+  if(r<0.4) return genL4(t);
+  if(r<0.8) return genL5(t);
+  return genObvious(t);
+}
+
+var LEVELS = [
+  { icon:"🌱", name:"第 1 关 · 相同除数", tip:"除数相同：被除数越大，商越大", gen:genL1 },
+  { icon:"🍎", name:"第 2 关 · 相同被除数", tip:"被除数相同：除数越大，商越小", gen:genL2 },
+  { icon:"🧩", name:"第 3 关 · 表内混合", tip:"先找两边相同的数字，再比大小", gen:genL3 },
+  { icon:"🚀", name:"第 4 关 · 整十整百", tip:"先去掉末尾的 0，再比大小", gen:genL4 },
+  { icon:"🧭", name:"第 5 关 · 不整除估算", tip:"不用算完，看数字大小用规律", gen:genL5 },
+  { icon:"👑", name:"第 6 关 · 巅峰综合", tip:"灵活运用所有规律，勇夺皇冠", gen:genL6 }
+];
+
+/* 每关生成 30 题：约10%（3题）相等，其余均衡 > 与 < */
+function buildQuestions(levelIdx){
+  var gen=LEVELS[levelIdx].gen, qs=[];
+  for(var i=0;i<3;i++) qs.push(gen("="));
+  for(var j=0;j<14;j++) qs.push(gen(">"));
+  for(var k=0;k<13;k++) qs.push(gen("<"));
+  shuffle(qs);
+  return qs;
+}
+
+/* ================= 存档 ================= */
+var store = {
+  get unlocked(){ var v=parseInt(localStorage.getItem("divGame.unlocked"),10); return Math.min(6, Math.max(1, v||1)); },
+  set unlocked(v){ localStorage.setItem("divGame.unlocked", String(v)); },
+  get cleared(){ try{ return JSON.parse(localStorage.getItem("divGame.cleared"))||[]; }catch(e){ return []; } },
+  set cleared(v){ localStorage.setItem("divGame.cleared", JSON.stringify(v)); },
+  get muted(){ return localStorage.getItem("divGame.muted")==="1"; },
+  set muted(v){ localStorage.setItem("divGame.muted", v?"1":"0"); }
+};
+
+/* ================= 音效 ================= */
+var muted = store.muted;
+var audioCtx = null;
+function ensureAudio(){
+  if(!audioCtx){
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if(AC) audioCtx = new AC();
+  }
+  if(audioCtx && audioCtx.state==="suspended") audioCtx.resume();
+}
+function tone(freq,dur,type,gain,when){
+  if(muted || !audioCtx) return;
+  var t0=audioCtx.currentTime + (when||0);
+  var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type=type||"sine"; o.frequency.value=freq;
+  g.gain.setValueAtTime(0.0001,t0);
+  g.gain.exponentialRampToValueAtTime(gain||0.15, t0+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(t0); o.stop(t0+dur+0.03);
+}
+function sndClick(){ ensureAudio(); tone(720,.08,"triangle",.1); }
+function sndSuccess(){ ensureAudio(); [523,659,784,1047].forEach(function(f,i){ tone(f,.18,"sine",.16,i*0.12); }); }
+function sndFail(){ ensureAudio(); [392,330,262].forEach(function(f,i){ tone(f,.2,"sine",.13,i*0.13); }); }
+function updateMuteBtn(){ el("muteBtn").textContent = muted ? "🔇" : "🔊"; }
+el("muteBtn").addEventListener("click", function(){
+  muted = !muted; store.muted = muted; updateMuteBtn(); sndClick();
+});
+
+/* ================= 游戏状态 ================= */
+var S = { level:0, qs:[], idx:0, answers:[], startTime:0, timerInt:null, locked:false };
+
+/* ================= 屏幕切换 ================= */
+function showScreen(name){
+  ["mapScreen","gameScreen","resultScreen"].forEach(function(s){
+    el(s).classList.toggle("hidden", s!==name);
+  });
+  window.scrollTo(0,0);
+}
+
+/* ================= 地图 ================= */
+function renderMap(){
+  var grid=el("levelGrid"), cleared=store.cleared, html="";
+  LEVELS.forEach(function(lv,i){
+    var unlocked = (i+1)<=store.unlocked;
+    var done = cleared.indexOf(i+1)>=0;
+    html += '<button class="level-card'+(unlocked?"":" locked")+(done?" done":"")+'" data-i="'+i+'">'+
+            '<div class="lv-icon">'+(unlocked?lv.icon:"🔒")+'</div>'+
+            '<div class="lv-name">'+lv.name+'</div>'+
+            '<div class="lv-sub">'+(unlocked?lv.tip:"尚未解锁")+'</div>'+
+            (done?'<div class="lv-star">⭐ 已通关</div>':'')+
+            '</button>';
+  });
+  grid.innerHTML=html;
+  grid.querySelectorAll(".level-card").forEach(function(card){
+    card.addEventListener("click", function(){
+      var i=parseInt(card.dataset.i,10);
+      if((i+1)<=store.unlocked){ sndClick(); startLevel(i); }
+      else{ sndFail(); card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake"); }
+    });
+  });
+}
+
+/* ================= 开始关卡 ================= */
+function startLevel(i){
+  S.level=i; S.qs=buildQuestions(i); S.idx=0; S.answers=[];
+  S.startTime=performance.now();
+  showScreen("gameScreen");
+  el("levelTitle").textContent = LEVELS[i].icon + " " + LEVELS[i].name;
+  el("hint").textContent = "💡 " + LEVELS[i].tip;
+  el("progressFill").style.width = "0%";
+  el("progressText").textContent = "0 / 30";
+  el("timer").textContent = "0.0";
+  renderQuestion();
+  startTimer();
+}
+
+function startTimer(){
+  stopTimer();
+  S.timerInt=setInterval(function(){
+    var t=(performance.now()-S.startTime)/1000;
+    el("timer").textContent=t.toFixed(1);
+  },100);
+}
+function stopTimer(){
+  if(S.timerInt){ clearInterval(S.timerInt); S.timerInt=null; }
+}
+
+/* ================= 题目渲染 ================= */
+function renderEqSide(id, side, other){
+  var sameA = side.a===other.a ? " same" : "";
+  var sameB = side.b===other.b ? " same" : "";
+  el(id).innerHTML =
+    '<span class="num'+sameA+'">'+side.a+'</span>'+
+    '<span class="op">÷</span>'+
+    '<span class="num'+sameB+'">'+side.b+'</span>';
+}
+function renderQuestion(){
+  var q=S.qs[S.idx];
+  renderEqSide("eqLeft", q.left, q.right);
+  renderEqSide("eqRight", q.right, q.left);
+  el("progressText").textContent = (S.idx+1)+" / 30";
+  el("progressFill").style.width = (S.idx/30*100)+"%";
+  var p=el("equationPanel");
+  p.classList.remove("pop"); void p.offsetWidth; p.classList.add("pop");
+}
+
+/* ================= 作答 ================= */
+function onCmp(ans){
+  if(S.locked) return;
+  S.locked=true;
+  sndClick();
+  S.answers.push(ans);
+  if(S.idx>=29){ finishLevel(); }
+  else{ S.idx++; renderQuestion(); }
+  setTimeout(function(){ S.locked=false; }, 150);
+}
+document.querySelectorAll(".cmp").forEach(function(btn){
+  btn.addEventListener("click", function(){ onCmp(btn.dataset.cmp); });
+});
+document.addEventListener("keydown", function(e){
+  if(el("gameScreen").classList.contains("hidden")) return;
+  if(e.key==="ArrowLeft" || e.key==="<") onCmp("<");
+  else if(e.key==="ArrowRight" || e.key===">") onCmp(">");
+  else if(e.key==="=" || e.key==="ArrowDown" || e.key==="Enter") onCmp("=");
+});
+
+/* ================= 结算 ================= */
+function finishLevel(){
+  stopTimer();
+  var time=(performance.now()-S.startTime)/1000;
+  var correct=0, wrong=[];
+  S.qs.forEach(function(q,i){
+    if(S.answers[i]===q.ans) correct++;
+    else wrong.push({ q:q, user:S.answers[i] });
+  });
+  var allCorrect = correct===30;
+  el("progressFill").style.width = "100%";
+
+  if(allCorrect){
+    var cleared=store.cleared, n=S.level+1;
+    if(cleared.indexOf(n)<0){ cleared.push(n); store.cleared=cleared; }
+    store.unlocked = Math.min(6, Math.max(store.unlocked, S.level+2));
+    sndSuccess();
+  }else{
+    sndFail();
+  }
+
+  showScreen("resultScreen");
+  renderResult(correct, time, wrong, allCorrect);
+}
+
+function exprStr(x){ return x.a+" ÷ "+x.b; }
+function fmtNum(x){ return Math.round(x*10)/10; }
+function symbolBig(s){ return s===">"?"＞":(s==="<"?"＜":"＝"); }
+function fmtClock(s){
+  var m=Math.floor(s/60), sec=s-m*60;
+  var ss=sec.toFixed(1); if(ss.length<4) ss=("0"+ss).slice(-4);
+  return m>0 ? m+":"+ss : ss;
+}
+
+function ruleFor(q){
+  var L=q.left, R=q.right;
+  if(L.a===R.a && L.b===R.b) return "两边算式完全相同，结果相等。";
+  if(L.b===R.b) return "除数相同：被除数越大，商越大。";
+  if(L.a===R.a) return "被除数相同：除数越大，商越小。";
+  if(L.a>R.a && L.b<R.b) return "左边被除数更大、除数更小，商一定更大。";
+  if(L.a<R.a && L.b>R.b) return "右边被除数更大、除数更小，商一定更大。";
+  return "把两个算式都算出来，再比较大小。";
+}
+
+function wrongItemHTML(w){
+  var q=w.q;
+  var lv=q.left.a/q.left.b, rv=q.right.a/q.right.b;
+  var mx=Math.max(lv,rv,0.001);
+  var lw=(lv/mx*100), rw=(rv/mx*100);
+  return '<div class="wrong-item">'+
+    '<div class="wi-expr">'+
+      '<div class="wi-side">'+exprStr(q.left)+'</div>'+
+      '<div class="wi-vs">'+symbolBig(q.ans)+'</div>'+
+      '<div class="wi-side">'+exprStr(q.right)+'</div>'+
+    '</div>'+
+    '<div class="wi-answer">你的选择：<span class="bad">'+symbolBig(w.user)+'</span>　正确答案：<span class="good">'+symbolBig(q.ans)+'</span></div>'+
+    '<div class="wi-rule">💡 '+ruleFor(q)+'</div>'+
+    '<div class="wi-bars">'+
+      '<div class="wi-bar-row"><div class="wi-bar-label">'+exprStr(q.left)+'</div><div class="wi-bar"><div class="wi-bar-fill f-left" style="width:'+lw+'%"></div></div><div class="wi-bar-num">'+fmtNum(lv)+'</div></div>'+
+      '<div class="wi-bar-row"><div class="wi-bar-label">'+exprStr(q.right)+'</div><div class="wi-bar"><div class="wi-bar-fill f-right" style="width:'+rw+'%"></div></div><div class="wi-bar-num">'+fmtNum(rv)+'</div></div>'+
+    '</div>'+
+  '</div>';
+}
+
+function renderResult(correct, time, wrong, allCorrect){
+  var c=el("resultContent"), html="";
+  html += '<h2>'+(allCorrect?"🎉 通关成功！":"💪 差一点点！")+'</h2>';
+  html += '<div class="score-row">'+
+    '<div class="score-box"><div class="v">'+(correct*10)+'</div><div class="l">得分</div></div>'+
+    '<div class="score-box"><div class="v">'+correct+'/30</div><div class="l">答对</div></div>'+
+    '<div class="score-box"><div class="v">'+fmtClock(time)+'</div><div class="l">用时（秒）</div></div>'+
+  '</div>';
+  html += '<p class="result-msg">'+(allCorrect
+      ? "太棒了！30 题全对，成功解锁下一关！"
+      : "差一点就通关啦，全对才能解锁下一关哦！")+'</p>';
+
+  if(allCorrect){
+    if(S.level+1<6){
+      html += '<button class="big-btn" id="nextBtn">进入下一关 ➡️</button>';
+    }else{
+      html += '<p class="result-msg crown">👑 你已通关全部 6 关，是除法小达人！</p>';
+    }
+  }else{
+    html += '<div class="wrong-title">❌ 错题复盘（共 '+wrong.length+' 题）</div>'+
+            '<div class="wrong-list">'+wrong.map(wrongItemHTML).join("")+'</div>';
+  }
+
+  html += '<div class="result-actions">'+
+    '<button class="big-btn ghost" id="retryBtn">🔄 重新挑战本关</button>'+
+    '<button class="big-btn ghost" id="mapBtn">🗺️ 回到地图</button>'+
+  '</div>';
+  c.innerHTML=html;
+
+  var nb=el("nextBtn");
+  if(nb) nb.addEventListener("click", function(){ sndClick(); startLevel(S.level+1); });
+  el("retryBtn").addEventListener("click", function(){ sndClick(); startLevel(S.level); });
+  el("mapBtn").addEventListener("click", function(){ sndClick(); stopTimer(); renderMap(); showScreen("mapScreen"); });
+
+  if(allCorrect) launchConfetti();
+}
+
+/* ================= 彩带庆祝 ================= */
+var confettiAnim=null;
+function launchConfetti(){
+  var cv=el("confetti");
+  cv.width=innerWidth; cv.height=innerHeight; cv.style.display="block";
+  var ctx=cv.getContext("2d");
+  var colors=["#ff5d8f","#ffd166","#06d6a0","#118ab2","#a78bfa","#f94144","#f9c74f","#4cc9f0"];
+  var parts=[];
+  for(var i=0;i<190;i++){
+    parts.push({
+      x:Math.random()*cv.width,
+      y:-20-Math.random()*cv.height*0.5,
+      w:6+Math.random()*8, h:10+Math.random()*12,
+      vy:2+Math.random()*3.5, vx:-1+Math.random()*2,
+      rot:Math.random()*Math.PI, vr:-0.1+Math.random()*0.2,
+      c:colors[Math.floor(Math.random()*colors.length)]
+    });
+  }
+  cancelAnimationFrame(confettiAnim);
+  var frames=0;
+  function step(){
+    ctx.clearRect(0,0,cv.width,cv.height);
+    for(var j=0;j<parts.length;j++){
+      var p=parts[j];
+      p.x+=p.vx; p.y+=p.vy; p.rot+=p.vr; p.vy+=0.02;
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+      ctx.fillStyle=p.c; ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+      ctx.restore();
+    }
+    frames++;
+    if(frames<420){ confettiAnim=requestAnimationFrame(step); }
+    else{ ctx.clearRect(0,0,cv.width,cv.height); cv.style.display="none"; }
+  }
+  step();
+}
+
+/* ================= 返回首页/地图 ================= */
+el("brandHome").addEventListener("click", function(){
+  stopTimer(); renderMap(); showScreen("mapScreen");
+});
+el("backBtn").addEventListener("click", function(){
+  sndClick(); stopTimer(); renderMap(); showScreen("mapScreen");
+});
+
+/* ================= 启动 ================= */
+updateMuteBtn();
+renderMap();
+showScreen("mapScreen");
+</script>
+</body>
+</html>
