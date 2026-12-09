@@ -634,6 +634,21 @@ const Renderer = (function(){
     g.addColorStop(0,'#67E8F9'); g.addColorStop(0.55,'#22D3EE'); g.addColorStop(1,'#0E7490');
     return g;
   }
+  // 上下排版的分数：分子在上、分数线居中、分母在下（y 为分数线中心）
+  function drawStackedFraction(num, den, x, y, size, color){
+    const n = String(num), d = String(den);
+    ctx.font = '600 ' + size + 'px system-ui';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const gap = size * 0.52;
+    ctx.fillStyle = color;
+    ctx.fillText(n, x, y - gap);
+    ctx.fillText(d, x, y + gap);
+    const nw = ctx.measureText(n).width, dw = ctx.measureText(d).width;
+    const bw = Math.max(nw, dw) + size * 0.55;
+    ctx.strokeStyle = color; ctx.lineWidth = Math.max(1, size * 0.07); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x - bw/2, y); ctx.lineTo(x + bw/2, y); ctx.stroke();
+    ctx.textBaseline = 'alphabetic';
+  }
   function drawCrystal(p){
     const cx = px(p.x), cy = py(p.y);
     ctx.save();
@@ -664,9 +679,9 @@ const Renderer = (function(){
     }
     ctx.restore();
     if(LevelManager.getState().data.showLabels){
-      ctx.fillStyle = '#E2E8F0'; ctx.font = '600 ' + ln(0.032) + 'px system-ui';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillText(p.fraction.num + '/' + p.fraction.den, px(p.x), py(p.y) + (p.shape==='rect'?ln(p.h)/2+6:ln(p.r)+6));
+      const s = ln(0.032);
+      const below = (p.shape==='rect' ? ln(p.h)/2 : ln(p.r)) + s*1.15;
+      drawStackedFraction(p.fraction.num, p.fraction.den, px(p.x), py(p.y) + below, s, '#E2E8F0');
     }
   }
   function drawRope(r){
@@ -766,9 +781,7 @@ const Renderer = (function(){
   function labelFraction(t, x, y){
     const S = LevelManager.getState();
     if(!S.data.showLabels) return;
-    ctx.fillStyle = '#CBD5E1'; ctx.font = '600 ' + ln(0.03) + 'px system-ui';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    ctx.fillText(t.targetFraction.num + '/' + t.targetFraction.den, x, y);
+    drawStackedFraction(t.targetFraction.num, t.targetFraction.den, x, y, ln(0.03), '#CBD5E1');
   }
   function drawGuide(S){
     const now = performance.now();
@@ -817,9 +830,9 @@ const Renderer = (function(){
       ctx.beginPath(); ctx.arc(px(sp.x), py(sp.y), 5, 0, 7); ctx.fill();
     });
     if(preview.labels && S.data.showLabels){
-      ctx.fillStyle = '#fff'; ctx.font = '700 ' + ln(0.036) + 'px system-ui'; ctx.textAlign='center';
-      ctx.fillText(preview.labels[0], px(preview.labels[2].x), py(preview.labels[2].y));
-      ctx.fillText(preview.labels[1], px(preview.labels[3].x), py(preview.labels[3].y));
+      const s = ln(0.036);
+      drawStackedFraction(preview.labels[0].num, preview.labels[0].den, px(preview.labels[2].x), py(preview.labels[2].y), s, '#fff');
+      drawStackedFraction(preview.labels[1].num, preview.labels[1].den, px(preview.labels[3].x), py(preview.labels[3].y), s, '#fff');
     }
     ctx.restore();
   }
@@ -1013,7 +1026,7 @@ const Input = (function(){
       fb = RM.frac(Math.round((p.a1-cutAt)/(2*Math.PI)*div), div);
       ax = p.x; ay = p.y - p.r*0.4; bx = p.x; by = p.y + p.r*0.4;
     }
-    return [fa.num+'/'+fa.den, fb.num+'/'+fb.den, {x:ax,y:ay}, {x:bx,y:by}];
+    return [fa, fb, {x:ax,y:ay}, {x:bx,y:by}];
   }
 
   function segHitsPiece(a, b, p){
