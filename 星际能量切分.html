@@ -334,17 +334,18 @@ const GeometrySlicer = (function(){
   function snapRectCut(p, axis, raw){
     const ps = rectSnapPositions(p);
     const list = axis === 'v' ? ps.xs : ps.ys;
-    let best = null, bestD = Infinity;
+    if(!list.length) return null;          // 该方向已无法再等分
+    let best = list[0], bestD = Math.abs(best - raw);
     list.forEach(v => { const d = Math.abs(v - raw); if(d < bestD){ bestD = d; best = v; } });
-    return (best !== null && bestD <= SNAP_TOL) ? best : null;
+    return best;                           // 永远吸附到最近合法等分线
   }
   function snapAngle(p, raw){
     const list = radialAngles(p.snapDivisions);
     let a = raw % Math.PI; if(a < 0) a += Math.PI;
-    let best = null, bestD = Infinity;
+    let best = list[0], bestD = Infinity;
     list.forEach(v => { let d = Math.abs(v - a); d = Math.min(d, Math.PI - d);
       if(d < bestD){ bestD = d; best = v; } });
-    return (best !== null && bestD <= ANGLE_TOL) ? best : null;
+    return best;                           // 永远吸附到最近对称轴
   }
 
   // 执行切割，返回 [{parent, children}]，children 为分裂出的子块
@@ -506,6 +507,13 @@ const PhysicsEngine = (function(){
       }
     });
     if(best){ landIn(p, best, S); return; }
+    // 黑洞只吸「没有可落真实槽位」的块：正对某个未完成槽位时先别吸，让它落进去
+    const reserved = S.targets.some(t => {
+      if(t.isTrash || t.done || p.rejected === t.id) return false;
+      const hw = t.w ? t.w/2 : t.r;
+      return Math.abs(cx - t.x) <= hw + TOL;
+    });
+    if(reserved) return;
     // 废料黑洞磁吸
     S.targets.forEach(t => {
       if(!t.isTrash) return;
@@ -612,6 +620,15 @@ const Renderer = (function(){
     for(let i=0;i<6;i++){ const a = i*Math.PI/3; const X=Math.cos(a)*r, Y=Math.sin(a)*r; i?ctx.lineTo(X,Y):ctx.moveTo(X,Y); }
     ctx.closePath();
   }
+  // 六边形扇块：圆心→a0→(其间所有顶点)→a1→圆心
+  function hexWedgePath(r, a0, a1){
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.lineTo(Math.cos(a0)*r, Math.sin(a0)*r);
+    for(let k=0;k<6;k++){ const v = k*Math.PI/3; if(v > a0 + 1e-6 && v < a1 - 1e-6) ctx.lineTo(Math.cos(v)*r, Math.sin(v)*r); }
+    ctx.lineTo(Math.cos(a1)*r, Math.sin(a1)*r);
+    ctx.closePath();
+  }
   function crystalGradient(shape, x, y, r){
     const g = ctx.createRadialGradient(x,y,r*0.15,x,y,r);
     g.addColorStop(0,'#67E8F9'); g.addColorStop(0.55,'#22D3EE'); g.addColorStop(1,'#0E7490');
@@ -637,10 +654,7 @@ const Renderer = (function(){
         else { ctx.beginPath(); ctx.arc(0,0,r,0,2*Math.PI); }
         ctx.fill();
       } else if(p.shape === 'hexagon'){
-        ctx.beginPath(); ctx.moveTo(0,0);
-        ctx.lineTo(Math.cos(p.a0)*r, Math.sin(p.a0)*r);
-        ctx.lineTo(Math.cos(p.a1)*r, Math.sin(p.a1)*r);
-        ctx.closePath(); ctx.fill();
+        hexWedgePath(r, p.a0, p.a1); ctx.fill();
       } else {
         ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,r,p.a0,p.a1); ctx.closePath(); ctx.fill();
       }
@@ -896,7 +910,7 @@ const Input = (function(){
     const S = LevelManager.getState();
     const crossed = S.pieces.filter(p => p.state === 'hang' && segHitsPiece(p0, p1, p));
     if(crossed.length){
-      const axis = Math.abs(dx) > Math.abs(dy) ? 'v' : 'h';
+      const axis = Math.abs(dy) > Math.abs(dx) ? 'v' : 'h';
       doSlice(crossed, axis, p0, p1);
       return;
     }
@@ -920,7 +934,7 @@ const Input = (function(){
     const p = crossed[0];
     let cut = null;
     if(p.shape !== 'rect'){
-      const raw = Math.atan2(p1.ny - p.y, p1.nx - p.x);
+      const raw = Math.atan2(p1.ny - p0.ny, p1.nx - p0.nx);
       const snapped = GeometrySlicer.snapAngle(p, raw);
       if(snapped === null){ AudioFX.fail(); return; }
       cut = { type:'radial', angle:snapped };
@@ -952,7 +966,7 @@ const Input = (function(){
     const dx = down.p.nx - down.p0.nx, dy = down.p.ny - down.p0.ny;
     const crossed = S.pieces.filter(p => p.state==='hang' && segHitsPiece(down.p0, down.p, p));
     if(!crossed.length){ Renderer.setPreview(null); return; }
-    const axis = Math.abs(dx) > Math.abs(dy) ? 'v' : 'h';
+    const axis = Math.abs(dy) > Math.abs(dx) ? 'v' : 'h';
     const p = crossed[0];
     if(p.shape === 'rect'){
       const raw = axis==='v' ? (down.p0.nx+down.p.nx)/2 : (down.p0.ny+down.p.ny)/2;
@@ -963,7 +977,7 @@ const Input = (function(){
         Renderer.setPreview({ type:axis, pos:snapped, snaps, labels });
       } else Renderer.setPreview(null);
     } else {
-      const raw = Math.atan2(down.p.ny - p.y, down.p.nx - p.x);
+      const raw = Math.atan2(down.p.ny - down.p0.ny, down.p.nx - down.p0.nx);
       const snapped = GeometrySlicer.snapAngle(p, raw);
       if(snapped !== null){
         const snaps = [0,1].map(k => ({ x:p.x+Math.cos(snapped+k*Math.PI)*p.r, y:p.y+Math.sin(snapped+k*Math.PI)*p.r }));
@@ -1008,7 +1022,7 @@ const Input = (function(){
       return segRect(a.nx,a.ny,b.nx,b.ny,L,T,R,B);
     }
     const r = p.r || 0.1;
-    return distToSeg(a.nx,a.ny,b.nx,b.ny,p.x,p.y) < r;
+    return distToSeg(p.x, p.y, a.nx, a.ny, b.nx, b.ny) < r;
   }
   function segRect(x1,y1,x2,y2,L,T,R,B){
     if(segLineCross(x1,y1,x2,y2, L,T, R,T)) return true;
