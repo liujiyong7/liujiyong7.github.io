@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>星际能量切分 · Fraction Slicer</title>
+<style>
+  :root{
+    --bg:#0F172A; --panel:#1E293B; --line:#334155;
+    --cyan:#22D3EE; --amber:#FBBF24; --violet:#A78BFA;
+    --text:#E2E8F0; --muted:#94A3B8;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; width:100%; height:100%; overflow:hidden;
+    background:var(--bg); color:var(--text);
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+    user-select:none; -webkit-user-select:none; }
+  #stage{ position:fixed; inset:0; touch-action:none; display:block; }
+  #hud{ position:fixed; top:0; left:0; right:0; height:56px; z-index:20;
+    display:flex; align-items:center; gap:10px; padding:8px 12px;
+    background:linear-gradient(180deg, rgba(15,23,42,.95), rgba(15,23,42,.6) 70%, transparent);
+    pointer-events:none; }
+  #hud .pill{ pointer-events:auto; display:flex; align-items:center; gap:8px;
+    background:rgba(30,41,59,.8); border:1px solid var(--line); border-radius:999px;
+    padding:6px 12px; font-size:14px; white-space:nowrap; backdrop-filter:blur(6px); }
+  #hud .pill b{ color:var(--cyan); font-size:15px; }
+  #hud .spacer{ flex:1; }
+  #hud button{ pointer-events:auto; width:42px; height:42px; border-radius:12px; cursor:pointer;
+    background:rgba(30,41,59,.9); color:var(--text); border:1px solid var(--line);
+    font-size:19px; display:grid; place-items:center; transition:transform .08s, background .15s; }
+  #hud button:active{ transform:scale(.92); }
+  #hud button:hover{ background:#283548; }
+  #overlay{ position:fixed; inset:0; z-index:30; display:none; place-items:center;
+    background:rgba(10,15,30,.55); backdrop-filter:blur(3px); }
+  #overlay.show{ display:grid; }
+  .card{ background:linear-gradient(160deg,#1E293B,#0F172A); border:1px solid #334155;
+    border-radius:22px; padding:26px 30px; text-align:center; max-width:88vw;
+    box-shadow:0 20px 60px rgba(0,0,0,.5); animation:pop .35s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop{ from{ transform:scale(.7); opacity:0; } to{ transform:scale(1); opacity:1; } }
+  .card h2{ margin:0 0 8px; font-size:24px; color:var(--amber); }
+  .card p{ margin:4px 0; color:var(--muted); font-size:15px; }
+  .card .big{ font-size:54px; margin:6px 0; }
+  .card .row{ display:flex; gap:12px; justify-content:center; margin-top:18px; flex-wrap:wrap; }
+  .card button{ border:0; cursor:pointer; border-radius:14px; padding:12px 22px;
+    font-size:16px; font-weight:600; color:#08111f; }
+  .btn-primary{ background:linear-gradient(135deg,#22D3EE,#38BDF8); }
+  .btn-ghost{ background:#283548; color:var(--text) !important; border:1px solid #475569; }
+  .btn-amber{ background:linear-gradient(135deg,#FBBF24,#F59E0B); }
+  #levels{ position:fixed; inset:0; z-index:40; display:none; place-items:center;
+    background:rgba(10,15,30,.7); backdrop-filter:blur(4px); }
+  #levels.show{ display:grid; }
+  #levels .card{ max-width:min(92vw,640px); }
+  #levels h2{ color:var(--cyan); margin:0 0 14px; font-size:22px; }
+  #grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
+  .lv{ border-radius:14px; padding:14px 6px; cursor:pointer; border:1px solid #334155;
+    background:#1E293B; color:var(--text); font-size:17px; font-weight:700; transition:transform .08s; }
+  .lv small{ display:block; font-size:10px; font-weight:400; color:var(--muted); margin-top:3px; }
+  .lv:active{ transform:scale(.94); }
+  .lv.stage1{ border-color:#1f6f78; }
+  .lv.stage2{ border-color:#8b5cf6; }
+  #closeLv{ margin-top:16px; }
+  @media (max-width:520px){ #grid{ grid-template-columns:repeat(3,1fr); } #hud .pill span.t{ display:none; } }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div id="hud">
+  <button id="backBtn" title="返回首页" onclick="location.href='index.html'">🏠</button>
+  <div class="pill"><b id="lvNum">1/15</b><span class="t" id="lvName">初识整体</span></div>
+  <div class="pill">✂️ <b id="cuts">0</b></div>
+  <div class="spacer"></div>
+  <button id="undoBtn" title="撤销上一步">↩️</button>
+  <button id="resetBtn" title="重置本关">🔄</button>
+  <button id="levelsBtn" title="关卡选择">🗺️</button>
+  <button id="muteBtn" title="声音开关">🔊</button>
+</div>
+
+<div id="overlay">
+  <div class="card">
+    <div class="big" id="ovIcon">🌟</div>
+    <h2 id="ovTitle">过关啦！</h2>
+    <p id="ovDesc"></p>
+    <div class="row">
+      <button class="btn-primary" id="ovNext">进入下一关 ➜</button>
+      <button class="btn-ghost" id="ovReplay">再玩一次</button>
+      <button class="btn-ghost" id="ovMap">🗺️ 关卡地图</button>
+    </div>
+  </div>
+</div>
+
+<div id="levels">
+  <div class="card">
+    <h2>🗺️ 选择关卡</h2>
+    <div id="grid"></div>
+    <button class="btn-ghost" id="closeLv">关闭</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =============================================================================
+   星际能量切分 (Fraction Slicer)
+   原生 Canvas + 原生 JS，零依赖，单文件自包含。借鉴《Slice Fractions》CPA 教学。
+
+   模块：
+     1. RationalMath   —— 精确有理数核心
+     2. LevelManager   —— 关卡数据、状态快照、撤销/重置/跳关
+     3. GeometrySlicer —— 几何磁吸与分裂算法
+     4. PhysicsEngine  —— 重力掉落、绳索切断、槽位碰撞判定
+     5. Renderer       —— Canvas 绘制管线
+   ============================================================================= */
+
+/* ============================ 1. RationalMath ============================= */
+const RationalMath = (function(){
+  function gcd(a, b){ a = Math.abs(a); b = Math.abs(b);
+    while(b){ const t = b; b = a % b; a = t; } return a || 1; }
+  function simplify(f){
+    if(f.den < 0){ f.num = -f.num; f.den = -f.den; }
+    const g = gcd(f.num, f.den);
+    return { num: f.num / g, den: f.den / g };
+  }
+  function add(a, b){ return simplify({ num: a.num*b.den + b.num*a.den, den: a.den*b.den }); }
+  function equals(a, b){ return a.num*b.den === b.num*a.den; }
+  function val(f){ return f.num / f.den; }
+  function frac(n, d){ return simplify({ num:n, den:d }); }
+  return { gcd, simplify, add, equals, val, frac };
+})();
+const RM = RationalMath;
+
+/* ============================ 2. LevelManager ============================= */
+const LEVELS_DATA = [
+  { id:1, stage:1, name:"初识整体", showLabels:false, maxCuts:0,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.20, h:0.20, fraction:{num:1,den:1}, snapDivisions:[],
+      ropes:[{id:"r1", attachX:0.5, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.20, h:0.20, targetFraction:{num:1,den:1}, allowCombine:false }] },
+
+  { id:2, stage:1, name:"一分为二", showLabels:false, maxCuts:1,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.24, h:0.24, fraction:{num:1,den:1}, snapDivisions:[2],
+      ropes:[{id:"r1", attachX:0.44, anchorY:0.06},{id:"r2", attachX:0.56, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.44, y:0.8, w:0.12, h:0.24, targetFraction:{num:1,den:2}, allowCombine:false }] },
+
+  { id:3, stage:1, name:"圆形均分", showLabels:false, maxCuts:1,
+    entities:[{ id:"e1", shape:"circle", x:0.5, y:0.26, r:0.12, fraction:{num:1,den:1}, snapDivisions:[2],
+      ropes:[{id:"r1", attachX:0.45, anchorY:0.06},{id:"r2", attachX:0.55, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"circle_sector", x:0.55, y:0.8, r:0.12, targetFraction:{num:1,den:2}, allowCombine:false }] },
+
+  { id:4, stage:1, name:"双槽匹配", showLabels:false, maxCuts:1,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.28, h:0.16, fraction:{num:1,den:1}, snapDivisions:[2],
+      ropes:[{id:"r1", attachX:0.42, anchorY:0.06},{id:"r2", attachX:0.58, anchorY:0.06}] }],
+    targets:[
+      { id:"t1", shape:"rect", x:0.43, y:0.8, w:0.14, h:0.16, targetFraction:{num:1,den:2}, allowCombine:false },
+      { id:"t2", shape:"rect", x:0.57, y:0.8, w:0.14, h:0.16, targetFraction:{num:1,den:2}, allowCombine:false } ] },
+
+  { id:5, stage:1, name:"一分为四", showLabels:false, maxCuts:2,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.24, h:0.24, fraction:{num:1,den:1}, snapDivisions:[2,4],
+      ropes:[{id:"r1", attachX:0.44, anchorY:0.06},{id:"r2", attachX:0.56, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.44, y:0.8, w:0.12, h:0.12, targetFraction:{num:1,den:4}, allowCombine:false }] },
+
+  { id:6, stage:1, name:"长条三等分", showLabels:false, maxCuts:2,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.36, h:0.14, fraction:{num:1,den:1}, snapDivisions:[3],
+      ropes:[{id:"r1", attachX:0.38, anchorY:0.06},{id:"r2", attachX:0.50, anchorY:0.06},{id:"r3", attachX:0.62, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.50, y:0.8, w:0.12, h:0.14, targetFraction:{num:1,den:3}, allowCombine:false }] },
+
+  { id:7, stage:1, name:"取大留小", showLabels:false, maxCuts:1,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.36, h:0.14, fraction:{num:1,den:1}, snapDivisions:[3],
+      ropes:[{id:"r1", attachX:0.38, anchorY:0.06},{id:"r2", attachX:0.56, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.56, y:0.8, w:0.24, h:0.14, targetFraction:{num:2,den:3}, allowCombine:false }] },
+
+  { id:8, stage:1, name:"六边形对称", showLabels:false, maxCuts:3,
+    entities:[{ id:"e1", shape:"hexagon", x:0.5, y:0.26, r:0.13, fraction:{num:1,den:1}, snapDivisions:[6],
+      ropes:[{id:"r1", attachX:0.5, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"triangle_wedge", x:0.5, y:0.8, r:0.13, targetFraction:{num:1,den:6}, allowCombine:false }] },
+
+  { id:9, stage:2, name:"数字觉醒：1/2", showLabels:true, maxCuts:1,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.26, h:0.18, fraction:{num:1,den:1}, snapDivisions:[2],
+      ropes:[{id:"r1", attachX:0.43, anchorY:0.06},{id:"r2", attachX:0.57, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.435, y:0.8, w:0.13, h:0.18, targetFraction:{num:1,den:2}, allowCombine:false }] },
+
+  { id:10, stage:2, name:"数字觉醒：1/4", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"circle", x:0.5, y:0.26, r:0.13, fraction:{num:1,den:1}, snapDivisions:[4],
+      ropes:[{id:"r1", attachX:0.45, anchorY:0.06},{id:"r2", attachX:0.55, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"circle_sector", x:0.55, y:0.8, r:0.13, targetFraction:{num:1,den:4}, allowCombine:false }] },
+
+  { id:11, stage:2, name:"丢弃多余：1 - 1/4", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"rect", x:0.45, y:0.25, w:0.24, h:0.24, fraction:{num:1,den:1}, snapDivisions:[2,4],
+      ropes:[{id:"r1", attachX:0.39, anchorY:0.06},{id:"r2", attachX:0.51, anchorY:0.06}] }],
+    targets:[
+      { id:"t1", shape:"rect_L_shape", x:0.45, y:0.8, w:0.24, h:0.24, targetFraction:{num:3,den:4}, allowCombine:true },
+      { id:"trash1", shape:"black_hole", x:0.82, y:0.8, r:0.08, isTrash:true } ] },
+
+  { id:12, stage:2, name:"分母对比：谁更大", showLabels:true, maxCuts:2,
+    entities:[
+      { id:"e1", shape:"rect", x:0.32, y:0.25, w:0.24, h:0.14, fraction:{num:1,den:1}, snapDivisions:[2],
+        ropes:[{id:"r1", attachX:0.26, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.68, y:0.25, w:0.24, h:0.14, fraction:{num:1,den:1}, snapDivisions:[4],
+        ropes:[{id:"r2", attachX:0.74, anchorY:0.06}] } ],
+    targets:[
+      { id:"t1", shape:"rect", x:0.26, y:0.8, w:0.12, h:0.14, targetFraction:{num:1,den:2}, allowCombine:false },
+      { id:"t2", shape:"rect", x:0.77, y:0.8, w:0.06, h:0.14, targetFraction:{num:1,den:4}, allowCombine:false } ] },
+
+  { id:13, stage:2, name:"等值魔法：2/4 = 1/2", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.24, h:0.24, fraction:{num:1,den:1}, snapDivisions:[2,4],
+      ropes:[{id:"r1", attachX:0.44, anchorY:0.06},{id:"r2", attachX:0.56, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.24, h:0.12, targetFraction:{num:1,den:2}, allowCombine:true }] },
+
+  { id:14, stage:2, name:"等值进阶：2/6 = 1/3", showLabels:true, maxCuts:3,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.36, h:0.14, fraction:{num:1,den:1}, snapDivisions:[6],
+      ropes:[{id:"r1", attachX:0.44, anchorY:0.06},{id:"r2", attachX:0.56, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.38, y:0.8, w:0.12, h:0.14, targetFraction:{num:1,den:3}, allowCombine:true }] },
+
+  { id:15, stage:2, name:"阶段考核：双目标分配", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.32, h:0.16, fraction:{num:1,den:1}, snapDivisions:[4],
+      ropes:[{id:"r1", attachX:0.42, anchorY:0.06},{id:"r2", attachX:0.54, anchorY:0.06},{id:"r3", attachX:0.62, anchorY:0.06}] }],
+    targets:[
+      { id:"t1", shape:"rect", x:0.42, y:0.8, w:0.16, h:0.16, targetFraction:{num:1,den:2}, allowCombine:false },
+      { id:"t2", shape:"rect", x:0.54, y:0.8, w:0.08, h:0.16, targetFraction:{num:1,den:4}, allowCombine:false },
+      { id:"trash1", shape:"black_hole", x:0.85, y:0.8, r:0.07, isTrash:true } ] }
+];
+
+/* rect 网格推导 */
+function gridCols(e){
+  const s = e.snapDivisions || [];
+  if(s.indexOf(2)>=0 && s.indexOf(4)>=0) return 2;
+  if(s.indexOf(4)>=0) return 4;
+  if(s.indexOf(3)>=0) return 3;
+  if(s.indexOf(6)>=0) return 6;
+  if(s.indexOf(2)>=0) return 2;
+  return 1;
+}
+function gridRows(e){
+  const s = e.snapDivisions || [];
+  if(s.indexOf(2)>=0 && s.indexOf(4)>=0) return 2;
+  return 1;
+}
+
+const LevelManager = (function(){
+  let S = null;
+  const stack = [];
+  function cloneFraction(f){ return { num:f.num, den:f.den }; }
+  function clonePiece(p){
+    const c = Object.assign({}, p);
+    c.fraction = cloneFraction(p.fraction);
+    c.ropes = p.ropes.slice();
+    return c;
+  }
+  function cloneTarget(t){
+    const c = Object.assign({}, t);
+    if(t.targetFraction) c.targetFraction = cloneFraction(t.targetFraction);
+    if(t.filled) c.filled = cloneFraction(t.filled);
+    return c;
+  }
+  function snapshot(){
+    return { levelIdx:S.levelIdx, remainingCuts:S.remainingCuts, cutsUsed:S.cutsUsed,
+      pieces:S.pieces.map(clonePiece), targets:S.targets.map(cloneTarget),
+      ropes:S.ropes.map(r => Object.assign({}, r)), won:S.won, over:S.over };
+  }
+  function push(){ if(stack.length > 60) stack.shift(); stack.push(snapshot()); }
+  function undo(){
+    const s = stack.pop(); if(!s) return false;
+    S.levelIdx = s.levelIdx; S.remainingCuts = s.remainingCuts; S.cutsUsed = s.cutsUsed;
+    S.pieces = s.pieces.map(clonePiece);
+    S.targets = s.targets.map(cloneTarget);
+    S.ropes = s.ropes.map(r => Object.assign({}, r));
+    S.won = s.won; S.over = s.over;
+    return true;
+  }
+  function reset(){ stack.length = 0; loadLevel(S.levelIdx); }
+
+  function loadLevel(idx){
+    const data = LEVELS_DATA[idx];
+    S = { levelIdx:idx, data, remainingCuts:data.maxCuts, cutsUsed:0,
+      pieces:[], targets:[], ropes:[], won:false, over:false,
+      levelStartTime: performance.now() };
+    data.entities.forEach(e => {
+      const p = { id:e.id, shape:e.shape, x:e.x, y:e.y,
+        fraction: cloneFraction(e.fraction), snapDivisions:(e.snapDivisions||[]).slice(),
+        ropes:[], state:'hang', vy:0, vx:0, rot:0, spin:0, glow:0, rejected:null };
+      if(e.shape === 'rect'){
+        p.w = e.w; p.h = e.h;
+        p.gridCols = gridCols(e); p.gridRows = gridRows(e);
+        p.left0 = e.x - e.w/2; p.top0 = e.y - e.h/2;
+        p.cellW = e.w / p.gridCols; p.cellH = e.h / p.gridRows;
+        p.col0 = 0; p.row0 = 0; p.colSpan = p.gridCols; p.rowSpan = p.gridRows;
+      } else {
+        p.r = e.r; p.a0 = 0; p.a1 = Math.PI*2;
+      }
+      S.pieces.push(p);
+    });
+    data.entities.forEach(e => {
+      e.ropes.forEach(r => {
+        const rope = { id:r.id, attachX:r.attachX, anchorY:r.anchorY, pieceId:e.id, alive:true };
+        S.ropes.push(rope);
+        const p = S.pieces.find(p => p.id === e.id);
+        if(p) p.ropes.push(r.id);
+      });
+    });
+    data.targets.forEach(t => {
+      const o = { id:t.id, shape:t.shape, x:t.x, y:t.y,
+        targetFraction: t.targetFraction ? cloneFraction(t.targetFraction) : {num:0,den:1},
+        allowCombine: !!t.allowCombine, isTrash: !!t.isTrash,
+        filled: {num:0, den:t.targetFraction?t.targetFraction.den:1},
+        done:false, hit:0, glow:0 };
+      if(t.shape === 'rect' || t.shape === 'rect_L_shape'){ o.w = t.w; o.h = t.h; }
+      else { o.r = t.r; }
+      S.targets.push(o);
+    });
+    stack.length = 0;
+    renderHUD();
+  }
+  function getState(){ return S; }
+  return { loadLevel, reset, push, undo, getState };
+})();
+
+/* ============================ 3. GeometrySlicer ============================ */
+const GeometrySlicer = (function(){
+  const SNAP_TOL = 0.08;
+  const ANGLE_TOL = Math.PI/12;
+
+  // rect 允许的切割线（原实体全局网格线，落在该块内部）
+  function rectSnapPositions(p){
+    const xs = [], ys = [];
+    for(let k = p.col0+1; k <= p.col0 + p.colSpan - 1; k++) xs.push(p.left0 + k*p.cellW);
+    for(let j = p.row0+1; j <= p.row0 + p.rowSpan - 1; j++) ys.push(p.top0 + j*p.cellH);
+    return { xs, ys };
+  }
+  function radialAngles(div){
+    const n = (div && div.length) ? div[0] : 2;
+    if(n === 2) return [Math.PI/2];
+    if(n === 4) return [0, Math.PI/4, Math.PI/2, Math.PI*3/4];
+    if(n === 6) return [0, Math.PI/3, Math.PI*2/3];
+    return [0, Math.PI/2];
+  }
+  function snapRectCut(p, axis, raw){
+    const ps = rectSnapPositions(p);
+    const list = axis === 'v' ? ps.xs : ps.ys;
+    let best = null, bestD = Infinity;
+    list.forEach(v => { const d = Math.abs(v - raw); if(d < bestD){ bestD = d; best = v; } });
+    return (best !== null && bestD <= SNAP_TOL) ? best : null;
+  }
+  function snapAngle(p, raw){
+    const list = radialAngles(p.snapDivisions);
+    let a = raw % Math.PI; if(a < 0) a += Math.PI;
+    let best = null, bestD = Infinity;
+    list.forEach(v => { let d = Math.abs(v - a); d = Math.min(d, Math.PI - d);
+      if(d < bestD){ bestD = d; best = v; } });
+    return (best !== null && bestD <= ANGLE_TOL) ? best : null;
+  }
+
+  // 执行切割，返回 [{parent, children}]，children 为分裂出的子块
+  function performCut(cut, pieces){
+    const results = [];
+    pieces.forEach(p => {
+      if(p.state !== 'hang') return;
+      if(p.shape === 'rect'){
+        if(cut.type === 'v'){
+          const k = Math.round((cut.pos - p.left0)/p.cellW);
+          if(k > p.col0 && k < p.col0 + p.colSpan) results.push({ parent:p, children: splitRect(p, 'v', k) });
+        } else if(cut.type === 'h'){
+          const j = Math.round((cut.pos - p.top0)/p.cellH);
+          if(j > p.row0 && j < p.row0 + p.rowSpan) results.push({ parent:p, children: splitRect(p, 'h', j) });
+        }
+      } else if(cut.type === 'radial'){
+        const ch = splitRadial(p, cut.angle);
+        if(ch.length) results.push({ parent:p, children: ch });
+      }
+    });
+    return results;
+  }
+
+  function splitRect(p, axis, k){
+    const a = mkRectChild(p), b = mkRectChild(p);
+    if(axis === 'v'){
+      a.col0 = p.col0; a.colSpan = k - p.col0;
+      b.col0 = k; b.colSpan = p.col0 + p.colSpan - k;
+    } else {
+      a.row0 = p.row0; a.rowSpan = k - p.row0;
+      b.row0 = k; b.rowSpan = p.row0 + p.rowSpan - k;
+    }
+    applyRectGeom(a); applyRectGeom(b);
+    return [a, b];
+  }
+  function mkRectChild(p){
+    return { shape:'rect', id:genId(p.id), x:p.x, y:p.y, w:p.w, h:p.h,
+      fraction:{num:p.fraction.num, den:p.fraction.den},
+      snapDivisions:p.snapDivisions.slice(), ropes:[], state:'hang',
+      vy:0, vx:0, rot:0, spin:0, glow:0, rejected:null,
+      gridCols:p.gridCols, gridRows:p.gridRows, left0:p.left0, top0:p.top0,
+      cellW:p.cellW, cellH:p.cellH,
+      col0:p.col0, row0:p.row0, colSpan:p.colSpan, rowSpan:p.rowSpan };
+  }
+  function applyRectGeom(p){
+    p.x = p.left0 + (p.col0 + p.colSpan/2)*p.cellW;
+    p.y = p.top0 + (p.row0 + p.rowSpan/2)*p.cellH;
+    p.w = p.colSpan * p.cellW;
+    p.h = p.rowSpan * p.cellH;
+    p.fraction = RM.frac(p.colSpan * p.rowSpan, p.gridCols * p.gridRows);
+  }
+  let idCounter = 0;
+  function genId(base){ return base + '_' + (++idCounter); }
+
+  function splitRadial(p, angle){
+    const div = (p.snapDivisions && p.snapDivisions.length) ? p.snapDivisions[0] : (p.shape==='hexagon'?6:4);
+    const theta = ((angle % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+    const isFull = (p.a1 - p.a0) >= 2*Math.PI - 1e-4;
+    // 整圆被一条过圆心的直径切成两个半圆（避免跨 0/2π 边界错误）
+    if(isFull){
+      return [ mkRadial(p, theta, theta + Math.PI, div),
+               mkRadial(p, theta + Math.PI, theta + 2*Math.PI, div) ];
+    }
+    const pts = [];
+    for(let k=-2; k<=2; k++){
+      const t = theta + k*Math.PI;
+      if(t > p.a0 + 1e-6 && t < p.a1 - 1e-6) pts.push(t);
+    }
+    if(pts.length === 0) return [];
+    pts.sort((x,y)=>x-y);
+    const bounds = [p.a0].concat(pts, [p.a1]);
+    const out = [];
+    for(let i=0;i<bounds.length-1;i++) out.push(mkRadial(p, bounds[i], bounds[i+1], div));
+    return out;
+  }
+  function mkRadial(p, a0, a1, div){
+    const span = a1 - a0;
+    return { shape:p.shape, id:genId(p.id), x:p.x, y:p.y, r:p.r, a0, a1,
+      fraction: RM.frac(Math.round(span/(2*Math.PI)*div), div),
+      snapDivisions:p.snapDivisions.slice(), ropes:[], state:'hang',
+      vy:0, vx:0, rot:0, spin:0, glow:0, rejected:null };
+  }
+
+  function centroidX(p){ if(p.shape==='rect') return p.x;
+    const mid=(p.a0+p.a1)/2, span=p.a1-p.a0;
+    const d = span >= 2*Math.PI-1e-4 ? 0 : (4*p.r*Math.sin(span/2))/(3*span);
+    return p.x + d*Math.cos(mid); }
+  function centroidY(p){ if(p.shape==='rect') return p.y;
+    const mid=(p.a0+p.a1)/2, span=p.a1-p.a0;
+    const d = span >= 2*Math.PI-1e-4 ? 0 : (4*p.r*Math.sin(span/2))/(3*span);
+    return p.y + d*Math.sin(mid); }
+  function halfExtent(p){ if(p.shape==='rect') return { hx:p.w/2, hy:p.h/2 };
+    return { hx:p.r, hy:p.r }; }
+
+  return { snapRectCut, snapAngle, performCut, splitRect, splitRadial, centroidX, centroidY, halfExtent, radialAngles };
+})();
+
+/* ============================ 4. PhysicsEngine ============================ */
+const PhysicsEngine = (function(){
+  const G = 1.35, FLOOR = 0.985, TOL = 0.02, TRASH_RANGE = 0.34;
+
+  function ropeFor(piece, ropes){ return ropes.filter(r => r.alive && r.pieceId === piece.id); }
+
+  // 切割后重绑绳索：rect 按锚点就近（x 相同取上、x 相异取含），径向按角度
+  function reassignAfterCut(parent, children, S){
+    const kids = children;
+    S.ropes.forEach(r => {
+      if(!r.alive || r.pieceId !== parent.id) return;
+      let owner = null;
+      if(parent.shape === 'rect'){
+        const topY = parent.top0 + parent.row0*parent.cellH;   // 父块顶边（绳索悬挂点所在水平线）
+        let bestD = Infinity;
+        kids.forEach(ch => {
+          if(ch.shape !== 'rect') return;
+          const d = Math.hypot(r.attachX - ch.x, topY - ch.y);
+          // 平局优先右侧、再优先上方
+          if(d < bestD - 1e-9 || (Math.abs(d-bestD)<1e-9 && (ch.x > (owner?owner.x:-1)))){ bestD = d; owner = ch; }
+        });
+      } else {
+        const ang = Math.atan2(r.anchorY - parent.y, r.attachX - parent.x);
+        kids.forEach(ch => {
+          let a = ang; while(a < ch.a0) a += 2*Math.PI; while(a > ch.a1) a -= 2*Math.PI;
+          if(a > ch.a0 - 1e-6 && a < ch.a1 + 1e-6) owner = ch;
+        });
+      }
+      if(owner){ owner.ropes.push(r.id); r.pieceId = owner.id; }
+    });
+  }
+
+  function step(dt, S){
+    S.pieces.forEach(p => {
+      if(p.state === 'fall'){
+        p.vy += G * dt;
+        p.y += p.vy * dt;
+        p.x += p.vx * dt;
+        p.spin += dt * 0.6; p.rot += p.spin * dt;
+        deliver(p, S);
+        if(p.state === 'fall' && (centroidY(p) + halfExtent(p).hy) > FLOOR){
+          p.state = 'gone';
+          effectRecycle(p);
+        }
+      }
+    });
+    S.targets.forEach(t => { t.glow *= 0.94; t.hit *= 0.9; });
+    S.pieces.forEach(p => { p.glow *= 0.94; });
+  }
+
+  function deliver(p, S){
+    const cx = centroidX(p);
+    let best = null, bestScore = Infinity;
+    S.targets.forEach(t => {
+      if(t.isTrash || t.done || p.rejected === t.id) return;
+      const hw = t.w ? t.w/2 : t.r;
+      const d = Math.abs(cx - t.x);
+      const cy = p.y;   // 晶体中心 y
+      if(d <= hw + TOL && cy >= t.y - 0.05 && cy <= t.y + 0.08){
+        const score = d + Math.abs(cy - t.y);
+        if(score < bestScore){ bestScore = score; best = t; }
+      }
+    });
+    if(best){ landIn(p, best, S); return; }
+    // 废料黑洞磁吸
+    S.targets.forEach(t => {
+      if(!t.isTrash) return;
+      const d = Math.abs(cx - t.x);
+      if(d <= TRASH_RANGE && p.y > t.y - 0.25){
+        p.vx = (t.x - cx) * 6;
+        p.x += (t.x - centroidX(p)) * 0.09;
+      }
+      if(d <= 0.02 && Math.abs(p.y - t.y) < 0.06){ p.state='gone'; effectSuck(t); }
+    });
+  }
+
+  function landIn(p, t, S){
+    const f = p.fraction, F = t.filled, T = t.targetFraction;
+    if(RM.val(F) < 1e-9 && RM.equals(f, T)){
+      t.filled = RM.frac(T.num, T.den); t.done = true; t.glow = 1;
+      p.state = 'gone'; sound('success'); spark(p, '#22D3EE'); checkWin(S);
+    } else if(t.allowCombine){
+      const sum = RM.add(F, f);
+      if(RM.equals(sum, T)){
+        t.filled = RM.frac(T.num, T.den); t.done = true; t.glow = 1;
+        p.state = 'gone'; sound('success'); spark(p, '#22D3EE'); checkWin(S);
+      } else if(RM.val(sum) > RM.val(T) + 1e-9){
+        t.hit = 1; sound('fail');
+        rejectFrom(p, t, centroidX(p) < t.x);
+      } else {
+        t.filled = sum; t.glow = 0.5; p.state = 'gone'; sound('land'); spark(p, '#FBBF24');
+      }
+    } else {
+      // 非合并且不匹配：不捕获，任其穿过槽位坠落（无惩罚）
+      return;
+    }
+  }
+  function rejectFrom(p, t, leftSide){
+    p.rejected = t.id;
+    p.vx = leftSide ? -0.28 : 0.28;
+    p.vy = -0.15; p.y = t.y - 0.35; p.state = 'fall';
+  }
+
+  function checkWin(S){
+    if(S.over) return;
+    const nonTrash = S.targets.filter(t => !t.isTrash);
+    if(nonTrash.length && nonTrash.every(t => t.done)){
+      S.over = true; S.won = true;
+      setTimeout(() => { if(S.over && S.won) showWin(); }, 800);
+    }
+  }
+
+  function cutRopes(ropeIds, S){
+    const hit = [];
+    S.ropes.forEach(r => { if(r.alive && ropeIds.indexOf(r.id) >= 0){ r.alive = false; hit.push(r); } });
+    releaseFree(S);
+    return hit;
+  }
+  function releaseFree(S){
+    S.pieces.forEach(p => {
+      if(p.state === 'hang' && ropeFor(p, S.ropes).length === 0) release(p);
+    });
+  }
+  function release(p){
+    p.state = 'fall'; p.vy = 0; p.vx = 0; sound('cut');
+  }
+  return { step, reassignAfterCut, cutRopes, releaseFree, ropeFor, G, FLOOR };
+})();
+
+/* ============================ 5. Renderer ============================ */
+const Renderer = (function(){
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  let view = { dpr:1, W:0, H:0, scale:1 };
+  const stars = [];
+
+  function resize(){
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const W = window.innerWidth, H = window.innerHeight;
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    view = { dpr, W, H, scale: Math.min(W, H) };
+    makeStars();
+  }
+  function makeStars(){
+    stars.length = 0;
+    const n = Math.floor(view.W * view.H / 9000);
+    for(let i=0;i<n;i++) stars.push({ x:Math.random(), y:Math.random(), r:Math.random()*1.4+0.3, tw:Math.random()*6.28 });
+  }
+  function px(nx){ return (nx - 0.5) * view.scale + view.W/2; }
+  function py(ny){ return (ny - 0.5) * view.scale + view.H/2; }
+  function ln(n){ return n * view.scale; }
+
+  function drawBackground(t){
+    const g = ctx.createLinearGradient(0,0,0,view.H);
+    g.addColorStop(0,'#0F172A'); g.addColorStop(0.6,'#101B33'); g.addColorStop(1,'#0B1322');
+    ctx.fillStyle = g; ctx.fillRect(0,0,view.W,view.H);
+    stars.forEach(s => {
+      const a = 0.35 + 0.3*Math.sin(t*0.001 + s.tw);
+      ctx.fillStyle = 'rgba(160,200,255,'+a+')';
+      ctx.beginPath(); ctx.arc(px(s.x), py(s.y), s.r, 0, 7); ctx.fill();
+    });
+  }
+  function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+  function hexPath(r){
+    ctx.beginPath();
+    for(let i=0;i<6;i++){ const a = i*Math.PI/3; const X=Math.cos(a)*r, Y=Math.sin(a)*r; i?ctx.lineTo(X,Y):ctx.moveTo(X,Y); }
+    ctx.closePath();
+  }
+  function crystalGradient(shape, x, y, r){
+    const g = ctx.createRadialGradient(x,y,r*0.15,x,y,r);
+    g.addColorStop(0,'#67E8F9'); g.addColorStop(0.55,'#22D3EE'); g.addColorStop(1,'#0E7490');
+    return g;
+  }
+  function drawCrystal(p){
+    const cx = px(p.x), cy = py(p.y);
+    ctx.save();
+    ctx.translate(cx, cy); ctx.rotate(p.rot || 0);
+    if(p.glow > 0){ ctx.shadowColor = '#22D3EE'; ctx.shadowBlur = ln(0.03) + p.glow*ln(0.04); }
+    if(p.shape === 'rect'){
+      const w = ln(p.w), h = ln(p.h);
+      ctx.fillStyle = crystalGradient('rect', 0, 0, Math.max(w,h)/2);
+      roundRect(-w/2, -h/2, w, h, Math.min(w,h)*0.16); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.18)';
+      roundRect(-w/2 + w*0.12, -h/2 + h*0.12, w*0.76, h*0.35, w*0.1); ctx.fill();
+    } else {
+      const r = ln(p.r);
+      ctx.fillStyle = crystalGradient(p.shape, 0, 0, r);
+      if(Math.abs(p.a1 - p.a0 - 2*Math.PI) < 1e-4){
+        if(p.shape === 'hexagon'){ hexPath(r); }
+        else { ctx.beginPath(); ctx.arc(0,0,r,0,2*Math.PI); }
+        ctx.fill();
+      } else if(p.shape === 'hexagon'){
+        ctx.beginPath(); ctx.moveTo(0,0);
+        ctx.lineTo(Math.cos(p.a0)*r, Math.sin(p.a0)*r);
+        ctx.lineTo(Math.cos(p.a1)*r, Math.sin(p.a1)*r);
+        ctx.closePath(); ctx.fill();
+      } else {
+        ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,r,p.a0,p.a1); ctx.closePath(); ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.15)';
+      ctx.beginPath(); ctx.arc(0,0,r*0.4,0,2*Math.PI); ctx.fill();
+    }
+    ctx.restore();
+    if(LevelManager.getState().data.showLabels){
+      ctx.fillStyle = '#E2E8F0'; ctx.font = '600 ' + ln(0.032) + 'px system-ui';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(p.fraction.num + '/' + p.fraction.den, px(p.x), py(p.y) + (p.shape==='rect'?ln(p.h)/2+6:ln(p.r)+6));
+    }
+  }
+  function drawRope(r){
+    const S = LevelManager.getState();
+    const p = S.pieces.find(p => p.id === r.pieceId);
+    if(!p || !r.alive) return;
+    const x1 = px(r.attachX), y1 = py(r.anchorY);
+    let topY = p.shape === 'rect' ? py(p.y - p.h/2) : py(p.y - p.r);
+    const y2 = Math.min(topY, py(p.y) - ln(0.02));
+    ctx.strokeStyle = 'rgba(148,163,184,.9)'; ctx.lineWidth = ln(0.004); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(x1, (y1+y2)/2 + ln(0.01), x1, y2);
+    ctx.stroke();
+    ctx.fillStyle = '#64748B';
+    ctx.beginPath(); ctx.arc(x1, y1, ln(0.008), 0, 7); ctx.fill();
+  }
+  function drawTarget(t){
+    const cx = px(t.x), cy = py(t.y);
+    ctx.save();
+    if(t.glow > 0){ ctx.shadowColor = '#22D3EE'; ctx.shadowBlur = t.glow*ln(0.06); }
+    if(t.isTrash){ drawBlackHole(t, cx, cy); ctx.restore(); return; }
+    if(t.shape === 'rect' || t.shape === 'rect_L_shape') drawRectTarget(t, cx, cy);
+    else if(t.shape === 'circle_sector') drawSectorTarget(t, cx, cy);
+    else if(t.shape === 'triangle_wedge') drawWedgeTarget(t, cx, cy);
+    if(t.hit > 0.05){
+      ctx.strokeStyle = 'rgba(248,113,113,.9)'; ctx.lineWidth = 3;
+      const hw = ln(t.w ? t.w/2 : t.r), hh = ln(t.h ? t.h/2 : t.r);
+      ctx.strokeRect(cx-hw, cy-hh, hw*2, hh*2);
+    }
+    ctx.restore();
+  }
+  function drawRectTarget(t, cx, cy){
+    const w = ln(t.w), h = ln(t.h);
+    ctx.strokeStyle = 'rgba(148,163,184,.6)'; ctx.lineWidth = 2; ctx.setLineDash([7,6]);
+    if(t.shape === 'rect_L_shape'){
+      const cw = w/2, ch = h/2;
+      const cells = [ [cx-cw/2, cy-ch/2], [cx-cw/2, cy+ch/2], [cx+cw/2, cy+ch/2] ];
+      cells.forEach(c => ctx.strokeRect(c[0]-cw/2, c[1]-ch/2, cw, ch));
+      const n = Math.round((t.filled.num/t.filled.den) / (1/4));
+      for(let i=0;i<n;i++){ const c = cells[i]; ctx.fillStyle='rgba(34,211,238,.5)'; ctx.fillRect(c[0]-cw/2+2, c[1]-ch/2+2, cw-4, ch-4); }
+      if(t.done) cells.forEach(c => { ctx.fillStyle='rgba(251,191,36,.65)'; ctx.fillRect(c[0]-cw/2+2, c[1]-ch/2+2, cw-4, ch-4); });
+    } else {
+      roundRect(cx-w/2, cy-h/2, w, h, Math.min(w,h)*0.18); ctx.stroke();
+      const fv = t.filled.num/t.filled.den, tf = t.targetFraction.num/t.targetFraction.den;
+      const fillH = h * Math.min(1, fv/tf);
+      if(fillH > 0){ ctx.fillStyle='rgba(34,211,238,.45)'; ctx.fillRect(cx-w/2+3, cy+h/2-fillH, w-6, fillH-3); }
+      if(t.done){ ctx.fillStyle='rgba(251,191,36,.6)'; roundRect(cx-w/2+2, cy-h/2+2, w-4, h-4, Math.min(w,h)*0.16); ctx.fill(); }
+    }
+    ctx.setLineDash([]);
+    labelFraction(t, cx, cy + h/2 + ln(0.04));
+  }
+  function drawSectorTarget(t, cx, cy){
+    const r = ln(t.r);
+    const tf = t.targetFraction.num/t.targetFraction.den;
+    const a0 = 3*Math.PI/2, a1 = a0 + 2*Math.PI*tf;   // 向上开口，向右铺展
+    ctx.strokeStyle = 'rgba(148,163,184,.65)'; ctx.lineWidth = 2; ctx.setLineDash([6,5]);
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,r,a0,a1); ctx.closePath(); ctx.stroke();
+    ctx.setLineDash([]);
+    const fv = t.filled.num/t.filled.den;
+    const fa1 = a0 + (a1-a0)*Math.min(1, fv/tf);
+    ctx.fillStyle = 'rgba(34,211,238,.45)';
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,r,a0,fa1); ctx.closePath(); ctx.fill();
+    if(t.done){ ctx.fillStyle='rgba(251,191,36,.6)'; ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,r,a0,a1); ctx.closePath(); ctx.fill(); }
+    labelFraction(t, cx, cy + r + ln(0.04));
+  }
+  function drawWedgeTarget(t, cx, cy){
+    const r = ln(t.r);
+    const a0 = 4*Math.PI/3, a1 = 5*Math.PI/3;    // 顶部三角楔（向上）
+    ctx.strokeStyle='rgba(148,163,184,.65)'; ctx.lineWidth=2; ctx.setLineDash([6,5]);
+    ctx.beginPath(); ctx.moveTo(cx,cy);
+    ctx.lineTo(cx+Math.cos(a0)*r, cy+Math.sin(a0)*r);
+    ctx.lineTo(cx+Math.cos(a1)*r, cy+Math.sin(a1)*r);
+    ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+    const fv = t.filled.num/t.filled.den;
+    ctx.fillStyle='rgba(34,211,238,.45)';
+    ctx.beginPath(); ctx.moveTo(cx,cy);
+    ctx.lineTo(cx+Math.cos(a0)*r, cy+Math.sin(a0)*r);
+    ctx.lineTo(cx+Math.cos(a0)*r*(1-fv)+Math.cos(a1)*r*fv, cy+Math.sin(a0)*r*(1-fv)+Math.sin(a1)*r*fv);
+    ctx.closePath(); ctx.fill();
+    if(t.done){ ctx.fillStyle='rgba(251,191,36,.6)'; ctx.beginPath(); ctx.moveTo(cx,cy);
+      ctx.lineTo(cx+Math.cos(a0)*r, cy+Math.sin(a0)*r);
+      ctx.lineTo(cx+Math.cos(a1)*r, cy+Math.sin(a1)*r); ctx.closePath(); ctx.fill(); }
+    labelFraction(t, cx, cy + r*0.75);
+  }
+  function drawBlackHole(t, cx, cy){
+    const r = ln(t.r);
+    const g = ctx.createRadialGradient(cx,cy,r*0.1,cx,cy,r);
+    g.addColorStop(0,'#000'); g.addColorStop(0.6,'#1e1033'); g.addColorStop(1,'rgba(139,92,246,.2)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.fill();
+    ctx.strokeStyle = 'rgba(167,139,250,.7)'; ctx.lineWidth = 2; ctx.setLineDash([5,6]);
+    ctx.beginPath(); ctx.arc(cx,cy,r+4,0,7); ctx.stroke(); ctx.setLineDash([]);
+    const now = performance.now()*0.004;
+    for(let i=0;i<3;i++){ const a = now + i*2.1;
+      ctx.strokeStyle = 'rgba(167,139,250,.5)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx,cy,r*0.72,a,a+1.2); ctx.stroke(); }
+  }
+  function labelFraction(t, x, y){
+    const S = LevelManager.getState();
+    if(!S.data.showLabels) return;
+    ctx.fillStyle = '#CBD5E1'; ctx.font = '600 ' + ln(0.03) + 'px system-ui';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText(t.targetFraction.num + '/' + t.targetFraction.den, x, y);
+  }
+  function drawGuide(S){
+    const now = performance.now();
+    if(S.levelIdx === 0 && now - S.levelStartTime < 6000 && !S.won){
+      const phase = (now % 1400)/1400;
+      const x0 = px(0.5) - ln(0.12) + phase*ln(0.24);
+      const y = py(0.13);
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.25+0.3*Math.sin(phase*6.28)) + ')';
+      ctx.lineWidth = 4; ctx.setLineDash([10,8]);
+      ctx.beginPath(); ctx.moveTo(x0 - ln(0.05), y); ctx.lineTo(x0 + ln(0.05), y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,255,255,.8)';
+      ctx.beginPath(); ctx.arc(x0, y, ln(0.018), 0, 7); ctx.fill();
+    }
+  }
+  function render(t){
+    drawBackground(t);
+    const S = LevelManager.getState();
+    if(!S) return;
+    S.ropes.forEach(drawRope);
+    S.pieces.forEach(drawCrystal);
+    S.targets.forEach(drawTarget);
+    drawGuide(S);
+    drawCutPreview();
+    drawParticles();
+  }
+  let preview = null;
+  function setPreview(p){ preview = p; }
+  function drawCutPreview(){
+    if(!preview) return;
+    const S = LevelManager.getState();
+    ctx.save();
+    ctx.strokeStyle = '#F43F5E'; ctx.lineWidth = 2.5; ctx.setLineDash([8,6]);
+    ctx.shadowColor = '#F43F5E'; ctx.shadowBlur = 10;
+    ctx.beginPath();
+    if(preview.type === 'v'){ ctx.moveTo(px(preview.pos), py(0.1)); ctx.lineTo(px(preview.pos), py(0.42)); }
+    else if(preview.type === 'h'){ ctx.moveTo(px(0.2), py(preview.pos)); ctx.lineTo(px(0.8), py(preview.pos)); }
+    else if(preview.type === 'radial'){
+      const c = preview.piece; const r = ln(c.r);
+      ctx.moveTo(px(c.x)+Math.cos(preview.angle)*r, py(c.y)+Math.sin(preview.angle)*r);
+      ctx.lineTo(px(c.x)-Math.cos(preview.angle)*r, py(c.y)-Math.sin(preview.angle)*r);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+    if(preview.snaps) preview.snaps.forEach(sp => {
+      ctx.fillStyle = '#FDE047'; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(px(sp.x), py(sp.y), 5, 0, 7); ctx.fill();
+    });
+    if(preview.labels && S.data.showLabels){
+      ctx.fillStyle = '#fff'; ctx.font = '700 ' + ln(0.036) + 'px system-ui'; ctx.textAlign='center';
+      ctx.fillText(preview.labels[0], px(preview.labels[2].x), py(preview.labels[2].y));
+      ctx.fillText(preview.labels[1], px(preview.labels[3].x), py(preview.labels[3].y));
+    }
+    ctx.restore();
+  }
+  const particles = [];
+  function spark(p, color){
+    for(let i=0;i<22;i++) particles.push({ x:p.x, y:p.y, vx:(Math.random()-0.5)*0.5, vy:(Math.random()-0.7)*0.5, life:1, color });
+  }
+  function effectRecycle(p){
+    for(let i=0;i<8;i++) particles.push({ x:p.x, y:p.y, vx:(Math.random()-0.5)*0.3, vy:-Math.random()*0.2, life:0.8, color:'#64748B' });
+  }
+  function effectSuck(t){
+    for(let i=0;i<16;i++) particles.push({ x:t.x, y:t.y, vx:(Math.random()-0.5)*0.3, vy:(Math.random()-0.5)*0.3, life:1, color:'#A78BFA' });
+    sound('suck');
+  }
+  function burst(){
+    for(let i=0;i<90;i++){ const a=Math.random()*6.28, sp=0.1+Math.random()*0.5;
+      particles.push({ x:0.5, y:0.5, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:1, color:['#22D3EE','#FBBF24','#A78BFA','#34D399'][i%4] }); }
+  }
+  function drawParticles(){
+    particles.forEach(pt => { pt.x += pt.vx*0.016; pt.y += pt.vy*0.016; pt.vy += 0.4*0.016; pt.life -= 0.018; });
+    particles.forEach(pt => { if(pt.life>0){ ctx.globalAlpha=Math.max(0,pt.life); ctx.fillStyle=pt.color;
+      ctx.beginPath(); ctx.arc(px(pt.x), py(pt.y), ln(0.006)*pt.life+1, 0, 7); ctx.fill(); } });
+    ctx.globalAlpha = 1;
+    for(let i=particles.length-1;i>=0;i--) if(particles[i].life<=0) particles.splice(i,1);
+  }
+  return { resize, render, setPreview, burst, spark, effectRecycle, effectSuck, px, py, ln, view:()=>view };
+})();
+
+/* ============================ Audio ============================ */
+const AudioFX = (function(){
+  let ctx = null, muted = localStorage.getItem('fractionSlicer.muted') === '1';
+  function ensure(){ if(!ctx){ try{ ctx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(ctx && ctx.state==='suspended') ctx.resume(); }
+  function tone(freq, dur, type, gain, when){
+    if(muted || !ctx) return;
+    const t0 = ctx.currentTime + (when||0);
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type||'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain||0.08, t0+0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t0); o.stop(t0+dur+0.02);
+  }
+  function toggle(){ muted = !muted; localStorage.setItem('fractionSlicer.muted', muted?'1':'0'); document.getElementById('muteBtn').textContent = muted?'🔇':'🔊'; }
+  function refresh(){ document.getElementById('muteBtn').textContent = muted?'🔇':'🔊'; }
+  return { ensure, toggle, refresh,
+    click(){ tone(660,0.06,'triangle',0.05); },
+    cut(){ tone(520,0.07,'sawtooth',0.04); },
+    land(){ tone(392,0.09,'sine',0.07); },
+    success(){ tone(523,0.12,'sine',0.08); tone(659,0.12,'sine',0.08,0.1); tone(784,0.2,'sine',0.08,0.2); },
+    fail(){ tone(180,0.22,'sawtooth',0.07); },
+    suck(){ tone(200,0.3,'sine',0.06); tone(120,0.3,'sine',0.06,0.05); } };
+})();
+
+/* ============================ 全局桥接（跨模块辅助） ============================ */
+const centroidX = GeometrySlicer.centroidX;
+const centroidY = GeometrySlicer.centroidY;
+const halfExtent = GeometrySlicer.halfExtent;
+function sound(n){ const f = AudioFX[n]; if(f) f(); }
+function spark(p, c){ Renderer.spark(p, c); }
+function effectRecycle(p){ Renderer.effectRecycle(p); }
+function effectSuck(t){ Renderer.effectSuck(t); }
+
+/* ============================ Input ============================ */
+const Input = (function(){
+  const canvas = document.getElementById('stage');
+  let down = null;
+
+  function pos(e){
+    const r = canvas.getBoundingClientRect();
+    const v = Renderer.view();
+    return { nx: (e.clientX - r.left - v.W/2)/v.scale + 0.5,
+             ny: (e.clientY - r.top - v.H/2)/v.scale + 0.5 };
+  }
+  function downHandler(e){ AudioFX.ensure(); try{ canvas.setPointerCapture(e.pointerId); }catch(_){} down = { p0: pos(e), p: pos(e) }; }
+  function moveHandler(e){ if(!down) return; down.p = pos(e); updatePreview(); }
+  function upHandler(e){
+    if(!down) return;
+    const p0 = down.p0;
+    const p1 = pos(e);
+    const dx = p1.nx - p0.nx, dy = p1.ny - p0.ny;
+    down = null; Renderer.setPreview(null);
+    if(Math.hypot(dx, dy) < 0.02) return;
+    handleGesture(p0, p1, dx, dy);
+  }
+
+  function handleGesture(p0, p1, dx, dy){
+    const S = LevelManager.getState();
+    const crossed = S.pieces.filter(p => p.state === 'hang' && segHitsPiece(p0, p1, p));
+    if(crossed.length){
+      const axis = Math.abs(dx) > Math.abs(dy) ? 'v' : 'h';
+      doSlice(crossed, axis, p0, p1);
+      return;
+    }
+    const hitRopes = [];
+    S.ropes.forEach(r => {
+      if(!r.alive) return;
+      const p = S.pieces.find(p => p.id === r.pieceId);
+      if(!p || p.state !== 'hang') return;
+      if(segNearRope(p0, p1, r)) hitRopes.push(r.id);
+    });
+    if(hitRopes.length){
+      LevelManager.push();
+      PhysicsEngine.cutRopes(hitRopes, S);
+      AudioFX.cut();
+    }
+  }
+
+  function doSlice(crossed, axis, p0, p1){
+    const S = LevelManager.getState();
+    if(S.remainingCuts <= 0){ AudioFX.fail(); flashCuts(); return; }
+    const p = crossed[0];
+    let cut = null;
+    if(p.shape !== 'rect'){
+      const raw = Math.atan2(p1.ny - p.y, p1.nx - p.x);
+      const snapped = GeometrySlicer.snapAngle(p, raw);
+      if(snapped === null){ AudioFX.fail(); return; }
+      cut = { type:'radial', angle:snapped };
+    } else {
+      const raw = axis === 'v' ? (p0.nx + p1.nx)/2 : (p0.ny + p1.ny)/2;
+      const snapped = GeometrySlicer.snapRectCut(p, axis, raw);
+      if(snapped === null){ AudioFX.fail(); return; }
+      cut = axis === 'v' ? { type:'v', pos:snapped } : { type:'h', pos:snapped };
+    }
+    LevelManager.push();
+    const S2 = LevelManager.getState();
+    const results = GeometrySlicer.performCut(cut, S2.pieces);
+    if(!results.length) return;
+    results.forEach(r => {
+      const i = S2.pieces.indexOf(r.parent);
+      if(i >= 0) S2.pieces.splice(i, 1);
+      r.children.forEach(c => S2.pieces.push(c));
+      PhysicsEngine.reassignAfterCut(r.parent, r.children, S2);
+    });
+    PhysicsEngine.releaseFree(S2);
+    S2.remainingCuts--; S2.cutsUsed++;
+    AudioFX.cut();
+    renderHUD();
+  }
+
+  function updatePreview(){
+    if(!down) return;
+    const S = LevelManager.getState();
+    const dx = down.p.nx - down.p0.nx, dy = down.p.ny - down.p0.ny;
+    const crossed = S.pieces.filter(p => p.state==='hang' && segHitsPiece(down.p0, down.p, p));
+    if(!crossed.length){ Renderer.setPreview(null); return; }
+    const axis = Math.abs(dx) > Math.abs(dy) ? 'v' : 'h';
+    const p = crossed[0];
+    if(p.shape === 'rect'){
+      const raw = axis==='v' ? (down.p0.nx+down.p.nx)/2 : (down.p0.ny+down.p.ny)/2;
+      const snapped = GeometrySlicer.snapRectCut(p, axis, raw);
+      if(snapped !== null){
+        const snaps = axis==='v' ? [{x:snapped, y:p.y}] : [{x:p.x, y:snapped}];
+        const labels = previewLabels(p, axis, snapped);
+        Renderer.setPreview({ type:axis, pos:snapped, snaps, labels });
+      } else Renderer.setPreview(null);
+    } else {
+      const raw = Math.atan2(down.p.ny - p.y, down.p.nx - p.x);
+      const snapped = GeometrySlicer.snapAngle(p, raw);
+      if(snapped !== null){
+        const snaps = [0,1].map(k => ({ x:p.x+Math.cos(snapped+k*Math.PI)*p.r, y:p.y+Math.sin(snapped+k*Math.PI)*p.r }));
+        const labels = previewLabels(p, 'radial', snapped);
+        Renderer.setPreview({ type:'radial', angle:snapped, piece:p, snaps, labels });
+      } else Renderer.setPreview(null);
+    }
+  }
+
+  function previewLabels(p, axis, v){
+    let fa, fb, ax, ay, bx, by;
+    if(p.shape === 'rect'){
+      if(axis === 'v'){
+        const k = Math.round((v - p.left0)/p.cellW);
+        fa = RM.frac((k-p.col0)*p.rowSpan, p.gridCols*p.gridRows);
+        fb = RM.frac((p.col0+p.colSpan-k)*p.rowSpan, p.gridCols*p.gridRows);
+        ax = p.left0 + (p.col0 + (k-p.col0)/2)*p.cellW; ay = p.y;
+        bx = p.left0 + (k + (p.col0+p.colSpan-k)/2)*p.cellW; by = p.y;
+      } else {
+        const j = Math.round((v - p.top0)/p.cellH);
+        fa = RM.frac((j-p.row0)*p.colSpan, p.gridCols*p.gridRows);
+        fb = RM.frac((p.row0+p.rowSpan-j)*p.colSpan, p.gridCols*p.gridRows);
+        ax = p.x; ay = p.top0 + (p.row0 + (j-p.row0)/2)*p.cellH;
+        bx = p.x; by = p.top0 + (j + (p.row0+p.rowSpan-j)/2)*p.cellH;
+      }
+    } else {
+      const th = v;
+      let cutAt = null;
+      for(let k=-2;k<=2;k++){ const t=th+k*Math.PI; if(t>p.a0+1e-6 && t<p.a1-1e-6){ cutAt = t; break; } }
+      if(cutAt === null) return null;
+      const div = p.snapDivisions && p.snapDivisions.length ? p.snapDivisions[0] : 4;
+      fa = RM.frac(Math.round((cutAt-p.a0)/(2*Math.PI)*div), div);
+      fb = RM.frac(Math.round((p.a1-cutAt)/(2*Math.PI)*div), div);
+      ax = p.x; ay = p.y - p.r*0.4; bx = p.x; by = p.y + p.r*0.4;
+    }
+    return [fa.num+'/'+fa.den, fb.num+'/'+fb.den, {x:ax,y:ay}, {x:bx,y:by}];
+  }
+
+  function segHitsPiece(a, b, p){
+    if(p.shape === 'rect'){
+      const L=p.x-p.w/2, R=p.x+p.w/2, T=p.y-p.h/2, B=p.y+p.h/2;
+      return segRect(a.nx,a.ny,b.nx,b.ny,L,T,R,B);
+    }
+    const r = p.r || 0.1;
+    return distToSeg(a.nx,a.ny,b.nx,b.ny,p.x,p.y) < r;
+  }
+  function segRect(x1,y1,x2,y2,L,T,R,B){
+    if(segLineCross(x1,y1,x2,y2, L,T, R,T)) return true;
+    if(segLineCross(x1,y1,x2,y2, R,T, R,B)) return true;
+    if(segLineCross(x1,y1,x2,y2, R,B, L,B)) return true;
+    if(segLineCross(x1,y1,x2,y2, L,B, L,T)) return true;
+    return (x1>=L&&x1<=R&&y1>=T&&y1<=B) || (x2>=L&&x2<=R&&y2>=T&&y2<=B);
+  }
+  function segLineCross(x1,y1,x2,y2,x3,y3,x4,y4){
+    const d=(x2-x1)*(y4-y3)-(y2-y1)*(x4-x3); if(Math.abs(d)<1e-9) return false;
+    const t=((x3-x1)*(y4-y3)-(y3-y1)*(x4-x3))/d;
+    const u=((x3-x1)*(y2-y1)-(y3-y1)*(x2-x1))/d;
+    return t>=0&&t<=1&&u>=0&&u<=1;
+  }
+  function distToSeg(x,y,x1,y1,x2,y2){
+    const dx=x2-x1, dy=y2-y1, l2=dx*dx+dy*dy;
+    let t = l2 ? ((x-x1)*dx+(y-y1)*dy)/l2 : 0; t = Math.max(0, Math.min(1, t));
+    return Math.hypot(x-(x1+t*dx), y-(y1+t*dy));
+  }
+  function segNearRope(a, b, r){
+    const S = LevelManager.getState();
+    const p = S.pieces.find(p => p.id === r.pieceId);
+    if(!p) return false;
+    const x = r.attachX;
+    const y1 = r.anchorY, y2 = p.shape==='rect' ? p.y-p.h/2 : p.y-p.r;
+    const d1 = distToSeg(x,y1, a.nx,a.ny, b.nx,b.ny);
+    const d2 = distToSeg(x,y2, a.nx,a.ny, b.nx,b.ny);
+    const dMid = distToSeg(x,(y1+y2)/2, a.nx,a.ny, b.nx,b.ny);
+    return Math.min(d1,d2,dMid) < 0.04;
+  }
+  function flashCuts(){ const el=document.getElementById('cuts'); el.style.color='#F87171'; setTimeout(()=>{ el.style.color=''; },300); }
+
+  return { downHandler, moveHandler, upHandler };
+})();
+
+/* ============================ 主循环 & UI ============================ */
+function renderHUD(){
+  const S = LevelManager.getState();
+  document.getElementById('lvNum').textContent = (S.levelIdx+1) + ' / ' + LEVELS_DATA.length;
+  document.getElementById('lvName').textContent = S.data.name;
+  document.getElementById('cuts').textContent = S.remainingCuts;
+}
+function showWin(){
+  const S = LevelManager.getState();
+  if(!S || !S.won) return;
+  document.getElementById('ovIcon').textContent = '🌟';
+  document.getElementById('ovTitle').textContent = '过关啦！';
+  const next = S.levelIdx + 1;
+  document.getElementById('ovDesc').textContent = '第 ' + (S.levelIdx+1) + ' 关「' + S.data.name + '」完成';
+  document.getElementById('ovNext').style.display = next < LEVELS_DATA.length ? '' : 'none';
+  document.getElementById('overlay').classList.add('show');
+  Renderer.burst();
+  AudioFX.success();
+}
+function nextLevel(){
+  const S = LevelManager.getState();
+  document.getElementById('overlay').classList.remove('show');
+  if(S.levelIdx + 1 < LEVELS_DATA.length) LevelManager.loadLevel(S.levelIdx + 1);
+}
+function replayLevel(){ document.getElementById('overlay').classList.remove('show'); LevelManager.reset(); }
+function openMap(){ document.getElementById('overlay').classList.remove('show'); document.getElementById('levels').classList.add('show'); }
+
+function buildLevelGrid(){
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  LEVELS_DATA.forEach((lv, i) => {
+    const b = document.createElement('button');
+    b.className = 'lv stage' + lv.stage;
+    b.innerHTML = lv.id + '<small>' + lv.name + '</small>';
+    b.onclick = () => { document.getElementById('levels').classList.remove('show'); LevelManager.loadLevel(i); };
+    grid.appendChild(b);
+  });
+}
+
+function bind(){
+  const c = document.getElementById('stage');
+  c.addEventListener('pointerdown', e => Input.downHandler(e));
+  c.addEventListener('pointermove', e => Input.moveHandler(e));
+  c.addEventListener('pointerup', e => Input.upHandler(e));
+  c.addEventListener('pointercancel', () => Renderer.setPreview(null));
+  window.addEventListener('resize', () => Renderer.resize());
+  document.getElementById('undoBtn').onclick = () => { AudioFX.ensure(); if(LevelManager.undo()){ AudioFX.click(); renderHUD(); } };
+  document.getElementById('resetBtn').onclick = () => { AudioFX.ensure(); AudioFX.click(); LevelManager.reset(); renderHUD(); };
+  document.getElementById('levelsBtn').onclick = () => { AudioFX.ensure(); AudioFX.click(); buildLevelGrid(); document.getElementById('levels').classList.add('show'); };
+  document.getElementById('muteBtn').onclick = () => { AudioFX.ensure(); AudioFX.toggle(); };
+  document.getElementById('ovNext').onclick = nextLevel;
+  document.getElementById('ovReplay').onclick = replayLevel;
+  document.getElementById('ovMap').onclick = openMap;
+  document.getElementById('closeLv').onclick = () => document.getElementById('levels').classList.remove('show');
+}
+
+let last = performance.now();
+function loop(t){
+  const dt = Math.min(0.033, (t - last)/1000); last = t;
+  const S = LevelManager.getState();
+  if(S && !S.over) PhysicsEngine.step(dt, S);
+  Renderer.render(t);
+  requestAnimationFrame(loop);
+}
+function boot(){
+  Renderer.resize();
+  LevelManager.loadLevel(0);
+  renderHUD();
+  buildLevelGrid();
+  bind();
+  AudioFX.refresh();
+  requestAnimationFrame(loop);
+}
+window.addEventListener('DOMContentLoaded', boot);
+</script>
+</body>
+</html>

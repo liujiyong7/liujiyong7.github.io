@@ -49,6 +49,7 @@
     box-shadow:0 3px 8px rgba(0,0,0,.12); transition:transform .1s;
   }
   .icon-btn:active{transform:scale(.88);}
+  .icon-btn:disabled{opacity:.35; cursor:not-allowed;}
 
   main.screen{position:relative; z-index:1; width:100%; max-width:760px; padding:8px 14px 34px; display:flex; flex-direction:column; gap:14px;}
   .hidden{display:none !important;}
@@ -115,6 +116,7 @@
   .cmp.gt{background:linear-gradient(180deg,#ff9f1c,#f3722c);}
   .cmp.eq{background:linear-gradient(180deg,#06d6a0,#02a878);}
   .cmp.lt{background:linear-gradient(180deg,#ff5d8f,#ef476f);}
+  .cmp.chosen{outline:4px solid #fff; box-shadow:0 0 0 6px rgba(255,255,255,.55), 0 10px 22px rgba(0,0,0,.18); transform:translateY(-3px);}
 
   /* ===== 结算屏 ===== */
   .result-card{background:#fff; border-radius:24px; padding:22px 16px; box-shadow:0 10px 24px rgba(0,0,0,.16); display:flex; flex-direction:column; gap:14px;}
@@ -190,7 +192,7 @@
     <div class="game-top">
       <button class="icon-btn" id="backBtn" aria-label="回到地图">🗺️</button>
       <div class="level-title" id="levelTitle"></div>
-      <div style="width:46px;"></div>
+      <button class="icon-btn" id="prevBtn" aria-label="上一题" title="上一题">⏪</button>
     </div>
     <div class="progress-row">
       <div class="progress-bar"><div id="progressFill"></div></div>
@@ -476,6 +478,10 @@ function renderQuestion(){
   el("progressFill").style.width = (S.idx/30*100)+"%";
   var p=el("equationPanel");
   p.classList.remove("pop"); void p.offsetWidth; p.classList.add("pop");
+  el("prevBtn").disabled = (S.idx<=0);
+  document.querySelectorAll(".cmp").forEach(function(b){
+    b.classList.toggle("chosen", b.dataset.cmp === S.answers[S.idx]);
+  });
 }
 
 /* ================= 作答 ================= */
@@ -483,7 +489,7 @@ function onCmp(ans){
   if(S.locked) return;
   S.locked=true;
   sndClick();
-  S.answers.push(ans);
+  S.answers[S.idx] = ans;
   if(S.idx>=29){ finishLevel(); }
   else{ S.idx++; renderQuestion(); }
   setTimeout(function(){ S.locked=false; }, 150);
@@ -641,6 +647,10 @@ el("brandHome").addEventListener("click", function(){
 });
 el("backBtn").addEventListener("click", function(){
   sndClick(); stopTimer(); renderMap(); showScreen("mapScreen");
+});
+el("prevBtn").addEventListener("click", function(){
+  if(S.idx<=0) return;
+  sndClick(); S.idx--; renderQuestion();
 });
 
 /* ================= 启动 ================= */
