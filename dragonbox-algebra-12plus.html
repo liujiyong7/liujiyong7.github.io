@@ -1,0 +1,1961 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DragonBox Algebra 12+ · 20 章 350 关（AST 驱动 + 固定种子逆向生成）</title>
+<style>
+  :root{ --gold:#ffd166; --gold2:#f4a261; --ink:#1d3557; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    color:#f4f1ff; min-height:100vh; overflow-x:hidden;
+    background:#0d1333; transition:background .4s;
+  }
+  body[data-skin="monster"]{ background: radial-gradient(1200px 700px at 50% -10%, #26306e 0%, #141a45 45%, #0a0e2a 100%); }
+  body[data-skin="hybrid"]{ background: radial-gradient(1200px 700px at 50% -10%, #3a2a66 0%, #1f1740 45%, #0e0a24 100%); }
+  body[data-skin="algebra"]{ background: radial-gradient(1200px 700px at 50% -10%, #fdf7ec 0%, #f3e8d3 60%, #e8d9bd 100%); color:#2a2a2a; }
+
+  .stars{ position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.8;
+    background-image:
+      radial-gradient(1.5px 1.5px at 12% 22%, #fff, transparent),
+      radial-gradient(1px 1px at 30% 60%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 48% 15%, #fff, transparent),
+      radial-gradient(1px 1px at 66% 42%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 80% 70%, #fff, transparent),
+      radial-gradient(1px 1px at 90% 25%, #fff, transparent),
+      radial-gradient(1px 1px at 20% 85%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 72% 88%, #fff, transparent);
+  }
+  [data-skin="algebra"] .stars{ opacity:0; }
+
+  header{
+    position:relative; z-index:2; display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding:14px 22px; border-bottom:1px solid rgba(255,255,255,.08);
+    background:rgba(10,10,30,.35); backdrop-filter: blur(6px);
+  }
+  [data-skin="algebra"] header{ background:rgba(120,95,60,.10); border-bottom:1px solid rgba(120,95,60,.25); }
+  .brand{ display:flex; align-items:center; gap:8px; font-weight:800; font-size:18px; }
+  .brand .logo{ font-size:26px; filter: drop-shadow(0 2px 4px rgba(0,0,0,.4)); }
+  .controls{ margin-left:auto; display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+  .ctl{
+    border:2px solid rgba(255,255,255,.2); background:rgba(255,255,255,.08); color:#f4f1ff;
+    padding:8px 13px; border-radius:12px; font-weight:700; font-size:14px; cursor:pointer;
+    transition:transform .1s, background .2s;
+  }
+  [data-skin="algebra"] .ctl{ border-color:rgba(80,60,30,.35); color:#4a3a1e; background:rgba(255,255,255,.6); }
+  .ctl:hover{ background:rgba(255,255,255,.16); }
+  .ctl:disabled{ opacity:.4; cursor:not-allowed; }
+  .ctl.primary{ background:var(--gold); border-color:var(--gold2); color:#4a3200; }
+  .steps{ font-size:13px; opacity:.85; white-space:nowrap; }
+  .steps b{ font-size:17px; color:var(--gold); }
+
+  main{ position:relative; z-index:1; max-width:1080px; margin:0 auto; padding:20px 18px 40px; }
+  .level-title{ text-align:center; font-size:20px; font-weight:800; margin:6px 0 4px; }
+  [data-skin="algebra"] .level-title{ color:#3a2a10; }
+  .chapter-tag{ text-align:center; font-size:13px; opacity:.75; margin:0 0 4px; }
+  .hint{
+    text-align:center; max-width:780px; margin:0 auto 12px; font-size:14.5px; line-height:1.6;
+    color:#cfd6ff; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1);
+    padding:10px 16px; border-radius:14px; transition:all .3s; display:flex; gap:10px; align-items:center; justify-content:center;
+  }
+  [data-skin="algebra"] .hint{ color:#5b4a2a; background:rgba(255,255,255,.45); border-color:rgba(120,95,60,.3); }
+  .hint.balance{ border-color:var(--gold); color:var(--gold); animation:breathe 1.4s ease-in-out infinite; }
+  [data-skin="algebra"] .hint.balance{ color:#a36900; }
+  .hint-pulse-btn{ flex:0 0 auto; border:1.5px solid rgba(255,255,255,.3); background:rgba(255,255,255,.1);
+    color:inherit; border-radius:10px; padding:5px 11px; font-size:13px; font-weight:700; cursor:pointer; }
+  [data-skin="algebra"] .hint-pulse-btn{ border-color:rgba(80,60,30,.35); background:rgba(255,255,255,.55); }
+
+  .stage{
+    display:flex; align-items:stretch; justify-content:center; gap:14px;
+    padding:22px 14px; border-radius:22px;
+    background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07);
+  }
+  [data-skin="algebra"] .stage{ background:rgba(255,255,255,.35); border:1px solid rgba(120,95,60,.2); }
+  .side{
+    flex:1 1 0; min-width:220px; min-height:170px; position:relative;
+    display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px;
+    padding:22px 16px; border-radius:18px;
+    border:2px dashed rgba(255,255,255,.14); background:rgba(0,0,0,.10);
+    transition:border-color .2s, background .2s, box-shadow .2s;
+  }
+  [data-skin="algebra"] .side{ border-color:rgba(120,95,60,.25); background:rgba(255,255,255,.4); }
+  .side.drop-valid{ border-color:#4ade80; background:rgba(74,222,128,.14); animation:pulse .7s ease-in-out infinite; }
+  .side.drop-invalid{ border-color:#f43f5e; background:rgba(244,63,94,.14); }
+  .side.pending-balance{ border-color:var(--gold); background:rgba(255,209,102,.10); animation:breathe 1.3s ease-in-out infinite; }
+  .side.hint-pulse{ animation:hintPulse 1s ease-in-out 2; border-color:#4ade80; }
+
+  .divider{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:0 2px; }
+  .scale{ width:52px; height:52px; }
+  .badge{
+    width:54px; height:54px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(160deg,#ffd166,#f4a261); color:#5b3a00; font-weight:900; font-size:26px;
+    box-shadow:0 0 0 5px rgba(255,209,102,.22), 0 4px 12px rgba(0,0,0,.35);
+  }
+  [data-skin="algebra"] .badge{ background:#4a3a1e; color:#f3e8d3; box-shadow:0 0 0 5px rgba(74,58,30,.15); }
+
+  /* ---------- Cards (monster / hybrid) ---------- */
+  .card{
+    width:74px; height:74px; border-radius:17px; position:relative; flex:0 0 auto;
+    display:flex; align-items:center; justify-content:center;
+    cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none;
+    transition:transform .14s, box-shadow .14s, filter .14s;
+  }
+  .card .icon{ width:56px; height:56px; display:block; }
+  .card.day{ background:linear-gradient(160deg,#fffdf4,#efe3c8); border:2px solid #d8c9a8;
+    box-shadow:0 5px 12px rgba(0,0,0,.28), inset 0 2px 0 rgba(255,255,255,.7); }
+  .card.night{ background:linear-gradient(160deg,#41227a,#241040); border:2px solid #9d4edd;
+    box-shadow:0 0 16px rgba(157,78,221,.55), 0 5px 12px rgba(0,0,0,.45); }
+  .card.target{ background:radial-gradient(circle at 30% 22%, #7b2cbf, #3c096c); border:3px solid var(--gold);
+    box-shadow:0 0 22px rgba(255,209,102,.75), 0 6px 16px rgba(0,0,0,.5); width:88px; height:88px; }
+  .card.target.neg{ background:radial-gradient(circle at 30% 22%, #2b0a4d, #160433); border:3px solid #9d4edd;
+    box-shadow:0 0 22px rgba(157,78,221,.8), 0 6px 16px rgba(0,0,0,.6); }
+  .card.target .icon{ width:62px; height:62px; }
+  .card.special.zero{ background:radial-gradient(circle,#6a3fae,#2a1250); border:2px dashed #b388eb;
+    box-shadow:0 0 18px rgba(179,136,235,.6); }
+  .card.special.one{ background:radial-gradient(circle,#c9fff1,#0b6e64); border:2px solid #7fffd4;
+    box-shadow:0 0 20px rgba(127,255,212,.8); }
+  .sym{ font-size:34px; font-weight:900; color:#2a2a2a; font-family:Georgia,"Times New Roman",serif; }
+  .card.night .sym{ color:#e9d5ff; }
+  .card.target .sym{ color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.5); }
+  .card.hint-pulse{ animation:hintPulse 1s ease-in-out 2; outline:3px solid #4ade80; }
+
+  .sign-badge{
+    position:absolute; top:-8px; right:-8px; width:25px; height:25px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:16px; font-weight:900; line-height:1; pointer-events:none;
+    background:#34d399; color:#052e16; border:2px solid #fff;
+    box-shadow:0 2px 5px rgba(0,0,0,.35); z-index:4;
+  }
+  .sign-badge.minus{ background:#f43f5e; color:#fff; }
+  [data-skin="algebra"] .sign-badge{ display:none; }
+
+  .legend{ text-align:center; font-size:13px; margin:10px auto 0; display:flex; gap:18px; justify-content:center; flex-wrap:wrap; color:#dfe3ff; }
+  [data-skin="algebra"] .legend{ display:none; }
+  .legend .lg{ display:inline-flex; align-items:center; gap:6px; }
+  .legend .dot{ width:14px; height:14px; border-radius:4px; display:inline-block; }
+  .legend .dot.day{ background:linear-gradient(160deg,#fffdf4,#efe3c8); border:1px solid #d8c9a8; }
+  .legend .dot.night{ background:linear-gradient(160deg,#41227a,#241040); border:1px solid #9d4edd; }
+
+  .drag-source{ opacity:.35; }
+  .card.drop-valid{ outline:3px solid #4ade80; outline-offset:2px; animation:pulse .7s ease-in-out infinite; }
+  .ghost{
+    position:fixed; z-index:1000; pointer-events:none; transform:scale(1.08);
+    filter:drop-shadow(0 12px 18px rgba(0,0,0,.5)); margin:0;
+  }
+  .ghost.shake, .shake{ animation:shake .36s ease-in-out; }
+
+  /* ---------- ParenGroup ---------- */
+  .paren{
+    display:inline-flex; align-items:stretch; padding:8px 4px; margin:0 2px;
+    border:3px solid #ffd166; border-radius:16px; background:rgba(255,209,102,.08);
+  }
+  .paren::before{ content:"("; font-size:46px; font-weight:900; color:#ffd166; align-self:center; margin-right:4px; line-height:1; }
+  .paren::after{ content:")"; font-size:46px; font-weight:900; color:#ffd166; align-self:center; margin-left:4px; line-height:1; }
+  [data-skin="algebra"] .paren{ padding:0 2px; margin:0; border:none; background:none; }
+  [data-skin="algebra"] .paren::before{ content:"("; font-size:34px; font-weight:600; color:#1b1b1b; margin-right:1px; }
+  [data-skin="algebra"] .paren::after{ content:")"; font-size:34px; font-weight:600; color:#1b1b1b; margin-left:1px; }
+
+  /* ---------- Algebra skin overrides ---------- */
+  [data-skin="algebra"] .card{
+    background:none; border:none; box-shadow:none; width:auto; height:auto; border-radius:0;
+    cursor:grab; padding:2px 1px;
+  }
+  [data-skin="algebra"] .card.alg{
+    display:inline-block; color:#1b1b1b; font-size:32px; font-family:Georgia,"Times New Roman",serif;
+    font-style:italic; font-weight:600; line-height:1.1;
+  }
+  [data-skin="algebra"] .card.alg.num{ font-style:normal; }
+  [data-skin="algebra"] .card.alg.target{ color:#6a1fb1; font-weight:900; }
+  [data-skin="algebra"] .card.alg.special{ border-bottom:1.5px dashed #999; font-style:normal; }
+  [data-skin="algebra"] .card.alg.drop-valid{ outline:none; background:rgba(74,222,128,.25); border-radius:4px; }
+
+  .addgroup{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+  .mulgroup{ display:flex; flex-wrap:wrap; align-items:center; gap:3px; }
+  .sep{ font-size:26px; font-weight:700; color:#cfd6ff; opacity:.6; margin:0 2px; }
+  .sep.times{ font-size:20px; }
+  .fraction{ display:inline-flex; flex-direction:column; align-items:center; vertical-align:middle; }
+  .fraction .num, .fraction .den{ display:flex; align-items:center; justify-content:center; gap:3px; }
+  .fraction .fracbar{ width:100%; min-width:44px; height:5px; background:#c9a06a; border-radius:3px; margin:3px 0; }
+  .fraction.reducible .fracbar{ cursor:pointer; animation:breathe 1.4s ease-in-out infinite; }
+
+  .addgroup.alg, .mulgroup.alg{ display:inline-flex; flex-wrap:wrap; align-items:baseline; gap:0; }
+  .fraction.alg{ display:inline-flex; flex-direction:column; align-items:center; }
+  .fraction.alg .num, .fraction.alg .den{ padding:0 6px; }
+  .fraction.alg .fracbar{ width:100%; min-width:36px; height:2px; background:#111; border-radius:1px; margin:2px 0; }
+
+  /* ---------- Deck ---------- */
+  .deck{ display:flex; flex-direction:column; gap:12px; align-items:center; margin-top:22px; }
+  .deck-tools{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; justify-content:center; }
+  .deck-label{ font-weight:800; opacity:.85; }
+  .deck-cards{ display:flex; gap:16px; flex-wrap:wrap; justify-content:center; min-height:74px; }
+  .deck-card{
+    width:82px; height:74px; border-radius:17px; position:relative; display:flex; align-items:center; justify-content:center; gap:2px;
+    cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none;
+    transition:transform .14s, box-shadow .14s, opacity .2s; padding:0 6px;
+  }
+  .deck-card .icon{ width:50px; height:50px; display:block; }
+  .deck-card.day{ background:linear-gradient(160deg,#fffdf4,#efe3c8); border:2px solid #d8c9a8;
+    box-shadow:0 5px 12px rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.7); }
+  .deck-card.night{ background:linear-gradient(160deg,#41227a,#241040); border:2px solid #9d4edd;
+    box-shadow:0 0 16px rgba(157,78,221,.55), 0 5px 12px rgba(0,0,0,.45); }
+  .deck-card .sym{ color:#2a2a2a; font-size:30px; }
+  .deck-card.night .sym{ color:#e9d5ff; }
+  .deck-card .op-label{ font-size:26px; font-weight:900; color:#7b2cbf; }
+  .deck-card.night .op-label{ color:#e9d5ff; }
+  .deck-card.disabled{ opacity:.28; cursor:not-allowed; }
+  .deck-card.active-card{ animation:breathe 1.2s ease-in-out infinite; }
+  .deck-card.hint-pulse{ animation:hintPulse 1s ease-in-out 2; outline:3px solid #4ade80; }
+  .deck-mul{ display:flex; gap:1px; align-items:center; font-size:24px; font-weight:900; color:#2a2a2a; }
+  .deck-card.night .deck-mul{ color:#e9d5ff; }
+
+  .foot-note{ text-align:center; margin-top:18px; font-size:12px; opacity:.55; }
+  .unlock{ display:block; margin:14px auto 0; font-size:12px; opacity:.6; background:none; border:none; color:inherit; cursor:pointer; text-decoration:underline; }
+
+  /* ---------- Overlay ---------- */
+  .overlay{ position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center;
+    background:rgba(10,8,30,.78); backdrop-filter:blur(5px); }
+  .overlay[hidden]{ display:none; }
+  .panel{
+    background:linear-gradient(160deg,#241a45,#141033); border:2px solid var(--gold); border-radius:24px;
+    padding:34px 44px; text-align:center; max-width:460px; box-shadow:0 20px 60px rgba(0,0,0,.6);
+    position:relative; overflow:hidden;
+  }
+  .panel h2{ margin:4px 0 10px; font-size:28px; }
+  .stars-row{ font-size:34px; letter-spacing:6px; margin:6px 0; }
+  .stars-row .st{ opacity:.22; filter:grayscale(1); }
+  .stars-row .st.on{ opacity:1; filter:none; }
+  .answer{ font-size:34px; font-weight:900; display:flex; align-items:center; justify-content:center; gap:12px; margin:14px 0 22px; flex-wrap:wrap; }
+  .answer .ans-x{ color:#fff; font-family:Georgia,"Times New Roman",serif; font-style:italic; }
+  .answer .ans-eq{ color:var(--gold); }
+  .answer .ans-num{ color:var(--gold); }
+  .answer .ans-dragon{ display:inline-flex; }
+  .answer .ans-dragon .icon{ width:58px; height:58px; }
+  .answer .ans-node{ display:inline-flex; align-items:center; }
+  .answer .ans-node .card{ width:60px; height:60px; cursor:default; }
+  .answer .ans-node .card .icon{ width:46px; height:46px; }
+  .answer .ans-node .card .sym{ font-size:32px; }
+  .ov-btns{ display:flex; gap:12px; justify-content:center; }
+
+  .confetti{ position:fixed; top:-20px; width:10px; height:16px; border-radius:2px; z-index:60; animation:fall linear forwards; pointer-events:none; }
+  .dragon-fly{ position:fixed; left:-90px; top:26%; font-size:76px; z-index:61; animation:fly 3.2s ease-in-out forwards; pointer-events:none; filter:drop-shadow(0 8px 14px rgba(0,0,0,.4)); }
+
+  /* ---------- Level map modal ---------- */
+  .map-overlay{ position:fixed; inset:0; z-index:80; display:flex; align-items:center; justify-content:center;
+    background:rgba(8,6,22,.82); backdrop-filter:blur(6px); }
+  .map-overlay[hidden]{ display:none; }
+  .map-panel{
+    width:min(920px,94vw); max-height:88vh; overflow:auto; border-radius:24px; padding:24px 26px;
+    background:linear-gradient(160deg,#241a45,#141033); border:2px solid var(--gold);
+    box-shadow:0 24px 70px rgba(0,0,0,.65);
+  }
+  .map-panel h2{ margin:0 0 6px; font-size:24px; }
+  .map-sub{ font-size:13px; opacity:.7; margin:0 0 16px; }
+  .map-dev{ display:flex; align-items:center; gap:10px; font-size:13px; margin-bottom:16px; }
+  .map-dev input{ width:18px; height:18px; cursor:pointer; }
+  .chapter{
+    border:1px solid rgba(255,255,255,.12); border-radius:16px; margin-bottom:12px; overflow:hidden;
+    background:rgba(255,255,255,.03);
+  }
+  .chapter-head{ display:flex; align-items:center; gap:12px; padding:12px 16px; cursor:pointer; }
+  .chapter-head .ch-idx{ flex:0 0 auto; width:34px; height:34px; border-radius:10px; background:var(--gold); color:#4a3200;
+    font-weight:900; display:flex; align-items:center; justify-content:center; font-size:15px; }
+  .chapter-head .ch-name{ font-weight:800; font-size:16px; }
+  .chapter-head .ch-tag{ font-size:12px; opacity:.7; }
+  .chapter-head .ch-range{ margin-left:auto; font-size:12px; opacity:.6; }
+  .chapter-head .ch-caret{ transition:transform .2s; }
+  .chapter.collapsed .ch-caret{ transform:rotate(-90deg); }
+  .chapter-body{ padding:6px 16px 16px; display:grid; grid-template-columns:repeat(auto-fill,minmax(52px,1fr)); gap:8px; }
+  .chapter.collapsed .chapter-body{ display:none; }
+  .map-lvl{
+    position:relative; height:46px; border-radius:11px; border:1.5px solid rgba(255,255,255,.16);
+    background:rgba(255,255,255,.05); color:#f4f1ff; font-weight:800; font-size:14px; cursor:pointer;
+    transition:transform .1s, background .15s;
+  }
+  .map-lvl:hover{ transform:translateY(-2px); }
+  .map-lvl.current{ background:var(--gold); border-color:var(--gold2); color:#4a3200; }
+  .map-lvl.locked{ opacity:.38; cursor:not-allowed; }
+  .map-lvl .lv-stars{ position:absolute; bottom:2px; left:0; right:0; font-size:9px; letter-spacing:1px; color:var(--gold); }
+  .map-close{ display:block; margin:16px auto 0; }
+
+  @keyframes pulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(74,222,128,.55);} 50%{ box-shadow:0 0 0 8px rgba(74,222,128,0);} }
+  @keyframes breathe{ 0%,100%{ box-shadow:0 0 0 0 rgba(255,209,102,.5);} 50%{ box-shadow:0 0 0 12px rgba(255,209,102,0);} }
+  @keyframes shake{ 0%,100%{ transform:translateX(0);} 20%{ transform:translateX(-7px);} 40%{ transform:translateX(7px);} 60%{ transform:translateX(-5px);} 80%{ transform:translateX(5px);} }
+  @keyframes fall{ to{ transform:translateY(112vh) rotate(720deg); opacity:.7; } }
+  @keyframes fly{ 0%{ left:-90px; transform:rotate(0);} 45%{ top:16%; transform:rotate(-10deg) scale(1.05);} 100%{ left:112vw; transform:rotate(8deg);} }
+  @keyframes hintPulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(74,222,128,.9); } 50%{ box-shadow:0 0 0 12px rgba(74,222,128,0); } }
+
+  @media (max-width:720px){
+    .card{ width:62px; height:62px; border-radius:14px; }
+    .card.target{ width:74px; height:74px; }
+    .card .icon{ width:46px; height:46px; }
+    .side{ min-width:130px; min-height:130px; }
+    .sym{ font-size:30px; }
+  }
+</style>
+</head>
+<body data-skin="monster">
+  <div class="stars"></div>
+
+  <header>
+    <div class="brand"><span class="logo">🐉</span> DragonBox Algebra <b>12+</b></div>
+    <div class="controls">
+      <button id="mapBtn" class="ctl" title="章节与关卡地图">🗺 章节地图</button>
+      <span class="steps">步数 <b id="stepCount">0</b></span>
+      <button id="undoBtn" class="ctl" title="撤销上一步">↩ 撤销</button>
+      <button id="resetBtn" class="ctl" title="重置当前关卡">⟲ 重置</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="chapter-tag" id="chapterTag"></div>
+    <div class="level-title" id="levelTitle"></div>
+    <div class="hint" id="hint">
+      <span id="hintText"></span>
+      <button id="hintPulseBtn" class="hint-pulse-btn">💡 提示</button>
+    </div>
+    <div class="legend">
+      <span class="lg"><span class="dot day"></span>白卡 = 正项（＋）</span>
+      <span class="lg"><span class="dot night"></span>紫黑卡 = 负项（−）</span>
+      <span class="lg">💜 黑夜龙盒 = −x（需配平 +x）</span>
+    </div>
+
+    <div class="stage">
+      <div class="side" id="leftSide" data-side="left"></div>
+      <div class="divider">
+        <svg class="scale" viewBox="0 0 64 64" aria-hidden="true">
+          <line x1="32" y1="8" x2="32" y2="18" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+          <line x1="13" y1="18" x2="51" y2="18" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+          <path d="M13 18 L9 40 M51 18 L55 40" stroke="#ffd166" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <path d="M0 40 h18 a9 9 0 0 0 -18 0 Z" fill="#ffd166"/>
+          <path d="M46 40 h18 a9 9 0 0 1 -18 0 Z" fill="#ffd166"/>
+          <line x1="32" y1="18" x2="32" y2="30" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="32" cy="30" r="2.6" fill="#ffd166"/>
+        </svg>
+        <div class="badge">=</div>
+      </div>
+      <div class="side" id="rightSide" data-side="right"></div>
+    </div>
+
+    <div class="deck" id="deck">
+      <div class="deck-tools">
+        <span class="deck-label">🗂 牌堆</span>
+        <span class="deck-label" style="font-weight:400;font-size:12px;opacity:.7">拖到等式一侧＝两边同加 / 同乘 / 同除（天平配平）</span>
+      </div>
+      <div class="deck-cards" id="deckCards"></div>
+    </div>
+
+    <div class="foot-note">纯内存 AST 驱动 · 所有操作均为合法树变换 · 固定种子逆向生成（同一关卡 ID 题目恒定）</div>
+    <button id="unlockAll" class="unlock">🔓 开发者：解锁全部 350 关</button>
+  </main>
+
+  <div class="overlay" id="overlay" hidden>
+    <div class="panel">
+      <h2>🎉 通关！</h2>
+      <div class="stars-row" id="starsRow"></div>
+      <div class="answer" id="answer"></div>
+      <div class="ov-btns">
+        <button id="nextBtn" class="ctl primary">下一关 →</button>
+        <button id="againBtn" class="ctl">再玩一次</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="map-overlay" id="mapOverlay" hidden>
+    <div class="map-panel">
+      <h2>🗺 章节地图</h2>
+      <p class="map-sub">20 个章节 · 350 关 · 三星评价（步数 ≤ 最优步数 = ★★★）</p>
+      <div class="map-dev">
+        <input type="checkbox" id="mapUnlockAll"> <label for="mapUnlockAll">开发者：解锁全部 350 关</label>
+      </div>
+      <div id="mapList"></div>
+      <button id="mapClose" class="ctl">关闭</button>
+    </div>
+  </div>
+
+<script>
+"use strict";
+/* =========================================================================
+   DragonBox Algebra 12+ · 20 章 350 关
+   ---------------------------------------------------------------------
+   架构：
+   - 唯一数据源：内存 AST。节点类型 Atom / AddGroup / MulGroup / Fraction / ParenGroup。
+   - 所有交互均为合法树变换，随后整体重渲染；DOM 只是 AST 的投影。
+   - 固定种子逆向生成：Mulberry32(levelId) 决定该关题目、牌堆与最优步数，
+     同一关卡 ID 永远生成完全一致的题目，且按逆向注入保证 100% 可解。
+   ========================================================================= */
+
+/* ============================ 基础工具 ============================ */
+let _uid = 0;
+function uid(){ return 'n' + (++_uid); }
+function deepClone(x){ return JSON.parse(JSON.stringify(x)); }
+
+/* Mulberry32 —— 固定种子伪随机数发生器 */
+function mulberry32(seed){
+  let a = seed >>> 0;
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function rint(prng, lo, hi){ return lo + Math.floor(prng() * (hi - lo + 1)); }
+function pick(prng, arr){ return arr[Math.floor(prng() * arr.length)]; }
+function gcd(a, b){ a = Math.abs(a); b = Math.abs(b); while(b){ const t = b; b = a % b; a = t; } return a; }
+
+/* 构造节点 */
+function mk(symbol, sign, extra){
+  return Object.assign({ type:'Atom', id:uid(), symbol: String(symbol), sign: sign }, extra || {});
+}
+function zeroAtom(){ return { type:'Atom', id:uid(), symbol:'0', sign:1, special:'zero' }; }
+function oneAtom(){ return { type:'Atom', id:uid(), symbol:'1', sign:1, special:'one' }; }
+function numAtom(v){ return v === 0 ? zeroAtom() : mk(String(Math.abs(v)), v < 0 ? -1 : 1); }
+function ADD(){ return { type:'AddGroup', id:uid(), items: Array.from(arguments) }; }
+function MUL(){ return { type:'MulGroup', id:uid(), factors: Array.from(arguments) }; }
+function FRAC(num, den){ return { type:'Fraction', id:uid(), numerator:num, denominator:den }; }
+function PAR(inner){ return { type:'ParenGroup', id:uid(), inner:inner }; }
+
+/* ============================ normalizeAST ============================ */
+function normalizeAST(node){
+  if(!node) return null;
+  switch(node.type){
+    case 'Atom': return node;
+    case 'AddGroup': {
+      let items = node.items.map(normalizeAST).filter(Boolean);
+      const flat = [];
+      for(const it of items){
+        if(it.type === 'AddGroup') flat.push(...it.items);
+        else if(it.type === 'ParenGroup') flat.push(...it.inner.items);   // 括号在加法语境下自动展开
+        else flat.push(it);
+      }
+      items = flat;
+      if(items.length === 1) return items[0];
+      if(items.length === 0) return zeroAtom();
+      return { type:'AddGroup', id:node.id, items: items };
+    }
+    case 'MulGroup': {
+      let factors = node.factors.map(normalizeAST).filter(Boolean);
+      const flat = [];
+      for(const f of factors){ if(f.type === 'MulGroup') flat.push(...f.factors); else flat.push(f); }
+      factors = flat;
+      if(factors.length === 1){
+        if(factors[0].type === 'ParenGroup') return normalizeAST(factors[0].inner);   // 单独括号退化为内容
+        return factors[0];
+      }
+      if(factors.length === 0) return oneAtom();
+      return { type:'MulGroup', id:node.id, factors: factors };
+    }
+    case 'Fraction': {
+      const num = normalizeAST(node.numerator);
+      const den = normalizeAST(node.denominator);
+      if(!den) return num;
+      if(den.type === 'Atom' && (den.special === 'one' || (den.symbol === '1' && !den.isTarget))) return num;
+      if(!num) return den;
+      return { type:'Fraction', id:node.id, numerator:num, denominator:den };
+    }
+    case 'ParenGroup': {
+      const inner = normalizeAST(node.inner);
+      return { type:'ParenGroup', id:node.id, inner: inner && inner.type === 'AddGroup' ? inner : ADD(inner) };
+    }
+  }
+  return node;
+}
+
+/* ============================ 辅助谓词 ============================ */
+function isNumber(n){ return n && n.type === 'Atom' && !n.isTarget && !n.special && /^\d+$/.test(n.symbol); }
+function numVal(n){ return parseInt(n.symbol, 10) * n.sign; }
+function leadingSign(n){
+  if(!n) return 1;
+  switch(n.type){
+    case 'Atom': return n.special ? 1 : n.sign;
+    case 'AddGroup': return n.items.length ? leadingSign(n.items[0]) : 1;
+    case 'MulGroup': return n.factors.reduce((a,f)=> a * leadingSign(f), 1);
+    case 'Fraction': return leadingSign(n.numerator) * leadingSign(n.denominator);
+    case 'ParenGroup': return 1;
+  }
+  return 1;
+}
+function evaluateNumeric(n){
+  if(!n) return null;
+  switch(n.type){
+    case 'Atom':
+      if(n.special === 'zero') return 0;
+      if(isNumber(n)) return numVal(n);
+      return null;
+    case 'AddGroup': {
+      let s = 0;
+      for(const it of n.items){ const v = evaluateNumeric(it); if(v === null) return null; s += v; }
+      return s;
+    }
+    case 'MulGroup': {
+      let p = 1;
+      for(const f of n.factors){ const v = evaluateNumeric(f); if(v === null) return null; p *= v; }
+      return p;
+    }
+    case 'Fraction': {
+      const a = evaluateNumeric(n.numerator), b = evaluateNumeric(n.denominator);
+      if(a === null || b === null || b === 0) return null;
+      return a / b;
+    }
+    case 'ParenGroup': return evaluateNumeric(n.inner);
+  }
+  return null;
+}
+function childrenOf(node){
+  if(!node) return [];
+  switch(node.type){
+    case 'AddGroup': return node.items;
+    case 'MulGroup': return node.factors;
+    case 'Fraction': return [node.numerator, node.denominator].filter(Boolean);
+    case 'ParenGroup': return [node.inner];
+  }
+  return [];
+}
+function findFirst(node, pred){
+  if(!node) return null;
+  if(pred(node)) return node;
+  for(const k of childrenOf(node)){ const r = findFirst(k, pred); if(r) return r; }
+  return null;
+}
+/* 忽略符号的“绝对签名”，用于判断同类项 / 正负抵消 */
+function absSig(n){
+  if(!n) return '?';
+  switch(n.type){
+    case 'Atom': return 'A:' + n.symbol + (n.isTarget ? '*' : '');
+    case 'AddGroup': return 'G[' + n.items.map(absSig).sort().join('|') + ']';
+    case 'MulGroup': return 'M[' + n.factors.map(absSig).sort().join('|') + ']';
+    case 'Fraction': return 'F[' + absSig(n.numerator) + '/' + absSig(n.denominator) + ']';
+    case 'ParenGroup': return 'P(' + absSig(n.inner) + ')';
+  }
+  return '?';
+}
+function fullSig(n){
+  if(!n) return '?';
+  switch(n.type){
+    case 'Atom': return 'A:' + n.symbol + ':' + n.sign + (n.isTarget ? '*' : '');
+    case 'AddGroup': return 'G[' + n.items.map(fullSig).sort().join('|') + ']';
+    case 'MulGroup': return 'M[' + n.factors.map(fullSig).sort().join('|') + ']';
+    case 'Fraction': return 'F[' + fullSig(n.numerator) + '/' + fullSig(n.denominator) + ']';
+    case 'ParenGroup': return 'P(' + fullSig(n.inner) + ')';
+  }
+  return '?';
+}
+
+/* ============================ 树内查找 ============================ */
+function findFrame(node, id, parent, key, index, side, gp){
+  if(!node) return null;
+  if(node.id === id) return { node, parent, key, index, side, gp: gp || null };
+  let kids = [];
+  if(node.type === 'AddGroup') kids = node.items.map((c,i)=>({ c, key:'items', i }));
+  else if(node.type === 'MulGroup') kids = node.factors.map((c,i)=>({ c, key:'factors', i }));
+  else if(node.type === 'Fraction') kids = [{ c:node.numerator, key:'numerator', i:0 }, { c:node.denominator, key:'denominator', i:0 }];
+  else if(node.type === 'ParenGroup') kids = [{ c:node.inner, key:'inner', i:0 }];
+  for(const k of kids){
+    if(!k.c) continue;
+    const childGP = parent ? { node: parent, key: key, index: index } : null;
+    const r = findFrame(k.c, id, node, k.key, k.i, side, childGP);
+    if(r) return r;
+  }
+  return null;
+}
+function findFrameEq(eq, id){
+  const l = findFrame(eq.left, id, null, null, null, 'left');
+  if(l) return l;
+  return findFrame(eq.right, id, null, null, null, 'right');
+}
+
+/* ============================ 各代数公理（纯树变换） ============================ */
+function applyAddCancel(g, i, j){
+  const items = g.items.slice();
+  const hi = Math.max(i, j), lo = Math.min(i, j);
+  items.splice(hi, 1);
+  items.splice(lo, 1);
+  items.splice(lo, 0, zeroAtom());
+  g.items = items;
+}
+function replaceWithNumber(arr, i, j, v){
+  const hi = Math.max(i, j), lo = Math.min(i, j);
+  arr.splice(hi, 1);
+  arr.splice(lo, 1);
+  arr.splice(lo, 0, numAtom(v));
+}
+
+function isDenFrame(f){ return !!(f.parent && f.parent.type === 'Fraction' && f.key === 'denominator'); }
+function isNumFrame(f){
+  return !!(f.parent && f.parent.type === 'MulGroup' && f.gp && f.gp.node
+    && f.gp.node.type === 'Fraction' && f.gp.key === 'numerator');
+}
+function isSingleNumFrame(f){ return !!(f.parent && f.parent.type === 'Fraction' && f.key === 'numerator' && f.node.type === 'Atom'); }
+function isPlainFactorFrame(f){ return !!(f.parent && f.parent.type === 'MulGroup' && !isNumFrame(f)); }
+function fractionOf(f){
+  if(isDenFrame(f)) return f.parent;
+  if(isNumFrame(f)) return f.gp.node;
+  if(isSingleNumFrame(f)) return f.parent;
+  return null;
+}
+
+function analyzeMulCancel(d, t){
+  const A = d.node, B = t.node;
+  if(A.symbol !== B.symbol || A.sign !== B.sign) return null;
+  if(A.isTarget || B.isTarget) return null;
+  const dDen = isDenFrame(d), tDen = isDenFrame(t);
+  const dNum = isNumFrame(d) || isSingleNumFrame(d);
+  const tNum = isNumFrame(t) || isSingleNumFrame(t);
+  const dFac = isPlainFactorFrame(d), tFac = isPlainFactorFrame(t);
+  const fd = fractionOf(d), ft = fractionOf(t);
+  if(fd && ft && fd.id === ft.id){
+    if(dNum && tDen) return { action:'mul-cancel', variant:'M1', frac:fd, numFrame:d, denFrame:t };
+    if(tNum && dDen) return { action:'mul-cancel', variant:'M1', frac:ft, numFrame:t, denFrame:d };
+  }
+  if(dFac && tDen && t.gp && t.gp.node && t.gp.node.type === 'MulGroup' && t.gp.node.id === d.parent.id)
+    return { action:'mul-cancel', variant:'M2', M:d.parent, frac:t.parent, plainFrame:d, denFrame:t };
+  if(tFac && dDen && d.gp && d.gp.node && d.gp.node.type === 'MulGroup' && d.gp.node.id === t.parent.id)
+    return { action:'mul-cancel', variant:'M2', M:t.parent, frac:d.parent, plainFrame:t, denFrame:d };
+  return null;
+}
+function applyMulCancel(a){
+  if(a.variant === 'M1'){
+    const one = oneAtom();
+    if(a.numFrame.parent.type === 'MulGroup') a.numFrame.parent.factors[a.numFrame.index] = one;
+    else if(a.numFrame.parent.type === 'Fraction') a.numFrame.parent.numerator = one;
+    a.frac.denominator = null;
+  } else {
+    const M = a.M;
+    M.factors = M.factors.filter(f => f.id !== a.plainFrame.node.id);
+    const idxFrac = M.factors.findIndex(f => f.id === a.frac.id);
+    M.factors[idxFrac] = a.frac.numerator;
+  }
+}
+
+function analyzeMergeFractions(d, t){
+  if(!isDenFrame(d) || !isDenFrame(t)) return null;
+  const F1 = d.parent, F2 = t.parent;
+  if(F1.id === F2.id) return null;
+  const g1 = d.gp, g2 = t.gp;
+  if(!g1 || !g2 || !g1.node || !g2.node) return null;
+  if(g1.node.type !== 'AddGroup' || g2.node.type !== 'AddGroup' || g1.node.id !== g2.node.id) return null;
+  const d1 = F1.denominator, d2 = F2.denominator;
+  if(!d1 || !d2 || d1.type !== 'Atom' || d2.type !== 'Atom') return null;
+  if(d1.symbol !== d2.symbol || d1.sign !== d2.sign) return null;
+  return { action:'merge-frac', group:g1.node, F1, F2 };
+}
+function applyMergeFractions(a){
+  const num = ADD(a.F1.numerator, a.F2.numerator);
+  const frac = FRAC(num, a.F1.denominator);
+  a.group.items = a.group.items.filter(f => f.id !== a.F2.id);
+  const i1 = a.group.items.findIndex(f => f.id === a.F1.id);
+  a.group.items[i1] = frac;
+}
+
+/* ---------- 分配律 / 提取公因式 / 合并同类项 ---------- */
+function negateNode(n){
+  const c = deepClone(n);
+  switch(c.type){
+    case 'Atom': c.sign = -c.sign; return c;
+    case 'AddGroup': c.items = c.items.map(negateNode); return c;
+    case 'MulGroup': c.factors[0] = negateNode(c.factors[0]); return c;
+    case 'Fraction': c.numerator = negateNode(c.numerator); return c;
+    case 'ParenGroup': return MUL(numAtom(-1), c);
+  }
+  return c;
+}
+function expandFactor(f, term){
+  if(isNumber(f) && numVal(f) === -1) return negateNode(term);
+  if(isNumber(f) && numVal(f) === 1) return deepClone(term);
+  if(isNumber(f) && isNumber(term)) return numAtom(numVal(f) * numVal(term));
+  if(isNumber(f) && term.type === 'MulGroup'){
+    const numIdx = term.factors.findIndex(x => isNumber(x));
+    if(numIdx >= 0){
+      const factors = term.factors.slice();
+      const v = numVal(f) * numVal(factors[numIdx]);
+      const nc = numAtom(v);
+      if(nc.symbol === '1' && nc.sign === 1) factors.splice(numIdx, 1);
+      else factors[numIdx] = nc;
+      return MUL(...factors);
+    }
+  }
+  return MUL(deepClone(f), term);
+}
+function sumItemsOf(n){ return n.type === 'ParenGroup' ? n.inner.items : (n.type === 'AddGroup' ? n.items : null); }
+function applyDistribute(M){
+  let sumIdx = -1;
+  for(let i = 0; i < M.factors.length; i++){
+    if(M.factors[i].type === 'ParenGroup' || M.factors[i].type === 'AddGroup'){ sumIdx = i; break; }
+  }
+  if(sumIdx < 0) return false;
+  let coefIdx = -1;
+  for(let i = 0; i < M.factors.length; i++){
+    const f = M.factors[i];
+    if(i !== sumIdx && f.type === 'Atom' && !f.special){ coefIdx = i; break; }
+  }
+  if(coefIdx < 0) return false;
+  const coef = M.factors[coefIdx];
+  const sum = M.factors[sumIdx];
+  const expanded = ADD(...sumItemsOf(sum).map(it => expandFactor(coef, it)));
+  M.factors = M.factors.filter((f, i) => i !== sumIdx && i !== coefIdx);
+  M.factors.push(expanded);
+  return true;
+}
+function coeffAndVar(term){
+  if(!term) return null;
+  if(term.type === 'Atom'){
+    if(term.isTarget) return { coeff: 1, vparts: [{ symbol: term.symbol, sign: term.sign, isTarget: true }] };
+    if(isNumber(term)) return { coeff: numVal(term), vparts: [] };
+    return { coeff: term.sign, vparts: [{ symbol: term.symbol, sign: 1, isTarget: false }] };
+  }
+  if(term.type === 'MulGroup'){
+    let coeff = 1;
+    const vparts = [];
+    for(const f of term.factors){
+      if(isNumber(f)) coeff *= numVal(f);
+      else vparts.push({ symbol: f.symbol, sign: f.sign, isTarget: !!f.isTarget });
+    }
+    return { coeff, vparts };
+  }
+  return null;
+}
+function sameVar(a, b){
+  if(!a || !b || a.length !== b.length) return false;
+  return a.every((x, i) => x.symbol === b[i].symbol && x.sign === b[i].sign && x.isTarget === b[i].isTarget);
+}
+function applyCombineLike(g, i, j){
+  const c1 = coeffAndVar(g.items[i]), c2 = coeffAndVar(g.items[j]);
+  const newCoeff = c1.coeff + c2.coeff;
+  const varAtoms = c1.vparts.map(v => mk(v.symbol, v.sign, v.isTarget ? { isTarget: true } : {}));
+  let newTerm;
+  if(newCoeff === 0) newTerm = zeroAtom();
+  else if(newCoeff === 1 && varAtoms.length === 1) newTerm = varAtoms[0];
+  else if(newCoeff === -1 && varAtoms.length === 1) newTerm = mk(varAtoms[0].symbol, -varAtoms[0].sign, varAtoms[0].isTarget ? { isTarget: true } : {});
+  else newTerm = MUL(numAtom(newCoeff), ...varAtoms);
+  const items = g.items.filter((_, k) => k !== i && k !== j);
+  items.push(newTerm);
+  g.items = items;
+}
+function findFactorizablePair(addGroup){
+  const items = addGroup.items;
+  for(let i = 0; i < items.length; i++){
+    const T1 = items[i];
+    if(T1.type !== 'MulGroup') continue;
+    for(let j = i + 1; j < items.length; j++){
+      const T2 = items[j];
+      if(T2.type !== 'MulGroup') continue;
+      for(const f1 of T1.factors){
+        if(f1.type !== 'Atom' || f1.isTarget || f1.special) continue;
+        const f2 = T2.factors.find(g => g.type === 'Atom' && !g.isTarget && !g.special && g.symbol === f1.symbol && g.sign === f1.sign);
+        if(f2) return { addGroup, i, j, common: f1 };
+      }
+    }
+  }
+  return null;
+}
+function applyFactorize(info){
+  const T1 = info.addGroup.items[info.i], T2 = info.addGroup.items[info.j];
+  const common = deepClone(info.common);
+  const isCommon = f => f.type === 'Atom' && f.symbol === common.symbol && f.sign === common.sign && !f.isTarget && !f.special;
+  const r1 = MUL(...T1.factors.filter(f => !isCommon(f)));
+  const r2 = MUL(...T2.factors.filter(f => !isCommon(f)));
+  const inner = ADD(normalizeAST(r1), normalizeAST(r2));
+  const paren = PAR(inner);
+  const newTerm = MUL(common, paren);
+  const items = info.addGroup.items.filter((_, k) => k !== info.i && k !== info.j);
+  items.push(newTerm);
+  info.addGroup.items = items;
+}
+function reducible(f){
+  const n = evaluateNumeric(f.numerator), d = evaluateNumeric(f.denominator);
+  return n !== null && d !== null && d !== 0 && gcd(n, d) > 1;
+}
+function reduceFractionNode(f){
+  const n = evaluateNumeric(f.numerator), d = evaluateNumeric(f.denominator);
+  if(n === null || d === null || d === 0) return false;
+  const g = gcd(n, d);
+  if(g <= 1) return false;
+  f.numerator = numAtom(n / g);
+  f.denominator = (d / g === 1) ? null : numAtom(d / g);
+  return true;
+}
+
+/* ============================ 综合判定 analyzeDrop ============================ */
+function analyzeDrop(eq, dragId, targetId){
+  const d = findFrameEq(eq, dragId);
+  const t = findFrameEq(eq, targetId);
+  if(!d || !t) return null;
+  if(d.node.id === t.node.id) return null;
+  const A = d.node, B = t.node;
+
+  /* 1. 同侧正负抵消（加法逆元）：同一 AddGroup 内两个“绝对值签名相同、符号相反”的直接项 */
+  if(!A.special && !B.special
+     && d.parent && t.parent && d.parent.id === t.parent.id && d.parent.type === 'AddGroup'
+     && d.key === 'items' && t.key === 'items'
+     && absSig(A) === absSig(B) && leadingSign(A) === -leadingSign(B)){
+    return { action:'add-cancel', group:d.parent, i:d.index, j:t.index };
+  }
+  /* 2. 数值合并（AddGroup 相加 / MulGroup 相乘） */
+  if(d.parent && t.parent && d.parent.id === t.parent.id){
+    if(d.parent.type === 'AddGroup' && isNumber(A) && isNumber(B) && d.key === 'items' && t.key === 'items')
+      return { action:'num-add', group:d.parent, i:d.index, j:t.index };
+    if(d.parent.type === 'MulGroup' && isNumber(A) && isNumber(B))
+      return { action:'num-mul', group:d.parent, i:d.index, j:t.index };
+  }
+  /* 3. 合并同类项（2x + 3x → 5x） */
+  if(d.parent && t.parent && d.parent.id === t.parent.id && d.parent.type === 'AddGroup'
+     && d.key === 'items' && t.key === 'items'){
+    const c1 = coeffAndVar(A), c2 = coeffAndVar(B);
+    if(c1 && c2 && c1.vparts.length > 0 && sameVar(c1.vparts, c2.vparts))
+      return { action:'combine', group:d.parent, i:d.index, j:t.index };
+  }
+  /* 4. 分配律展开（MulGroup 内因子 → 括号 / 加法组） */
+  if(d.parent && t.parent && d.parent.id === t.parent.id && d.parent.type === 'MulGroup'){
+    if(A.type === 'Atom' && !A.special && (B.type === 'ParenGroup' || B.type === 'AddGroup'))
+      return { action:'distribute', M:d.parent };
+    if(B.type === 'Atom' && !B.special && (A.type === 'ParenGroup' || A.type === 'AddGroup'))
+      return { action:'distribute', M:t.parent };
+  }
+  /* 5. 提取公因式（两个 MulGroup 项共享因子） */
+  if(A.type === 'Atom' && B.type === 'Atom' && !A.special && !B.special
+     && A.symbol === B.symbol && A.sign === B.sign && !A.isTarget && !B.isTarget
+     && d.parent && t.parent && d.parent.type === 'MulGroup' && t.parent.type === 'MulGroup'
+     && d.parent.id !== t.parent.id
+     && d.gp && t.gp && d.gp.node && t.gp.node
+     && d.gp.node.type === 'AddGroup' && d.gp.node.id === t.gp.node.id){
+    return { action:'factorize', info:{ addGroup:d.gp.node, T1:d.parent, T2:t.parent, common:A } };
+  }
+  /* 6. 上下约分（乘法逆元） */
+  const mc = analyzeMulCancel(d, t);
+  if(mc) return mc;
+  /* 7. 逆向分配律（合并分母） */
+  const mf = analyzeMergeFractions(d, t);
+  if(mf) return mf;
+  return null;
+}
+
+function applyAnalysis(eq, a){
+  switch(a.action){
+    case 'add-cancel': applyAddCancel(a.group, a.i, a.j); playCancel(); return true;
+    case 'num-add': replaceWithNumber(a.group.items, a.i, a.j, numVal(a.group.items[a.i]) + numVal(a.group.items[a.j])); playMerge(); return true;
+    case 'num-mul': replaceWithNumber(a.group.factors, a.i, a.j, numVal(a.group.factors[a.i]) * numVal(a.group.factors[a.j])); playMerge(); return true;
+    case 'combine': applyCombineLike(a.group, a.i, a.j); playMerge(); return true;
+    case 'distribute': applyDistribute(a.M); playMerge(); return true;
+    case 'factorize': applyFactorize({ addGroup:a.info.addGroup, i:a.info.addGroup.items.indexOf(a.info.T1), j:a.info.addGroup.items.indexOf(a.info.T2), common:a.info.common }); playMerge(); return true;
+    case 'mul-cancel': applyMulCancel(a); playCrystal(); return true;
+    case 'merge-frac': applyMergeFractions(a); playMerge(); return true;
+  }
+  return false;
+}
+
+/* ============================ 天平配平公理 ============================ */
+function addNodeToSide(side, node){
+  const a = deepClone(node);
+  if(side.type === 'AddGroup') return { type:'AddGroup', id:side.id, items: side.items.concat([a]) };
+  return ADD(side, a);
+}
+function mulNodeToSide(side, node){
+  if(side.type === 'AddGroup')
+    return ADD(...side.items.map(it => MUL(it, deepClone(node))));
+  return MUL(side, deepClone(node));
+}
+function divNodeToSide(side, node){
+  if(side.type === 'AddGroup')
+    return ADD(...side.items.map(it => FRAC(it, deepClone(node))));
+  return FRAC(side, deepClone(node));
+}
+
+function performDeckDrop(payload, side){
+  if(balancing){
+    if(balancing.side !== side || balancing.key !== payload.key){ playInvalid(); return; }
+  }
+  pushHistory(); steps++;
+  let newSide;
+  if(payload.op === 'add') newSide = addNodeToSide(eq[side], payload.node);
+  else if(payload.op === 'mul') newSide = mulNodeToSide(eq[side], payload.node);
+  else newSide = divNodeToSide(eq[side], payload.node);
+  eq[side] = normalizeAST(newSide);
+  if(balancing) balancing = null;
+  else balancing = { side: side === 'left' ? 'right' : 'left', key: payload.key };
+  playPlace();
+  render();
+  checkWin();
+}
+
+/* ============================ 胜利判定 ============================ */
+function isIsolated(n){ return n && n.type === 'Atom' && n.isTarget && n.sign === 1 && !n.special; }
+function winSide(eq){
+  if(isIsolated(eq.left)) return 'left';
+  if(isIsolated(eq.right)) return 'right';
+  return null;
+}
+function checkWin(){
+  if(balancing) return;
+  const s = winSide(eq);
+  if(s) victory(s);
+}
+
+/* ============================ 符号 → 视觉映射 ============================ */
+const LETTER_ICON = { a:'beetle', b:'star', c:'flame', d:'gem', e:'leaf', f:'leaf' };
+const ICONS = {
+  beetle: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="38" r="19" fill="#e63946"/><path d="M32 19 C20 19 14 26 14 34 C14 44 20 54 32 54 C44 54 50 44 50 34 C50 26 44 19 32 19 Z" fill="#c1121f"/><circle cx="32" cy="24" r="7" fill="#1d3557"/><circle cx="24" cy="40" r="3.2" fill="#1d3557"/><circle cx="40" cy="40" r="3.2" fill="#1d3557"/><circle cx="22" cy="30" r="2.2" fill="#fff" opacity=".85"/><circle cx="42" cy="30" r="2.2" fill="#fff" opacity=".85"/><path d="M28 18 l-2 -7 M36 18 l2 -7" stroke="#1d3557" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+  star: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L39.5 23.5 L58 25 L44 37 L48.5 56 L32 45.5 L15.5 56 L20 37 L6 25 L24.5 23.5 Z" fill="#ffd166" stroke="#f4a261" stroke-width="2.5" stroke-linejoin="round"/><circle cx="30" cy="24" r="2.4" fill="#fff7e6"/></svg>`,
+  flame: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 57 C22 57 15 48.5 15 39 C15 28 26 21 32 8 C33 17 29 21 36 25 C33 21 40 16 41 11 C41 11 49 23 49 38 C49 48.5 42 57 32 57 Z" fill="#f94144"/><path d="M32 49 C26.5 49 22.5 44.5 22.5 38.5 C22.5 31.5 28 28 32 21 C32 33 38 33 38 39.5 C38 44.5 36 49 32 49 Z" fill="#ffd166"/></svg>`,
+  gem: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M20 12 L44 12 L54 26 L32 56 L10 26 Z" fill="#4ea8de"/><path d="M20 12 L32 26 L44 12" fill="#90e0ef"/><path d="M10 26 L32 26 L20 12 Z" fill="#0077b6"/><path d="M54 26 L32 26 L44 12 Z" fill="#00b4d8"/><path d="M10 26 L32 56 L54 26 Z" fill="#48cae4"/></svg>`,
+  leaf: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M52 12 C20 12 8 28 8 44 C8 52 12 58 20 58 C38 58 54 42 54 16 Z" fill="#4ade80"/><path d="M12 46 C22 36 34 30 48 26" stroke="#16a34a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
+  crystal: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L44 24 L32 58 L20 24 Z" fill="#80ffdb"/><path d="M20 24 L32 24 L32 58 Z" fill="#00f5d4"/><path d="M44 24 L32 24 L32 58 Z" fill="#48e5c2"/><path d="M20 24 L44 24 L32 6 Z" fill="#b7fff0"/></svg>`,
+  treasure: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="14" y="20" width="36" height="26" rx="4" fill="#b08968"/><rect x="10" y="12" width="44" height="12" rx="4" fill="#9c6644"/><rect x="10" y="12" width="44" height="5" rx="2.5" fill="#7f4f24"/><rect x="27" y="26" width="10" height="12" rx="2" fill="#ffd166"/><circle cx="32" cy="29" r="1.6" fill="#7f4f24"/></svg>`,
+  dragon: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="9" y="12" width="46" height="40" rx="7" fill="#6a1fb1"/><rect x="9" y="12" width="46" height="13" rx="7" fill="#8b3cd6"/><rect x="9" y="18" width="46" height="7" fill="#6a1fb1"/><circle cx="25" cy="32" r="4.5" fill="#ffd166"/><circle cx="39" cy="32" r="4.5" fill="#ffd166"/><circle cx="25" cy="32" r="2" fill="#1d3557"/><circle cx="39" cy="32" r="2" fill="#1d3557"/><path d="M26 42 Q32 46 38 42" stroke="#1d3557" stroke-width="2.5" fill="none" stroke-linecap="round"/><rect x="26.5" y="20.5" width="11" height="13" rx="2.5" fill="#e0aaff"/><circle cx="32" cy="27" r="2.2" fill="#6a1fb1"/></svg>`,
+  zero: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 32 m0 -21 a21 21 0 1 1 -0.1 0" fill="none" stroke="#b388eb" stroke-width="6" stroke-linecap="round" stroke-dasharray="46 86"/><path d="M32 32 m0 -12 a12 12 0 1 0 0.1 0" fill="none" stroke="#7b2cbf" stroke-width="5" stroke-linecap="round" stroke-dasharray="26 50"/></svg>`,
+  one: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 7 L37.5 26.5 L57 32 L37.5 37.5 L32 57 L26.5 37.5 L7 32 L26.5 26.5 Z" fill="#7fffd4" stroke="#00e5c3" stroke-width="2.5" stroke-linejoin="round"/><path d="M32 7 L37.5 26.5 L32 26.5 Z" fill="#eafffb"/></svg>`
+};
+function numberIcon(sym){
+  return `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="7" y="7" width="50" height="50" rx="13" fill="#ff9e00"/><rect x="7" y="7" width="50" height="18" rx="9" fill="#ffb703"/><text x="32" y="44" font-size="26" text-anchor="middle" fill="#fff" font-weight="800" font-family="system-ui,sans-serif">${sym}</text></svg>`;
+}
+function symbolInfo(symbol){
+  if(symbol === 'x') return { letter:'x', icon:'dragon' };
+  if(/^[a-f]$/.test(symbol)) return { letter:symbol, icon: LETTER_ICON[symbol] || 'gem' };
+  if(/^\d+$/.test(symbol)) return { letter:symbol, icon:'number' };
+  return { letter:symbol, icon:'shape' };
+}
+function shapeIcon(letter){
+  return `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="24" fill="#7f8ff0"/><text x="32" y="42" font-size="26" text-anchor="middle" fill="#fff" font-weight="800" font-family="system-ui,sans-serif">${letter}</text></svg>`;
+}
+function iconFor(symbol){
+  const info = symbolInfo(symbol);
+  if(info.icon === 'number') return numberIcon(symbol);
+  return ICONS[info.icon] || shapeIcon(info.letter);
+}
+
+/* ============================ 渲染 ============================ */
+function atomSpan(node){
+  const sym = node.special === 'zero' ? '0' : node.special === 'one' ? '1' : symbolInfo(node.symbol).letter;
+  const cls = ['card','alg', node.special ? ('special ' + node.special) : '', node.isTarget ? 'target' : '',
+               /^\d+$/.test(node.symbol) ? 'num' : '', (node.isTarget && node.sign < 0) ? 'neg' : ''].filter(Boolean).join(' ');
+  return `<span class="${cls}" data-id="${node.id}" data-symbol="${node.symbol}" data-sign="${node.sign}" data-target="${node.isTarget?1:0}" data-special="${node.special||''}" data-kind="atom">${sym}</span>`;
+}
+function algRender(node, signDone){
+  if(!node) return '';
+  switch(node.type){
+    case 'Atom': {
+      const neg = node.sign < 0 && !signDone;
+      return (neg ? '−' : '') + atomSpan(node);
+    }
+    case 'AddGroup': {
+      let out = '';
+      node.items.forEach((it, i)=>{
+        const s = leadingSign(it);
+        if(i === 0) out += (s < 0 ? '−' : '') + algRender(it, true);
+        else out += (s < 0 ? ' − ' : ' + ') + algRender(it, true);
+      });
+      return `<span class="addgroup alg">${out}</span>`;
+    }
+    case 'MulGroup': {
+      let out = '';
+      node.factors.forEach((f, i)=>{
+        const neg = leadingSign(f) < 0;
+        const seg = algRender(f, true);
+        if(i === 0) out += (neg ? '−' : '') + seg;
+        else out += '·' + (neg ? '−' : '') + seg;
+      });
+      return `<span class="mulgroup alg">${out}</span>`;
+    }
+    case 'Fraction': {
+      const pre = (leadingSign(node) < 0 && !signDone) ? '−' : '';
+      const red = reducible(node) ? ' reducible' : '';
+      return `${pre}<span class="fraction alg${red}" data-frac-id="${node.id}"><span class="num">${algRender(node.numerator,true)}</span><span class="fracbar alg"></span><span class="den">${algRender(node.denominator,true)}</span></span>`;
+    }
+    case 'ParenGroup': {
+      return `<span class="paren alg">${algRender(node.inner, true)}</span>`;
+    }
+  }
+  return '';
+}
+function cardAtomContent(atom){
+  if(atom.special === 'zero') return ICONS.zero;
+  if(atom.special === 'one') return ICONS.one;
+  if(atom.isTarget){
+    if(skin === 'monster') return ICONS.dragon;
+    return '<span class="sym">x</span>';
+  }
+  const info = symbolInfo(atom.symbol);
+  if(skin === 'monster') return iconFor(atom.symbol);
+  return `<span class="sym">${info.letter}</span>`;
+}
+function cardAtomHTML(atom){
+  const cls = ['card', atom.sign < 0 ? 'night' : 'day', atom.isTarget ? 'target' : '',
+               atom.special ? ('special ' + atom.special) : '', (atom.isTarget && atom.sign < 0) ? 'neg' : ''].filter(Boolean).join(' ');
+  const badge = (!atom.special && (atom.sign < 0 || !atom.isTarget))
+    ? `<span class="sign-badge ${atom.sign < 0 ? 'minus' : ''}">${atom.sign < 0 ? '−' : '+'}</span>` : '';
+  return `<div class="${cls}" data-id="${atom.id}" data-symbol="${atom.symbol}" data-sign="${atom.sign}" data-target="${atom.isTarget?1:0}" data-special="${atom.special||''}" data-kind="atom">${cardAtomContent(atom)}${badge}</div>`;
+}
+function cardNodeHTML(node){
+  if(!node) return '';
+  switch(node.type){
+    case 'Atom': return cardAtomHTML(node);
+    case 'AddGroup': {
+      const sep = skin === 'hybrid' ? '<span class="sep">+</span>' : '';
+      return `<div class="addgroup">${node.items.map((it,i)=> (i>0?sep:'')+cardNodeHTML(it)).join('')}</div>`;
+    }
+    case 'MulGroup': {
+      const sep = skin === 'hybrid' ? '<span class="sep times">×</span>' : '';
+      return `<div class="mulgroup">${node.factors.map((f,i)=> (i>0?sep:'')+cardNodeHTML(f)).join('')}</div>`;
+    }
+    case 'Fraction': {
+      const red = reducible(node) ? ' reducible' : '';
+      return `<div class="fraction${red}" data-frac-id="${node.id}"><div class="num">${cardNodeHTML(node.numerator)}</div><div class="fracbar"></div><div class="den">${cardNodeHTML(node.denominator)}</div></div>`;
+    }
+    case 'ParenGroup': {
+      return `<div class="paren" data-paren-id="${node.id}">${cardNodeHTML(node.inner)}</div>`;
+    }
+  }
+  return '';
+}
+function nodeHTML(node){ return skin === 'algebra' ? algRender(node, false) : cardNodeHTML(node); }
+
+function deckNodeHTML(node){
+  if(!node) return '';
+  if(node.type === 'Atom') return skin === 'monster' ? iconFor(node.symbol) : `<span class="sym">${symbolInfo(node.symbol).letter}</span>`;
+  if(node.type === 'MulGroup') return `<span class="deck-mul">${node.factors.map(f => f.type==='Atom' ? (skin==='monster'?iconFor(f.symbol):`<span class="sym">${symbolInfo(f.symbol).letter}</span>`) : deckNodeHTML(f)).join('<span class="sep times">×</span>')}</span>`;
+  return cardNodeHTML(node);
+}
+
+/* ============================ 章节配置 ============================ */
+const CHAPTERS = [
+  { name:'同侧正负抵消', tag:'基础机制', skin:'monster', start:1, end:15 },
+  { name:'天平配平', tag:'牌堆引入', skin:'monster', start:16, end:30 },
+  { name:'乘法逆元', tag:'上下约分', skin:'hybrid', start:31, end:45 },
+  { name:'乘除配平', tag:'乘除天平', skin:'hybrid', start:46, end:60 },
+  { name:'先加减后乘除', tag:'运算顺序', skin:'algebra', start:61, end:75 },
+  { name:'整体分式', tag:'顺序反转', skin:'algebra', start:76, end:90 },
+  { name:'分配律展开', tag:'括号', skin:'algebra', start:91, end:110 },
+  { name:'提取公因式', tag:'逆向分配', skin:'algebra', start:111, end:130 },
+  { name:'负号法则', tag:'负负得正', skin:'algebra', start:131, end:150 },
+  { name:'黑夜龙盒', tag:'负未知数', skin:'algebra', start:151, end:170 },
+  { name:'同分母合并', tag:'通分', skin:'algebra', start:171, end:190 },
+  { name:'含参方程', tag:'纯字母', skin:'algebra', start:191, end:210 },
+  { name:'常数融合', tag:'数值运算', skin:'algebra', start:211, end:225 },
+  { name:'系数求解', tag:'数值约分', skin:'algebra', start:226, end:245 },
+  { name:'合并同类项', tag:'同类项', skin:'algebra', start:246, end:265 },
+  { name:'复杂分式', tag:'多步混合', skin:'algebra', start:266, end:280 },
+  { name:'双边未知数', tag:'移项', skin:'algebra', start:281, end:300 },
+  { name:'双边括号', tag:'嵌套展开', skin:'algebra', start:301, end:320 },
+  { name:'比例式', tag:'交叉化整', skin:'algebra', start:321, end:335 },
+  { name:'大师试炼', tag:'综合', skin:'algebra', start:336, end:350 },
+];
+function chapterOf(id){
+  for(let i = 0; i < CHAPTERS.length; i++){
+    const c = CHAPTERS[i];
+    if(id >= c.start && id <= c.end) return { chapter:c, index:i, pos: id - c.start + 1 };
+  }
+  return { chapter:CHAPTERS[19], index:19, pos:1 };
+}
+
+/* ============================ 逆向生成器 ============================ */
+const MOVE_COST = { addBoth:4, cancel:2, mulBoth:4, divBoth:4, mulCancel:2, distribute:1, factorize:1, combine:1, numMerge:1, reduce:1 };
+function mv(type, params){ return Object.assign({ t:type }, params); }
+
+/* 逆向生成：从「已解」状态出发，注入干扰项构造题目，并记录玩家正向解法（moves）。
+   每个 move 都对应一个已实现的玩家操作；replay 按 moves 顺序回放即可验证可解性。 */
+function generateLevel(id){
+  _uid = 0;
+  const { chapter, index, pos } = chapterOf(id);
+  const prng = mulberry32(id * 2654435761 + 12345);
+  const skin = chapter.skin;
+  const numeric = index >= 12;               // Ch13+ 用整数答案
+  const L = RECIPES[index](prng, pos, numeric, id);
+  // 牌堆中加入 1 张干扰卡（非必需项，固定种子决定，避免牌堆过于“干净”）
+  if(L.deck.length){
+    const used = new Set();
+    const collect = n => {
+      if(!n) return;
+      if(n.type === 'Atom'){ if(n.symbol !== 'x') used.add(n.symbol); }
+      else if(n.type === 'AddGroup') n.items.forEach(collect);
+      else if(n.type === 'MulGroup') n.factors.forEach(collect);
+      else if(n.type === 'Fraction'){ collect(n.numerator); collect(n.denominator); }
+      else if(n.type === 'ParenGroup') collect(n.inner);
+    };
+    collect(L.left); collect(L.right);
+    const pool = numeric ? ['1','2','3','5','6','7','8','9'] : ['a','b','c','d','e','f'];
+    const cands = pool.filter(p => !used.has(p));
+    if(cands.length) L.deck.push(deckCard('add', mk(pick(prng, cands), prng() < 0.5 ? 1 : -1)));
+  }
+
+  const level = {
+    id, chapterIndex:index, pos, skin, name:`第 ${id} 关 · ${chapter.name}`,
+    tag:`第 ${index+1} 章 ${chapter.name}`, chapterName:chapter.name,
+    left: normalizeAST(L.left), right: normalizeAST(L.right),
+    moves: L.moves, deck: L.deck, hint: L.hint,
+    parSteps: 1 + L.moves.reduce((s,m)=> s + (MOVE_COST[m.t]||1), 0),
+  };
+  level.hintPulse = level.moves[0] && ['addBoth','mulBoth','divBoth'].includes(level.moves[0].t) ? 'deck'
+    : (level.moves[0] && level.moves[0].side ? level.moves[0].side : 'deck');
+  return level;
+}
+
+/* ---- 通用构造辅助（字母池 / 整数池） ---- */
+function LET(prng){ return pick(prng, ['a','b','c','d','e','f']); }
+function LET2(prng, not){ let s; do{ s = LET(prng); }while(s === not); return s; }
+function small(prng, lo=2, hi=9){ return rint(prng, lo, hi); }
+function deckCard(op, node){ return { op, node, key: op + ':' + fullSig(node) }; }
+function X(){ return mk('x', 1, { isTarget:true }); }
+function XN(){ return mk('x', -1, { isTarget:true }); }
+
+/* ---- 20 章逆向配方 ---- */
+const RECIPES = [
+  /* Ch1 同侧正负抵消 x+a-a=b */
+  function(prng, pos, numeric, id){
+    const a = LET(prng), b = LET2(prng, a);
+    return {
+      left: ADD(X(), mk(a,1), mk(a,-1)),
+      right: mk(b,1),
+      moves: [ mv('cancel', { side:'left', sig: absSig(mk(a,1)) }) ],
+      deck: [],
+      hint: `把 +${symbolInfo(a).letter} 拖到 −${symbolInfo(a).letter} 上抵消成漩涡卡，再点击漩涡卡消除，让龙盒 x 独自留下。`
+    };
+  },
+  /* Ch2 天平配平 x+a=b */
+  function(prng, pos, numeric, id){
+    const a = LET(prng), b = LET2(prng, a);
+    return {
+      left: ADD(X(), mk(a,1)),
+      right: mk(b,1),
+      moves: [ mv('addBoth', { node: mk(a,-1) }), mv('cancel', { side:'left', sig: absSig(mk(a,1)) }) ],
+      deck: [ deckCard('add', mk(a,-1)) ],
+      hint: `盘面没有负项。从牌堆拖出 −${symbolInfo(a).letter} 放到左边，再拖一张完全相同的到右边恢复天平，最后抵消。`
+    };
+  },
+  /* Ch3 乘法逆元 (a·x)/a=b */
+  function(prng, pos, numeric, id){
+    const a = LET(prng), b = LET2(prng, a);
+    return {
+      left: FRAC(MUL(mk(a,1), X()), mk(a,1)),
+      right: mk(b,1),
+      moves: [ mv('mulCancel', { side:'left' }) ],
+      deck: [],
+      hint: `把分子里的 ${symbolInfo(a).letter} 拖到分母的 ${symbolInfo(a).letter} 上约分，合成闪亮水晶卡；点击水晶卡消除得到 x。`
+    };
+  },
+  /* Ch4 乘除配平 a·x=b 与 x/a=b */
+  function(prng, pos, numeric, id){
+    const a = LET(prng), b = LET2(prng, a);
+    if(pos % 2 === 1){
+      return {
+        left: MUL(mk(a,1), X()),
+        right: mk(b,1),
+        moves: [ mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
+        deck: [ deckCard('div', mk(a,1)) ],
+        hint: `把牌堆的 ÷${symbolInfo(a).letter} 拖到等式两边配平，再约分左边得到 x。`
+      };
+    }
+    return {
+      left: FRAC(X(), mk(a,1)),
+      right: mk(b,1),
+      moves: [ mv('mulBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
+      deck: [ deckCard('mul', mk(a,1)) ],
+      hint: `把牌堆的 ×${symbolInfo(a).letter} 拖到等式两边配平，消去分母。`
+    };
+  },
+  /* Ch5 先加减后乘除 a·x + b = c */
+  function(prng, pos, numeric, id){
+    const a = LET(prng), b = LET2(prng, a), c = LET2(prng, b);
+    return {
+      left: ADD(MUL(mk(a,1), X()), mk(b,1)),
+      right: mk(c,1),
+      moves: [ mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }),
+               mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
+      deck: [ deckCard('add', mk(b,-1)), deckCard('div', mk(a,1)) ],
+      hint: `先「减去 ${symbolInfo(b).letter}」配平抵消，再「除以 ${symbolInfo(a).letter}」配平并约分。`
+    };
+  },
+  /* Ch6 整体分式 (x+b)/a = c */
+  function(prng, pos, numeric, id){
+    const a = LET(prng), b = LET2(prng, a), c = LET2(prng, b);
+    return {
+      left: FRAC(ADD(X(), mk(b,1)), mk(a,1)),
+      right: mk(c,1),
+      moves: [ mv('mulBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }),
+               mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }) ],
+      deck: [ deckCard('mul', mk(a,1)), deckCard('add', mk(b,-1)) ],
+      hint: `先「乘以 ${symbolInfo(a).letter}」消去分母，再「减去 ${symbolInfo(b).letter}」配平抵消。`
+    };
+  },
+  /* Ch7 分配律 a(x+b)=c */
+  function(prng, pos, numeric, id){
+    const a = LET(prng), b = LET2(prng, a), c = LET2(prng, b);
+    const ab = MUL(mk(a,1), mk(b,1));
+    return {
+      left: MUL(mk(a,1), PAR(ADD(X(), mk(b,1)))),
+      right: mk(c,1),
+      moves: [ mv('distribute', { side:'left' }),
+               mv('addBoth', { node: negateNode(ab) }), mv('cancel', { side:'left', sig: absSig(ab) }),
+               mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
+      deck: [ deckCard('add', negateNode(ab)), deckCard('div', mk(a,1)) ],
+      hint: `把 ${symbolInfo(a).letter} 拖进括号展开分配律，得到 ${symbolInfo(a).letter}·x + ${symbolInfo(a).letter}·${symbolInfo(b).letter}；再减去 ${symbolInfo(a).letter}·${symbolInfo(b).letter}、除以 ${symbolInfo(a).letter}。`
+    };
+  },
+  /* Ch8 提取公因式 a·x + a·b = c */
+  function(prng, pos, numeric, id){
+    const a = LET(prng), b = LET2(prng, a), c = LET2(prng, b);
+    return {
+      left: ADD(MUL(mk(a,1), X()), MUL(mk(a,1), mk(b,1))),
+      right: mk(c,1),
+      moves: [ mv('factorize', { side:'left' }),
+               mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }),
+               mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }) ],
+      deck: [ deckCard('div', mk(a,1)), deckCard('add', mk(b,-1)) ],
+      hint: `把一项里的 ${symbolInfo(a).letter} 拖到另一项里的 ${symbolInfo(a).letter} 上，提取公因式 → ${symbolInfo(a).letter}(x+${symbolInfo(b).letter})；再除以 ${symbolInfo(a).letter}、减去 ${symbolInfo(b).letter}。`
+    };
+  },
+  /* Ch9 负号法则 -(x-a)=b 与 -a(x-b)=c */
+  function(prng, pos, numeric, id){
+    const a = LET(prng), b = LET2(prng, a), c = LET2(prng, b);
+    if(pos % 2 === 1){
+      return {
+        left: MUL(numAtom(-1), PAR(ADD(X(), mk(a,-1)))),
+        right: mk(b,1),
+        moves: [ mv('distribute', { side:'left' }),
+                 mv('addBoth', { node: X() }), mv('cancel', { side:'left', sig: absSig(X()) }),
+                 mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'right', sig: absSig(mk(b,1)) }) ],
+        deck: [ deckCard('add', X()), deckCard('add', mk(b,-1)) ],
+        hint: `把 −1 拖进括号展开（负负得正）：−(x−${symbolInfo(a).letter}) → −x+${symbolInfo(a).letter}；再加 +x 配平把黑夜龙盒转正。`
+      };
+    }
+    const ax = MUL(mk(a,1), X());
+    return {
+      left: MUL(mk(a,-1), PAR(ADD(X(), mk(b,-1)))),
+      right: mk(c,1),
+      moves: [ mv('distribute', { side:'left' }),
+               mv('addBoth', { node: ax }), mv('cancel', { side:'left', sig: absSig(ax) }),
+               mv('addBoth', { node: mk(c,-1) }), mv('cancel', { side:'right', sig: absSig(mk(c,1)) }),
+               mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'right' }) ],
+      deck: [ deckCard('add', ax), deckCard('add', mk(c,-1)), deckCard('div', mk(a,1)) ],
+      hint: `把 −${symbolInfo(a).letter} 拖进括号展开（负负得正）；再加 ${symbolInfo(a).letter}·x 抵消、减 ${symbolInfo(c).letter}，最后除以 ${symbolInfo(a).letter}。`
+    };
+  },
+  /* Ch10 黑夜龙盒 a-x=b 与 c-a·x=b */
+  function(prng, pos, numeric, id){
+    const a = LET(prng), b = LET2(prng, a);
+    if(pos % 2 === 1){
+      return {
+        left: ADD(mk(a,1), XN()),
+        right: mk(b,1),
+        moves: [ mv('addBoth', { node: X() }), mv('cancel', { side:'left', sig: absSig(X()) }),
+                 mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'right', sig: absSig(mk(b,1)) }) ],
+        deck: [ deckCard('add', X()), deckCard('add', mk(b,-1)) ],
+        hint: `黑夜龙盒 −x 不会获胜。加 +x 到两边（抵消左边的 −x，把 x 移到右边），再减去 ${symbolInfo(b).letter}。`
+      };
+    }
+    const c = LET2(prng, a === 'b' ? 'c' : 'b');
+    return {
+      left: ADD(mk(c,1), MUL(mk(a,-1), X())),
+      right: mk(b,1),
+      moves: [ mv('addBoth', { node: MUL(mk(a,1), X()) }), mv('cancel', { side:'left', sig: absSig(MUL(mk(a,1), X())) }),
+               mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'right', sig: absSig(mk(b,1)) }),
+               mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'right' }) ],
+      deck: [ deckCard('add', MUL(mk(a,1), X())), deckCard('add', mk(b,-1)), deckCard('div', mk(a,1)) ],
+      hint: `加 ${symbolInfo(a).letter}·x 到两边抵消 −${symbolInfo(a).letter}·x（x 移到右边），再减去 ${symbolInfo(b).letter}、除以 ${symbolInfo(a).letter}。`
+    };
+  },
+  /* Ch11 同分母合并 x/a + b/a = c */
+  function(prng, pos, numeric, id){
+    const a = LET(prng), b = LET2(prng, a), c = LET2(prng, b);
+    return {
+      left: ADD(FRAC(X(), mk(a,1)), FRAC(mk(b,1), mk(a,1))),
+      right: mk(c,1),
+      moves: [ mv('mergeFrac', { side:'left' }),
+               mv('mulBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }),
+               mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }) ],
+      deck: [ deckCard('mul', mk(a,1)), deckCard('add', mk(b,-1)) ],
+      hint: `把两个分数合并成分母 ${symbolInfo(a).letter} 的大分数（拖一个分母到另一个分母上），再乘 ${symbolInfo(a).letter} 消分母、减 ${symbolInfo(b).letter}。`
+    };
+  },
+  /* Ch12 含参方程 (a·x + b)/c = d */
+  function(prng, pos, numeric, id){
+    const a = LET(prng), b = LET2(prng, a), c = LET2(prng, b), d = LET2(prng, c);
+    return {
+      left: FRAC(ADD(MUL(mk(a,1), X()), mk(b,1)), mk(c,1)),
+      right: mk(d,1),
+      moves: [ mv('mulBoth', { node: mk(c,1) }), mv('mulCancel', { side:'left' }),
+               mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }),
+               mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
+      deck: [ deckCard('mul', mk(c,1)), deckCard('add', mk(b,-1)), deckCard('div', mk(a,1)) ],
+      hint: `纯字母含参方程：乘 ${symbolInfo(c).letter} 消分母 → 减 ${symbolInfo(b).letter} → 除以 ${symbolInfo(a).letter}。`
+    };
+  },
+  /* Ch13 常数融合 x+3+5=12 */
+  function(prng, pos, numeric, id){
+    const t = rint(prng, 2, 9);                 // 答案
+    const p = small(prng), q = small(prng);     // 拆出的两个常数
+    const s = p + q;
+    return {
+      left: ADD(X(), numAtom(p), numAtom(q)),
+      right: numAtom(t + s),
+      moves: [ mv('numMerge', { side:'left' }),
+               mv('addBoth', { node: numAtom(-s) }), mv('cancel', { side:'left', sig: absSig(numAtom(s)) }) ],
+      deck: [ deckCard('add', numAtom(-s)) ],
+      hint: `先把两个常数合并（拖 ${p} 到 ${q} 上得 ${s}），再「减去 ${s}」配平抵消。`
+    };
+  },
+  /* Ch14 系数求解 3x+4=19 与 2x/4=3 */
+  function(prng, pos, numeric, id){
+    if(pos % 2 === 1){
+      const k = small(prng, 2, 5), t = rint(prng, 2, 8), e = rint(prng, 1, 9);
+      return {
+        left: ADD(MUL(numAtom(k), X()), numAtom(e)),
+        right: numAtom(k * t + e),
+        moves: [ mv('addBoth', { node: numAtom(-e) }), mv('cancel', { side:'left', sig: absSig(numAtom(e)) }),
+                 mv('divBoth', { node: numAtom(k) }), mv('mulCancel', { side:'left' }) ],
+        deck: [ deckCard('add', numAtom(-e)), deckCard('div', numAtom(k)) ],
+        hint: `先「减去 ${e}」配平抵消，再「除以 ${k}」配平约分。`
+      };
+    }
+    const k = small(prng, 2, 4), d = small(prng, 2, 4), t = rint(prng, 2, 8);
+    return {
+      left: FRAC(MUL(numAtom(k), X()), numAtom(d)),
+      right: numAtom(Math.round(k * t / d)),
+      moves: [ mv('mulBoth', { node: numAtom(d) }), mv('mulCancel', { side:'left' }),
+               mv('divBoth', { node: numAtom(k) }), mv('mulCancel', { side:'left' }) ],
+      deck: [ deckCard('mul', numAtom(d)), deckCard('div', numAtom(k)) ],
+      hint: `先「乘以 ${d}」消分母，再「除以 ${k}」约分得到 x。`
+    };
+  },
+  /* Ch15 合并同类项 2x+3x-4=11 */
+  function(prng, pos, numeric, id){
+    const p = small(prng, 2, 4), q = small(prng, 2, 5), t = rint(prng, 1, 7), e = rint(prng, 1, 9);
+    const k = p + q;
+    return {
+      left: ADD(MUL(numAtom(p), X()), MUL(numAtom(q), X()), numAtom(-e)),
+      right: numAtom(k * t - e),
+      moves: [ mv('combine', { side:'left' }),
+               mv('addBoth', { node: numAtom(e) }), mv('cancel', { side:'left', sig: absSig(numAtom(e)) }),
+               mv('divBoth', { node: numAtom(k) }), mv('mulCancel', { side:'left' }) ],
+      deck: [ deckCard('add', numAtom(e)), deckCard('div', numAtom(k)) ],
+      hint: `先把 ${p}x 拖到 ${q}x 上合并成 ${k}x，再「加 ${e}」「除以 ${k}」。`
+    };
+  },
+  /* Ch16 复杂分式 (k·x + b)/d = c */
+  function(prng, pos, numeric, id){
+    const k = small(prng, 2, 5), b = rint(prng, -9, 9) || 1, d = small(prng, 2, 5), t = rint(prng, 1, 8);
+    const right = Math.round((k * t + b) / d);
+    return {
+      left: FRAC(ADD(MUL(numAtom(k), X()), numAtom(b)), numAtom(d)),
+      right: numAtom(right),
+      moves: [ mv('mulBoth', { node: numAtom(d) }), mv('mulCancel', { side:'left' }),
+               mv('addBoth', { node: numAtom(-b) }), mv('cancel', { side:'left', sig: absSig(numAtom(b)) }),
+               mv('divBoth', { node: numAtom(k) }), mv('mulCancel', { side:'left' }) ],
+      deck: [ deckCard('mul', numAtom(d)), deckCard('add', numAtom(-b)), deckCard('div', numAtom(k)) ],
+      hint: `多步混合：乘 ${d} 消分母 → 移常数 ${b} → 除以 ${k}。`
+    };
+  },
+  /* Ch17 双边未知数 5x+2=2x+11 */
+  function(prng, pos, numeric, id){
+    const p = small(prng, 4, 6), q = small(prng, 2, 3), t = rint(prng, 2, 6), e1 = rint(prng, 1, 9), e2 = rint(prng, 1, 9);
+    return {
+      left: ADD(MUL(numAtom(p), X()), numAtom(e1)),
+      right: ADD(MUL(numAtom(q), X()), numAtom(e2)),
+      moves: [ mv('addBoth', { node: MUL(numAtom(-q), X()) }),
+               mv('combine', { side:'left' }), mv('cancel', { side:'right', sig: absSig(MUL(numAtom(q), X())) }),
+               mv('addBoth', { node: numAtom(-e1) }), mv('cancel', { side:'left', sig: absSig(numAtom(e1)) }),
+               mv('divBoth', { node: numAtom(p - q) }), mv('mulCancel', { side:'left' }), mv('reduce', { side:'right' }) ],
+      deck: [ deckCard('add', MUL(numAtom(-q), X())), deckCard('add', numAtom(-e1)), deckCard('div', numAtom(p - q)) ],
+      hint: `把 −${q}x 加到两边（右侧 ${q}x 抵消），左侧合并同类项；再移常数、除以 ${p - q}。`
+    };
+  },
+  /* Ch18 双边括号 3(x-2)=2(x+1)-4 */
+  function(prng, pos, numeric, id){
+    let a, c, b, dd, e, x, found = null;
+    for(let tries = 0; tries < 300 && !found; tries++){
+      a = small(prng, 2, 4);
+      c = small(prng, 1, a - 1);
+      b = rint(prng, -6, -1); dd = rint(prng, 1, 6); e = rint(prng, -9, -1);
+      const num = c * dd + e - a * b;
+      const den = a - c;
+      if(num % den === 0){ x = num / den; found = { a, c, b, dd, e }; }
+    }
+    if(!found) found = { a:3, c:2, b:-2, dd:1, e:-4 }, x = 4;
+    const P = found;
+    const ab = P.a * P.b, den = P.a - P.c;
+    const cx = MUL(numAtom(P.c), X());
+    return {
+      left: MUL(numAtom(P.a), PAR(ADD(X(), numAtom(P.b)))),
+      right: ADD(MUL(numAtom(P.c), PAR(ADD(X(), numAtom(P.dd)))), numAtom(P.e)),
+      moves: [ mv('distribute', { side:'left' }), mv('distribute', { side:'right' }), mv('numMerge', { side:'right' }),
+               mv('addBoth', { node: MUL(numAtom(-P.c), X()) }),
+               mv('combine', { side:'left' }), mv('cancel', { side:'right', sig: absSig(cx) }),
+               mv('addBoth', { node: numAtom(-ab) }), mv('cancel', { side:'left', sig: absSig(numAtom(ab)) }),
+               mv('numMerge', { side:'right' }),
+               mv('divBoth', { node: numAtom(den) }), mv('mulCancel', { side:'left' }), mv('reduce', { side:'right' }) ],
+      deck: [ deckCard('add', MUL(numAtom(-P.c), X())), deckCard('add', numAtom(-ab)), deckCard('div', numAtom(den)) ],
+      hint: `两边都展开括号；右侧合并常数；加 −${P.c}x 移项合并；再移常数、除以 ${den}，得出 x = ${x}。`
+    };
+  },
+  /* Ch19 比例式 (2x+1)/3 = (x-2)/5 */
+  function(prng, pos, numeric, id){
+    let a, b, c, d, e, f, x, found = null;
+    for(let tries = 0; tries < 300 && !found; tries++){
+      a = small(prng, 1, 3); b = rint(prng, -4, 4) || 1; c = small(prng, 2, 5);
+      d = small(prng, 1, 3); e = rint(prng, -4, 4) || 1; f = small(prng, 2, 5);
+      if(a === d) continue;
+      const num = c * e - f * b, den = f * a - c * d;
+      if(den <= 0) continue;
+      const val = num / den;
+      if(Number.isInteger(val)){ x = val; found = { a, b, c, d, e, f }; }
+    }
+    if(!found) found = { a:1, b:1, c:2, d:1, e:-1, f:3 }, x = -5;
+    const { a:a1, b:b1, c:c1, d:d1, e:e1, f:f1 } = found;
+    return {
+      left: FRAC(PAR(ADD(MUL(numAtom(a1), X()), numAtom(b1))), numAtom(c1)),
+      right: FRAC(PAR(ADD(MUL(numAtom(d1), X()), numAtom(e1))), numAtom(f1)),
+      moves: [ mv('mulBoth', { node: numAtom(f1) }), mv('mulCancel', { side:'right' }),
+               mv('mulBoth', { node: numAtom(c1) }), mv('mulCancel', { side:'left' }),
+               mv('distribute', { side:'left' }), mv('distribute', { side:'right' }),
+               mv('addBoth', { node: MUL(numAtom(-d1 * c1), X()) }),
+               mv('combine', { side:'left' }), mv('cancel', { side:'right', sig: absSig(MUL(numAtom(d1 * c1), X())) }),
+               mv('addBoth', { node: numAtom(-b1 * f1) }), mv('cancel', { side:'left', sig: absSig(numAtom(b1 * f1)) }),
+               mv('divBoth', { node: numAtom(f1 * a1 - c1 * d1) }), mv('mulCancel', { side:'left' }), mv('reduce', { side:'right' }) ],
+      deck: [ deckCard('mul', numAtom(f1)), deckCard('mul', numAtom(c1)), deckCard('add', MUL(numAtom(-d1 * c1), X())),
+              deckCard('add', numAtom(-b1 * f1)), deckCard('div', numAtom(f1 * a1 - c1 * d1)) ],
+      hint: `交叉相乘：先乘 ${f1} 再乘 ${c1} 去分母，展开括号，移项合并，除以 ${f1 * a1 - c1 * d1}。`
+    };
+  },
+  /* Ch20 大师试炼（融合所有机制） a(x+b)+e1 = c(x+dd)+e2 */
+  function(prng, pos, numeric, id){
+    let a, c, b, dd, e1, e2, x, found = null;
+    for(let tries = 0; tries < 300 && !found; tries++){
+      a = small(prng, 2, 4);
+      c = small(prng, 1, a - 1);                       // 保证 a > c（差为正）
+      b = rint(prng, 1, 5); dd = rint(prng, -5, -1);
+      e1 = rint(prng, 1, 6); e2 = rint(prng, 8, 16);
+      const num = c * dd + e2 - a * b - e1;
+      const den = a - c;
+      if(den !== 0 && num % den === 0){ x = num / den; found = { a, c, b, dd, e1, e2 }; }
+    }
+    if(!found) found = { a:3, c:2, b:2, dd:-1, e1:1, e2:14 }, x = 5;
+    const P = found;
+    const abe1 = P.a * P.b + P.e1;                     // 左侧常数
+    const cdd = P.c * P.dd + P.e2;                     // 右侧常数
+    const den = P.a - P.c;
+    const cx = MUL(numAtom(P.c), X());
+    return {
+      left: ADD(MUL(numAtom(P.a), PAR(ADD(X(), numAtom(P.b)))), numAtom(P.e1)),
+      right: ADD(MUL(numAtom(P.c), PAR(ADD(X(), numAtom(P.dd)))), numAtom(P.e2)),
+      moves: [ mv('distribute', { side:'left' }), mv('distribute', { side:'right' }),
+               mv('numMerge', { side:'left' }), mv('numMerge', { side:'right' }),
+               mv('addBoth', { node: MUL(numAtom(-P.c), X()) }),
+               mv('combine', { side:'left' }), mv('cancel', { side:'right', sig: absSig(cx) }),
+               mv('addBoth', { node: numAtom(-abe1) }), mv('cancel', { side:'left', sig: absSig(numAtom(abe1)) }),
+               mv('numMerge', { side:'right' }),
+               mv('divBoth', { node: numAtom(den) }), mv('mulCancel', { side:'left' }), mv('reduce', { side:'right' }) ],
+      deck: [ deckCard('add', MUL(numAtom(-P.c), X())), deckCard('add', numAtom(-abe1)), deckCard('div', numAtom(den)) ],
+      hint: `大师试炼：展开两个括号、两侧合并常数、移 ${P.c}x 合并、移常数、除以 ${den}，最终 x = ${x}。`
+    };
+  }
+];
+
+/* ============================ 回放（验证可解性） ============================ */
+function toItems(n){ return n.type === 'AddGroup' ? n.items.slice() : [n]; }
+function fromItems(items){
+  if(items.length === 0) return zeroAtom();
+  if(items.length === 1) return items[0];
+  return ADD(...items);
+}
+function cancelBySig(eq, side, sig){
+  const items = toItems(eq[side]);
+  const plus = items.findIndex(it => absSig(it) === sig && leadingSign(it) > 0);
+  const minus = items.findIndex(it => absSig(it) === sig && leadingSign(it) < 0);
+  if(plus < 0 || minus < 0) return;
+  eq[side] = fromItems(items.filter((_, k) => k !== plus && k !== minus));
+}
+function mulCancelReplay(eq, side){
+  const n = eq[side];
+  if(!n) return;
+  if(n.type === 'Fraction'){
+    const num = n.numerator, den = n.denominator;
+    let result = null;
+    if(num.type === 'MulGroup'){
+      const idx = num.factors.findIndex(f => f.type === 'Atom' && !f.isTarget && !f.special && f.symbol === den.symbol && f.sign === den.sign);
+      if(idx >= 0){
+        const factors = num.factors.filter((_, i) => i !== idx);
+        result = factors.length === 0 ? oneAtom() : (factors.length === 1 ? factors[0] : MUL(...factors));
+      }
+    } else if(num.type === 'Atom' && num.symbol === den.symbol && num.sign === den.sign && !num.isTarget){
+      result = oneAtom();
+    }
+    if(result) eq[side] = normalizeAST(result);
+  } else if(n.type === 'MulGroup'){
+    for(let i = 0; i < n.factors.length; i++){
+      const f = n.factors[i];
+      if(f.type === 'Fraction' && f.denominator){
+        const den = f.denominator;
+        const sib = n.factors.find((g, j) => j !== i && g.type === 'Atom' && !g.isTarget && !g.special && g.symbol === den.symbol && g.sign === den.sign);
+        if(sib){
+          const factors = n.factors.filter((g, j) => j !== i && g.id !== sib.id);
+          factors.push(f.numerator);
+          eq[side] = normalizeAST(MUL(...factors));
+          return;
+        }
+      }
+    }
+  }
+}
+function numMergeReplay(eq, side){
+  const items = toItems(eq[side]);
+  for(let i = 0; i < items.length; i++){
+    if(!isNumber(items[i])) continue;
+    for(let j = i + 1; j < items.length; j++){
+      if(isNumber(items[j])){
+        const v = numVal(items[i]) + numVal(items[j]);
+        const rest = items.filter((_, k) => k !== i && k !== j);
+        rest.push(numAtom(v));
+        eq[side] = fromItems(rest);
+        return;
+      }
+    }
+  }
+}
+function combineReplay(eq, side){
+  const items = toItems(eq[side]);
+  for(let i = 0; i < items.length; i++){
+    const c1 = coeffAndVar(items[i]);
+    if(!c1 || c1.vparts.length === 0) continue;
+    for(let j = i + 1; j < items.length; j++){
+      const c2 = coeffAndVar(items[j]);
+      if(c2 && sameVar(c1.vparts, c2.vparts)){
+        const g = { items };
+        applyCombineLike(g, i, j);
+        eq[side] = fromItems(g.items);
+        return;
+      }
+    }
+  }
+}
+function distributeReplay(eq, side){
+  const M = findFirst(eq[side], n => n.type === 'MulGroup' && n.factors.some(f => f.type === 'ParenGroup' || f.type === 'AddGroup') && n.factors.some(f => f.type === 'Atom' && !f.special));
+  if(M) applyDistribute(M);
+}
+function factorizeReplay(eq, side){
+  const g = findFirst(eq[side], n => n.type === 'AddGroup' && !!findFactorizablePair(n));
+  if(g){ const info = findFactorizablePair(g); if(info) applyFactorize(info); }
+}
+function reduceReplay(eq, side){
+  const f = findFirst(eq[side], n => n.type === 'Fraction' && reducible(n));
+  if(f) reduceFractionNode(f);
+}
+function mergeFracReplay(eq, side){
+  const g = eq[side];
+  const den = findFirst(g, n => n.type === 'Fraction' && n.denominator && n.denominator.type === 'Atom');
+  if(!den) return;
+  const group = findFirst(g, n => n.type === 'AddGroup' && n.items.filter(x => x.type === 'Fraction').length >= 2);
+  if(!group) return;
+  const fracs = group.items.filter(x => x.type === 'Fraction');
+  const d0 = fracs[0].denominator;
+  const match = fracs.find((f, i) => i > 0 && f.denominator && f.denominator.type === 'Atom' && f.denominator.symbol === d0.symbol && f.denominator.sign === d0.sign);
+  if(match) applyMergeFractions({ group, F1: fracs[0], F2: match });
+}
+function applyMove(eq, m){
+  switch(m.t){
+    case 'addBoth': eq.left = normalizeAST(addNodeToSide(eq.left, m.node)); eq.right = normalizeAST(addNodeToSide(eq.right, m.node)); break;
+    case 'mulBoth': eq.left = normalizeAST(mulNodeToSide(eq.left, m.node)); eq.right = normalizeAST(mulNodeToSide(eq.right, m.node)); break;
+    case 'divBoth': eq.left = normalizeAST(divNodeToSide(eq.left, m.node)); eq.right = normalizeAST(divNodeToSide(eq.right, m.node)); break;
+    case 'cancel': cancelBySig(eq, m.side, m.sig); break;
+    case 'mulCancel': mulCancelReplay(eq, m.side); break;
+    case 'distribute': distributeReplay(eq, m.side); break;
+    case 'factorize': factorizeReplay(eq, m.side); break;
+    case 'combine': combineReplay(eq, m.side); break;
+    case 'numMerge': numMergeReplay(eq, m.side); break;
+    case 'reduce': reduceReplay(eq, m.side); break;
+    case 'mergeFrac': mergeFracReplay(eq, m.side); break;
+  }
+  eq.left = normalizeAST(eq.left);
+  eq.right = normalizeAST(eq.right);
+  return eq;
+}
+function replay(eq, moves){
+  const c = deepClone(eq);
+  for(const m of moves) applyMove(c, m);
+  return c;
+}
+
+/* ============================ 状态 ============================ */
+let eq = null, currentLevel = null, currentId = 1, skin = 'monster';
+let steps = 0, balancing = null, history = [], dragState = null;
+let unlocked = parseInt(localStorage.getItem('dragonbox12.unlocked') || '1', 10);
+let stars = {};
+try { stars = JSON.parse(localStorage.getItem('dragonbox12.stars') || '{}'); } catch(e){ stars = {}; }
+const $ = id => document.getElementById(id);
+
+function snapshot(){ return { left: deepClone(eq.left), right: deepClone(eq.right), balancing: deepClone(balancing) }; }
+function pushHistory(){ history.push(snapshot()); if(history.length > 120) history.shift(); }
+function undo(){
+  if(!history.length) return;
+  const s = history.pop();
+  eq = { left:s.left, right:s.right };
+  balancing = s.balancing;
+  steps = Math.max(0, steps - 1);
+  render();
+}
+
+/* ============================ 渲染 ============================ */
+function renderDeck(){
+  const deck = currentLevel.deck;
+  $('deck').style.display = deck.length ? 'flex' : 'none';
+  $('deckCards').innerHTML = deck.map(c=>{
+    const neg = leadingSign(c.node) < 0;
+    const disabled = balancing && balancing.key !== c.key;
+    const active = balancing && !disabled;
+    const cls = ['deck-card', (c.op === 'add' && neg) ? 'night' : 'day', disabled ? 'disabled' : '', active ? 'active-card' : ''].filter(Boolean).join(' ');
+    const opLabel = c.op === 'mul' ? '×' : c.op === 'div' ? '÷' : '';
+    const badge = (c.op === 'add') ? `<span class="sign-badge ${neg ? 'minus' : ''}">${neg ? '−' : '+'}</span>` : '';
+    return `<div class="${cls}" data-kind="deck" data-deck-op="${c.op}" data-deck-key="${c.key}">${opLabel ? `<span class="op-label">${opLabel}</span>` : ''}${deckNodeHTML(c.node)}${badge}</div>`;
+  }).join('');
+}
+
+function render(){
+  const L = currentLevel;
+  document.body.dataset.skin = skin;
+  $('levelTitle').textContent = L.name;
+  const chSize = CHAPTERS[L.chapterIndex].end - CHAPTERS[L.chapterIndex].start + 1;
+  $('chapterTag').textContent = `${L.tag} · 本章第 ${L.pos} 关（共 ${chSize} 关）`;
+  $('stepCount').textContent = steps;
+  $('undoBtn').disabled = history.length === 0;
+
+  const hintEl = $('hint');
+  if(balancing){
+    const sideLabel = balancing.side === 'left' ? '左' : '右';
+    hintEl.classList.add('balance');
+    $('hintText').textContent = `⚖️ 天平待配平：请在「${sideLabel}侧」放入完全相同的卡片以恢复平衡。其它操作已锁定。`;
+  } else {
+    hintEl.classList.remove('balance');
+    $('hintText').textContent = L.hint;
+  }
+
+  $('leftSide').innerHTML = nodeHTML(eq.left);
+  $('rightSide').innerHTML = nodeHTML(eq.right);
+  $('leftSide').classList.toggle('pending-balance', !!(balancing && balancing.side === 'left'));
+  $('rightSide').classList.toggle('pending-balance', !!(balancing && balancing.side === 'right'));
+  renderDeck();
+}
+
+function loadLevel(id){
+  currentId = id;
+  currentLevel = generateLevel(id);
+  skin = currentLevel.skin;
+  steps = 0; balancing = null; history = [];
+  eq = { left: deepClone(currentLevel.left), right: deepClone(currentLevel.right) };
+  $('overlay').hidden = true;
+  $('mapOverlay').hidden = true;
+  render();
+}
+
+/* ============================ 音效 ============================ */
+let AC = null;
+function ac(){
+  if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if(AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function tone(freq, dur, type, gain, delay, slideTo){
+  const ctx = ac(); const t0 = ctx.currentTime + (delay || 0);
+  const o = ctx.createOscillator(); const g = ctx.createGain();
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(freq, t0);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(gain || 0.15, t0 + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function playPick(){ tone(660, 0.08, 'triangle', 0.12); tone(880, 0.06, 'sine', 0.08, 0.03); }
+function playPlace(){ tone(500, 0.08, 'triangle', 0.1); tone(700, 0.08, 'sine', 0.08, 0.04); }
+function playCancel(){ tone(220, 0.12, 'square', 0.07); tone(180, 0.16, 'square', 0.07, 0.06); tone(120, 0.2, 'sine', 0.1, 0.1); }
+function playCrystal(){ tone(1200, 0.12, 'sine', 0.12); tone(1600, 0.12, 'sine', 0.1, 0.07); tone(2000, 0.2, 'sine', 0.08, 0.14); }
+function playMerge(){ tone(300, 0.1, 'triangle', 0.12); tone(420, 0.12, 'triangle', 0.1, 0.05); }
+function playInvalid(){ tone(140, 0.18, 'sawtooth', 0.06); tone(110, 0.2, 'sawtooth', 0.06, 0.06); }
+function playVictory(){ [523,659,784,1046].forEach((f,i)=> tone(f, 0.5, 'triangle', 0.13, i*0.14)); tone(1318, 0.8, 'sine', 0.1, 0.56); }
+
+/* ============================ 胜利 ============================ */
+function victory(side){
+  const other = side === 'left' ? eq.right : eq.left;
+  const val = evaluateNumeric(other);
+  const target = skin === 'monster'
+    ? `<span class="ans-dragon">${ICONS.dragon}</span>`
+    : `<span class="ans-x">x</span>`;
+  const ans = val !== null
+    ? `<span class="ans-num">${val}</span>`
+    : `<span class="ans-node">${nodeHTML(other).replace(/data-kind="atom"/g, '')}</span>`;
+  $('answer').innerHTML = `${target}<span class="ans-eq">=</span>${ans}`;
+
+  const starCount = steps <= currentLevel.parSteps ? 3 : (steps <= Math.round(currentLevel.parSteps * 1.6) ? 2 : 1);
+  $('starsRow').innerHTML = [1,2,3].map(i => `<span class="st ${i <= starCount ? 'on' : ''}">★</span>`).join('');
+  const prev = stars[currentId] || 0;
+  if(starCount > prev) stars[currentId] = starCount;
+  localStorage.setItem('dragonbox12.stars', JSON.stringify(stars));
+
+  $('nextBtn').style.display = currentId < 350 ? 'inline-block' : 'none';
+  $('overlay').hidden = false;
+  playVictory();
+  spawnConfetti();
+  flyDragon();
+  unlocked = Math.max(unlocked, Math.min(350, currentId + 2));
+  localStorage.setItem('dragonbox12.unlocked', String(unlocked));
+}
+function spawnConfetti(){
+  const colors = ['#ffd166','#f94144','#4ea8de','#80ffdb','#b388eb','#ff9e00'];
+  for(let i = 0; i < 70; i++){
+    const d = document.createElement('div');
+    d.className = 'confetti';
+    d.style.left = (Math.random()*100) + 'vw';
+    d.style.background = colors[i % colors.length];
+    d.style.animationDelay = (Math.random()*0.6) + 's';
+    d.style.animationDuration = (2 + Math.random()*1.5) + 's';
+    d.style.transform = `rotate(${Math.random()*360}deg)`;
+    document.body.appendChild(d);
+    setTimeout(()=> d.remove(), 4200);
+  }
+}
+function flyDragon(){
+  const d = document.createElement('div');
+  d.className = 'dragon-fly'; d.textContent = '🐉';
+  document.body.appendChild(d);
+  setTimeout(()=> d.remove(), 3300);
+}
+
+/* ============================ 水晶 / 约分 点击 ============================ */
+function removeCrystal(id){
+  if(balancing) return;
+  const c = deepClone(eq);
+  const f = findFrameEq(c, id);
+  if(!f || !f.node.special) return;
+  pushHistory(); steps++;
+  if(f.parent){
+    if(f.parent.type === 'AddGroup') f.parent.items.splice(f.index, 1);
+    else if(f.parent.type === 'MulGroup') f.parent.factors.splice(f.index, 1);
+    else if(f.parent.type === 'Fraction'){
+      if(f.key === 'denominator') f.parent.denominator = null;
+      else f.parent.numerator = null;
+    }
+  } else {
+    c[f.side] = zeroAtom();
+  }
+  c.left = normalizeAST(c.left);
+  c.right = normalizeAST(c.right);
+  eq = c;
+  playMerge();
+  render();
+  checkWin();
+}
+function reduceFractionClick(fracId){
+  if(balancing) return;
+  const c = deepClone(eq);
+  const f = findFrameEq(c, fracId);
+  if(!f || f.node.type !== 'Fraction' || !reducible(f.node)) return;
+  pushHistory(); steps++;
+  reduceFractionNode(f.node);
+  c.left = normalizeAST(c.left);
+  c.right = normalizeAST(c.right);
+  eq = c;
+  playCrystal();
+  render();
+  checkWin();
+}
+
+/* ============================ 指针交互 ============================ */
+function validateHover(payload, el){
+  if(payload.kind === 'deck'){
+    const sideEl = el.closest('[data-side]');
+    if(!sideEl) return null;
+    const side = sideEl.dataset.side;
+    const valid = !balancing || (balancing.side === side && balancing.key === payload.key);
+    return { el: sideEl, side, valid };
+  }
+  if(payload.kind === 'atom'){
+    const card = el.closest('.card[data-kind="atom"]');
+    if(!card || card.dataset.id === payload.id) return null;
+    const a = analyzeDrop(eq, payload.id, card.dataset.id);
+    if(!a) return null;
+    return { el: card, id: card.dataset.id, valid: true };
+  }
+  return null;
+}
+function clearHover(){
+  if(dragState && dragState.hover){
+    dragState.hover.el.classList.remove('drop-valid','drop-invalid');
+    dragState.hover = null;
+  }
+}
+function startDrag(payload, el, e){
+  const ghost = el.cloneNode(true);
+  ghost.classList.add('ghost');
+  const r = el.getBoundingClientRect();
+  dragState = { payload, el, ghost, startX:e.clientX, startY:e.clientY, ox:r.width/2, oy:r.height/2, moved:false, hover:null };
+  ghost.style.left = (e.clientX - r.width/2) + 'px';
+  ghost.style.top = (e.clientY - r.height/2) + 'px';
+  document.body.appendChild(ghost);
+  playPick();
+}
+function onPointerDown(e){
+  if(e.button !== undefined && e.button !== 0) return;
+  const el = e.target.closest('[data-kind]');
+  if(!el) return;
+  ac();
+  if(el.dataset.kind === 'atom'){
+    if(balancing){ playInvalid(); return; }
+    if(el.dataset.special === 'zero' || el.dataset.special === 'one') return;
+    startDrag({ kind:'atom', id: el.dataset.id }, el, e);
+  } else if(el.dataset.kind === 'deck'){
+    if(balancing){
+      if(balancing.key !== el.dataset.deckKey){ playInvalid(); return; }
+    }
+    const op = el.dataset.deckOp;
+    const card = currentLevel.deck.find(c => c.key === el.dataset.deckKey);
+    if(!card) return;
+    startDrag({ kind:'deck', op, node: card.node, key: card.key }, el, e);
+  }
+  if(e.cancelable) e.preventDefault();
+}
+function onPointerMove(e){
+  if(!dragState) return;
+  const dx = e.clientX - dragState.startX, dy = e.clientY - dragState.startY;
+  if(!dragState.moved && (dx*dx + dy*dy) > 16){
+    dragState.moved = true;
+    if(dragState.el) dragState.el.classList.add('drag-source');
+  }
+  dragState.ghost.style.left = (e.clientX - dragState.ox) + 'px';
+  dragState.ghost.style.top = (e.clientY - dragState.oy) + 'px';
+  clearHover();
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  if(under){
+    const t = validateHover(dragState.payload, under);
+    if(t){
+      t.el.classList.add(t.valid ? 'drop-valid' : 'drop-invalid');
+      dragState.hover = t;
+    }
+  }
+  if(e.cancelable) e.preventDefault();
+}
+function onPointerUp(e){
+  if(!dragState){ handleTap(e); return; }
+  const payload = dragState.payload;
+  const moved = dragState.moved;
+  clearHover();
+  if(dragState.el) dragState.el.classList.remove('drag-source');
+  const ghost = dragState.ghost;
+  dragState = null;
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const target = under ? validateHover(payload, under) : null;
+  if(target && target.valid){
+    if(ghost) ghost.remove();
+    performDrop(payload, target);
+    return;
+  }
+  if(moved){
+    playInvalid();
+    if(ghost){ ghost.classList.add('shake'); setTimeout(()=> ghost.remove(), 380); }
+  } else if(ghost){ ghost.remove(); }
+}
+function handleTap(e){
+  const frac = e.target.closest('.fraction[data-frac-id]');
+  if(frac){
+    const id = frac.dataset.fracId;
+    const f = findFrameEq(eq, id);
+    if(f && f.node.type === 'Fraction' && reducible(f.node)){ reduceFractionClick(id); return; }
+  }
+  const el = e.target.closest('.card[data-kind="atom"][data-special]');
+  if(el && (el.dataset.special === 'zero' || el.dataset.special === 'one')){
+    removeCrystal(el.dataset.id);
+  }
+}
+function performDrop(payload, target){
+  if(payload.kind === 'deck'){ performDeckDrop(payload, target.side); return; }
+  pushHistory(); steps++;
+  const c = deepClone(eq);
+  const a = analyzeDrop(c, payload.id, target.id);
+  if(!a){ history.pop(); steps--; playInvalid(); return; }
+  applyAnalysis(c, a);
+  c.left = normalizeAST(c.left);
+  c.right = normalizeAST(c.right);
+  eq = c;
+  render();
+  checkWin();
+}
+
+/* ============================ 章节地图 ============================ */
+function renderMap(){
+  $('mapList').innerHTML = CHAPTERS.map((ch, ci)=>{
+    const ids = [];
+    for(let id = ch.start; id <= ch.end; id++) ids.push(id);
+    const body = ids.map(id=>{
+      const s = stars[id] || 0;
+      const locked = id > unlocked;
+      const cls = ['map-lvl', locked ? 'locked' : '', id === currentId ? 'current' : ''].filter(Boolean).join(' ');
+      const starStr = s > 0 ? '★'.repeat(s) : '';
+      return `<button class="${cls}" data-id="${id}" ${locked ? 'disabled' : ''}>${id}<span class="lv-stars">${starStr}</span></button>`;
+    }).join('');
+    const collapsed = ci !== currentLevel.chapterIndex;
+    return `<div class="chapter ${collapsed ? 'collapsed' : ''}" data-ch="${ci}">
+      <div class="chapter-head"><span class="ch-idx">${ci+1}</span>
+        <div><div class="ch-name">${ch.name}</div><div class="ch-tag">${ch.tag}</div></div>
+        <span class="ch-range">${ch.start}–${ch.end}</span><span class="ch-caret">▾</span></div>
+      <div class="chapter-body">${body}</div></div>`;
+  }).join('');
+  $('mapUnlockAll').checked = unlocked >= 350;
+}
+function openMap(){
+  renderMap();
+  $('mapOverlay').hidden = false;
+}
+
+/* ============================ 提示脉冲 ============================ */
+function pulseHint(){
+  const L = currentLevel;
+  const target = L.hintPulse;
+  let els = [];
+  if(target === 'deck') els = Array.from(document.querySelectorAll('.deck-card'));
+  else els = Array.from(document.querySelectorAll(`[data-side="${target}"] .card[data-kind="atom"]`));
+  els.forEach(el => el.classList.remove('hint-pulse'));
+  requestAnimationFrame(()=> requestAnimationFrame(()=> {
+    els.forEach(el => el.classList.add('hint-pulse'));
+    setTimeout(()=> els.forEach(el => el.classList.remove('hint-pulse')), 2100);
+  }));
+}
+
+/* ============================ 事件绑定与初始化 ============================ */
+document.addEventListener('pointerdown', onPointerDown);
+window.addEventListener('pointermove', onPointerMove);
+window.addEventListener('pointerup', onPointerUp);
+
+$('undoBtn').addEventListener('click', undo);
+$('resetBtn').addEventListener('click', ()=> loadLevel(currentId));
+$('nextBtn').addEventListener('click', ()=> loadLevel(currentId + 1));
+$('againBtn').addEventListener('click', ()=> loadLevel(currentId));
+$('mapBtn').addEventListener('click', openMap);
+$('mapClose').addEventListener('click', ()=> $('mapOverlay').hidden = true);
+$('hintPulseBtn').addEventListener('click', pulseHint);
+$('mapList').addEventListener('click', e=>{
+  const b = e.target.closest('.map-lvl');
+  if(!b || b.disabled) return;
+  loadLevel(+b.dataset.id);
+});
+$('mapList').addEventListener('click', e=>{
+  const head = e.target.closest('.chapter-head');
+  if(head){ head.parentElement.classList.toggle('collapsed'); }
+});
+$('unlockAll').addEventListener('click', ()=>{
+  unlocked = 350;
+  localStorage.setItem('dragonbox12.unlocked', '350');
+  renderMap();
+});
+$('mapUnlockAll').addEventListener('change', e=>{
+  if(e.target.checked){
+    unlocked = 350;
+    localStorage.setItem('dragonbox12.unlocked', '350');
+  }
+  renderMap();
+});
+
+let savedCurrent = parseInt(localStorage.getItem('dragonbox12.current') || '1', 10);
+if(!(savedCurrent >= 1 && savedCurrent <= 350)) savedCurrent = 1;
+loadLevel(savedCurrent);
+window.addEventListener('beforeunload', ()=> localStorage.setItem('dragonbox12.current', String(currentId)));
+</script>
+</body>
+</html>

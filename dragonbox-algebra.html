@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DragonBox Algebra · Web 原型（AST 驱动）</title>
+<style>
+  :root{
+    --gold:#ffd166; --gold2:#f4a261;
+    --ink:#1d3557;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    color:#f4f1ff; min-height:100vh; overflow-x:hidden;
+    background:#0d1333; transition:background .4s;
+  }
+  body[data-skin="monster"]{ background: radial-gradient(1200px 700px at 50% -10%, #26306e 0%, #141a45 45%, #0a0e2a 100%); }
+  body[data-skin="hybrid"]{ background: radial-gradient(1200px 700px at 50% -10%, #3a2a66 0%, #1f1740 45%, #0e0a24 100%); }
+  body[data-skin="algebra"]{ background: radial-gradient(1200px 700px at 50% -10%, #fdf7ec 0%, #f3e8d3 60%, #e8d9bd 100%); color:#2a2a2a; }
+
+  .stars{ position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.8;
+    background-image:
+      radial-gradient(1.5px 1.5px at 12% 22%, #fff, transparent),
+      radial-gradient(1px 1px at 30% 60%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 48% 15%, #fff, transparent),
+      radial-gradient(1px 1px at 66% 42%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 80% 70%, #fff, transparent),
+      radial-gradient(1px 1px at 90% 25%, #fff, transparent),
+      radial-gradient(1px 1px at 20% 85%, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 72% 88%, #fff, transparent);
+  }
+  [data-skin="algebra"] .stars{ opacity:0; }
+
+  header{
+    position:relative; z-index:2; display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding:14px 22px; border-bottom:1px solid rgba(255,255,255,.08);
+    background:rgba(10,10,30,.35); backdrop-filter: blur(6px);
+  }
+  [data-skin="algebra"] header{ background:rgba(120,95,60,.10); border-bottom:1px solid rgba(120,95,60,.25); }
+  .brand{ display:flex; align-items:center; gap:8px; font-weight:800; font-size:18px; }
+  .brand .logo{ font-size:26px; filter: drop-shadow(0 2px 4px rgba(0,0,0,.4)); }
+  .levels{ display:flex; gap:7px; flex-wrap:wrap; }
+  .lvl-btn{
+    width:40px; height:40px; border-radius:12px; border:2px solid rgba(255,255,255,.18);
+    background:rgba(255,255,255,.06); color:#f4f1ff; font-weight:800; font-size:15px; cursor:pointer;
+    transition:transform .12s, background .2s, border-color .2s; position:relative;
+  }
+  [data-skin="algebra"] .lvl-btn{ border-color:rgba(80,60,30,.3); color:#4a3a1e; background:rgba(255,255,255,.5); }
+  .lvl-btn:hover{ transform:translateY(-2px); }
+  .lvl-btn.active{ background:var(--gold); border-color:var(--gold2); color:#4a3200; box-shadow:0 3px 10px rgba(255,209,102,.5); }
+  .lvl-btn.done{ border-color:#4ade80; color:#4ade80; }
+  .lvl-btn.locked{ opacity:.4; cursor:not-allowed; }
+  .controls{ margin-left:auto; display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+  .ctl{
+    border:2px solid rgba(255,255,255,.2); background:rgba(255,255,255,.08); color:#f4f1ff;
+    padding:8px 13px; border-radius:12px; font-weight:700; font-size:14px; cursor:pointer;
+    transition:transform .1s, background .2s;
+  }
+  [data-skin="algebra"] .ctl{ border-color:rgba(80,60,30,.35); color:#4a3a1e; background:rgba(255,255,255,.6); }
+  .ctl:hover{ background:rgba(255,255,255,.16); }
+  .ctl:disabled{ opacity:.4; cursor:not-allowed; }
+  .ctl.primary{ background:var(--gold); border-color:var(--gold2); color:#4a3200; }
+  .steps{ font-size:13px; opacity:.85; white-space:nowrap; }
+  .steps b{ font-size:17px; color:var(--gold); }
+
+  main{ position:relative; z-index:1; max-width:1080px; margin:0 auto; padding:20px 18px 40px; }
+  .level-title{ text-align:center; font-size:22px; font-weight:800; margin:6px 0 4px; }
+  [data-skin="algebra"] .level-title{ color:#3a2a10; }
+  .hint{
+    text-align:center; max-width:760px; margin:0 auto 16px; font-size:14.5px; line-height:1.6;
+    color:#cfd6ff; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1);
+    padding:10px 16px; border-radius:14px; transition:all .3s;
+  }
+  [data-skin="algebra"] .hint{ color:#5b4a2a; background:rgba(255,255,255,.45); border-color:rgba(120,95,60,.3); }
+  .hint.balance{ border-color:var(--gold); color:var(--gold); animation:breathe 1.4s ease-in-out infinite; }
+  [data-skin="algebra"] .hint.balance{ color:#a36900; }
+
+  .stage{
+    display:flex; align-items:stretch; justify-content:center; gap:14px;
+    padding:22px 14px; border-radius:22px;
+    background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07);
+  }
+  [data-skin="algebra"] .stage{ background:rgba(255,255,255,.35); border:1px solid rgba(120,95,60,.2); }
+  .side{
+    flex:1 1 0; min-width:220px; min-height:170px; position:relative;
+    display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px;
+    padding:22px 16px; border-radius:18px;
+    border:2px dashed rgba(255,255,255,.14); background:rgba(0,0,0,.10);
+    transition:border-color .2s, background .2s, box-shadow .2s;
+  }
+  [data-skin="algebra"] .side{ border-color:rgba(120,95,60,.25); background:rgba(255,255,255,.4); }
+  .side.drop-valid{ border-color:#4ade80; background:rgba(74,222,128,.14); animation:pulse .7s ease-in-out infinite; }
+  .side.drop-invalid{ border-color:#f43f5e; background:rgba(244,63,94,.14); }
+  .side.pending-balance{ border-color:var(--gold); background:rgba(255,209,102,.10); animation:breathe 1.3s ease-in-out infinite; }
+
+  .divider{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:0 2px; }
+  .scale{ width:52px; height:52px; }
+  .badge{
+    width:54px; height:54px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(160deg,#ffd166,#f4a261); color:#5b3a00; font-weight:900; font-size:26px;
+    box-shadow:0 0 0 5px rgba(255,209,102,.22), 0 4px 12px rgba(0,0,0,.35);
+  }
+  [data-skin="algebra"] .badge{ background:#4a3a1e; color:#f3e8d3; box-shadow:0 0 0 5px rgba(74,58,30,.15); }
+
+  /* ---------- Cards (monster / hybrid) ---------- */
+  .card{
+    width:74px; height:74px; border-radius:17px; position:relative; flex:0 0 auto;
+    display:flex; align-items:center; justify-content:center;
+    cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none;
+    transition:transform .14s, box-shadow .14s, filter .14s;
+  }
+  .card .icon{ width:56px; height:56px; display:block; }
+  .card.day{ background:linear-gradient(160deg,#fffdf4,#efe3c8); border:2px solid #d8c9a8;
+    box-shadow:0 5px 12px rgba(0,0,0,.28), inset 0 2px 0 rgba(255,255,255,.7); }
+  .card.night{ background:linear-gradient(160deg,#41227a,#241040); border:2px solid #9d4edd;
+    box-shadow:0 0 16px rgba(157,78,221,.55), 0 5px 12px rgba(0,0,0,.45); }
+  .card.target{ background:radial-gradient(circle at 30% 22%, #7b2cbf, #3c096c); border:3px solid var(--gold);
+    box-shadow:0 0 22px rgba(255,209,102,.75), 0 6px 16px rgba(0,0,0,.5); width:88px; height:88px; }
+  .card.target .icon{ width:62px; height:62px; }
+  .card.special.zero{ background:radial-gradient(circle,#6a3fae,#2a1250); border:2px dashed #b388eb;
+    box-shadow:0 0 18px rgba(179,136,235,.6); }
+  .card.special.one{ background:radial-gradient(circle,#c9fff1,#0b6e64); border:2px solid #7fffd4;
+    box-shadow:0 0 20px rgba(127,255,212,.8); }
+  .sym{ font-size:38px; font-weight:900; color:#2a2a2a; font-family:Georgia,"Times New Roman",serif; }
+  .card.night .sym{ color:#e9d5ff; }
+  .card.target .sym{ color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.5); }
+
+  /* 正负号徽章：白卡=＋正项，紫黑卡=−负项，直观标识符号 */
+  .sign-badge{
+    position:absolute; top:-8px; right:-8px; width:25px; height:25px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:16px; font-weight:900; line-height:1; pointer-events:none;
+    background:#34d399; color:#052e16; border:2px solid #fff;
+    box-shadow:0 2px 5px rgba(0,0,0,.35); z-index:4;
+  }
+  .sign-badge.minus{ background:#f43f5e; color:#fff; }
+  [data-skin="algebra"] .sign-badge{ display:none; }
+
+  .legend{ text-align:center; font-size:13px; margin:10px auto 0; display:flex; gap:18px; justify-content:center; flex-wrap:wrap; color:#dfe3ff; }
+  [data-skin="algebra"] .legend{ display:none; }
+  .legend .lg{ display:inline-flex; align-items:center; gap:6px; }
+  .legend .dot{ width:14px; height:14px; border-radius:4px; display:inline-block; }
+  .legend .dot.day{ background:linear-gradient(160deg,#fffdf4,#efe3c8); border:1px solid #d8c9a8; }
+  .legend .dot.night{ background:linear-gradient(160deg,#41227a,#241040); border:1px solid #9d4edd; }
+
+  .drag-source{ opacity:.35; }
+  .card.drop-valid{ outline:3px solid #4ade80; outline-offset:2px; animation:pulse .7s ease-in-out infinite; }
+  .ghost{
+    position:fixed; z-index:1000; pointer-events:none; transform:scale(1.08);
+    filter:drop-shadow(0 12px 18px rgba(0,0,0,.5)); margin:0;
+  }
+  .ghost.shake, .shake{ animation:shake .36s ease-in-out; }
+
+  /* ---------- Algebra skin overrides ---------- */
+  [data-skin="algebra"] .card{
+    background:none; border:none; box-shadow:none; width:auto; height:auto; border-radius:0;
+    cursor:grab; padding:2px 1px;
+  }
+  [data-skin="algebra"] .card.alg{
+    display:inline-block; color:#1b1b1b; font-size:34px; font-family:Georgia,"Times New Roman",serif;
+    font-style:italic; font-weight:600; line-height:1.1;
+  }
+  [data-skin="algebra"] .card.alg.num{ font-style:normal; }
+  [data-skin="algebra"] .card.alg.target{ color:#6a1fb1; font-weight:900; }
+  [data-skin="algebra"] .card.alg.special{ border-bottom:1.5px dashed #999; font-style:normal; }
+  [data-skin="algebra"] .card.alg.drop-valid{ outline:none; background:rgba(74,222,128,.25); border-radius:4px; }
+
+  .addgroup{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+  .mulgroup{ display:flex; flex-wrap:wrap; align-items:center; gap:3px; }
+  .sep{ font-size:26px; font-weight:700; color:#cfd6ff; opacity:.6; margin:0 2px; }
+  .sep.times{ font-size:20px; }
+  .fraction{ display:inline-flex; flex-direction:column; align-items:center; vertical-align:middle; }
+  .fraction .num, .fraction .den{ display:flex; align-items:center; justify-content:center; gap:3px; }
+  .fraction .fracbar{ width:100%; min-width:44px; height:5px; background:#c9a06a; border-radius:3px; margin:3px 0; }
+
+  .addgroup.alg, .mulgroup.alg{ display:inline-flex; flex-wrap:wrap; align-items:baseline; gap:0; }
+  .fraction.alg{ display:inline-flex; flex-direction:column; align-items:center; }
+  .fraction.alg .num, .fraction.alg .den{ padding:0 6px; }
+  .fraction.alg .fracbar{ width:100%; min-width:36px; height:2px; background:#111; border-radius:1px; margin:2px 0; }
+
+  /* ---------- Deck ---------- */
+  .deck{ display:flex; flex-direction:column; gap:12px; align-items:center; margin-top:22px; }
+  .deck-tools{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .deck-label{ font-weight:800; opacity:.85; }
+  .modes{ display:flex; gap:6px; }
+  .mode-btn{
+    border:2px solid rgba(255,255,255,.2); background:rgba(255,255,255,.08); color:#f4f1ff;
+    padding:7px 14px; border-radius:12px; font-weight:700; font-size:14px; cursor:pointer; transition:all .15s;
+  }
+  [data-skin="algebra"] .mode-btn{ border-color:rgba(80,60,30,.35); color:#4a3a1e; background:rgba(255,255,255,.6); }
+  .mode-btn.active{ background:var(--gold); border-color:var(--gold2); color:#4a3200; box-shadow:0 3px 10px rgba(255,209,102,.5); }
+  .mode-btn:disabled{ opacity:.4; cursor:not-allowed; }
+  .deck-cards{ display:flex; gap:16px; flex-wrap:wrap; justify-content:center; min-height:74px; }
+  .deck-card{
+    width:74px; height:74px; border-radius:17px; position:relative; display:flex; align-items:center; justify-content:center;
+    cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none;
+    transition:transform .14s, box-shadow .14s, opacity .2s;
+  }
+  .deck-card .icon{ width:56px; height:56px; display:block; }
+  .deck-card.day{ background:linear-gradient(160deg,#fffdf4,#efe3c8); border:2px solid #d8c9a8;
+    box-shadow:0 5px 12px rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.7); }
+  .deck-card.night{ background:linear-gradient(160deg,#41227a,#241040); border:2px solid #9d4edd;
+    box-shadow:0 0 16px rgba(157,78,221,.55), 0 5px 12px rgba(0,0,0,.45); }
+  .deck-card .sym{ color:#2a2a2a; }
+  .deck-card.night .sym{ color:#e9d5ff; }
+  .deck-card.disabled{ opacity:.28; cursor:not-allowed; }
+  .deck-card.active-card{ animation:breathe 1.2s ease-in-out infinite; }
+  .foot-note{ text-align:center; margin-top:18px; font-size:12px; opacity:.55; }
+  .unlock{ display:block; margin:14px auto 0; font-size:12px; opacity:.6; background:none; border:none; color:inherit; cursor:pointer; text-decoration:underline; }
+
+  /* ---------- Overlay ---------- */
+  .overlay{ position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center;
+    background:rgba(10,8,30,.78); backdrop-filter:blur(5px); }
+  .overlay[hidden]{ display:none; }
+  .panel{
+    background:linear-gradient(160deg,#241a45,#141033); border:2px solid var(--gold); border-radius:24px;
+    padding:34px 44px; text-align:center; max-width:420px; box-shadow:0 20px 60px rgba(0,0,0,.6);
+    position:relative; overflow:hidden;
+  }
+  .panel h2{ margin:4px 0 10px; font-size:28px; }
+  .answer{ font-size:34px; font-weight:900; display:flex; align-items:center; justify-content:center; gap:12px; margin:14px 0 22px; flex-wrap:wrap; }
+  .answer .ans-x{ color:#fff; font-family:Georgia,"Times New Roman",serif; font-style:italic; }
+  .answer .ans-eq{ color:var(--gold); }
+  .answer .ans-num{ color:var(--gold); }
+  .answer .ans-dragon{ display:inline-flex; }
+  .answer .ans-dragon .icon{ width:58px; height:58px; }
+  .answer .ans-node{ display:inline-flex; align-items:center; }
+  .answer .ans-node .card{ width:60px; height:60px; cursor:default; }
+  .answer .ans-node .card .icon{ width:46px; height:46px; }
+  .answer .ans-node .card .sym{ font-size:32px; }
+  .ov-btns{ display:flex; gap:12px; justify-content:center; }
+
+  .confetti{ position:fixed; top:-20px; width:10px; height:16px; border-radius:2px; z-index:60; animation:fall linear forwards; pointer-events:none; }
+  .dragon-fly{ position:fixed; left:-90px; top:26%; font-size:76px; z-index:61; animation:fly 3.2s ease-in-out forwards; pointer-events:none; filter:drop-shadow(0 8px 14px rgba(0,0,0,.4)); }
+
+  @keyframes pulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(74,222,128,.55);} 50%{ box-shadow:0 0 0 8px rgba(74,222,128,0);} }
+  @keyframes breathe{ 0%,100%{ box-shadow:0 0 0 0 rgba(255,209,102,.5);} 50%{ box-shadow:0 0 0 12px rgba(255,209,102,0);} }
+  @keyframes shake{ 0%,100%{ transform:translateX(0);} 20%{ transform:translateX(-7px);} 40%{ transform:translateX(7px);} 60%{ transform:translateX(-5px);} 80%{ transform:translateX(5px);} }
+  @keyframes fall{ to{ transform:translateY(112vh) rotate(720deg); opacity:.7; } }
+  @keyframes fly{ 0%{ left:-90px; transform:rotate(0);} 45%{ top:16%; transform:rotate(-10deg) scale(1.05);} 100%{ left:112vw; transform:rotate(8deg);} }
+
+  @media (max-width:720px){
+    .card{ width:62px; height:62px; border-radius:14px; }
+    .card.target{ width:74px; height:74px; }
+    .card .icon{ width:46px; height:46px; }
+    .side{ min-width:130px; min-height:130px; }
+    .sym{ font-size:30px; }
+  }
+</style>
+</head>
+<body data-skin="monster">
+  <div class="stars"></div>
+
+  <header>
+    <div class="brand"><span class="logo">🐉</span> DragonBox Algebra</div>
+    <div class="levels" id="levels"></div>
+    <div class="controls">
+      <span class="steps">步数 <b id="stepCount">0</b></span>
+      <button id="undoBtn" class="ctl" title="撤销上一步">↩ 撤销</button>
+      <button id="resetBtn" class="ctl" title="重置当前关卡">⟲ 重置</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="level-title" id="levelTitle"></div>
+    <div class="hint" id="hint"></div>
+    <div class="legend">
+      <span class="lg"><span class="dot day"></span>白卡 = 正项（＋）</span>
+      <span class="lg"><span class="dot night"></span>紫黑卡 = 负项（−）</span>
+    </div>
+
+    <div class="stage">
+      <div class="side" id="leftSide" data-side="left"></div>
+      <div class="divider">
+        <svg class="scale" viewBox="0 0 64 64" aria-hidden="true">
+          <line x1="32" y1="8" x2="32" y2="18" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+          <line x1="13" y1="18" x2="51" y2="18" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+          <path d="M13 18 L9 40 M51 18 L55 40" stroke="#ffd166" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <path d="M0 40 h18 a9 9 0 0 0 -18 0 Z" fill="#ffd166"/>
+          <path d="M46 40 h18 a9 9 0 0 1 -18 0 Z" fill="#ffd166"/>
+          <line x1="32" y1="18" x2="32" y2="30" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="32" cy="30" r="2.6" fill="#ffd166"/>
+        </svg>
+        <div class="badge">=</div>
+      </div>
+      <div class="side" id="rightSide" data-side="right"></div>
+    </div>
+
+    <div class="deck" id="deck">
+      <div class="deck-tools">
+        <span class="deck-label">🗂 牌堆</span>
+        <div class="modes">
+          <button data-mode="add" class="mode-btn active">＋ 加法</button>
+          <button data-mode="mul" class="mode-btn">× 乘法</button>
+          <button data-mode="div" class="mode-btn">÷ 除法</button>
+        </div>
+        <span class="deck-label" style="font-weight:400;font-size:12px;opacity:.7" id="modeNote"></span>
+      </div>
+      <div class="deck-cards" id="deckCards"></div>
+    </div>
+
+    <div class="foot-note">纯内存 AST 驱动 · 所有操作均为合法树变换 · 拖动卡片 / 点击水晶（漩涡卡、闪亮水晶卡）</div>
+    <button id="unlockAll" class="unlock">🔓 解锁全部关卡（调试）</button>
+  </main>
+
+  <div class="overlay" id="overlay" hidden>
+    <div class="panel">
+      <h2>🎉 通关！</h2>
+      <div class="answer" id="answer"></div>
+      <div class="ov-btns">
+        <button id="nextBtn" class="ctl primary">下一关 →</button>
+        <button id="againBtn" class="ctl">再玩一次</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+"use strict";
+/* =========================================================================
+   DragonBox Algebra · Web 原型
+   ---------------------------------------------------------------------
+   架构说明：
+   - 唯一数据源（Single Source of Truth）是内存中的抽象语法树 AST。
+     方程状态为 { left: Node, right: Node }。
+   - 所有交互都是「树变换」：操作直接改写 AST 节点，随后整体重渲染。
+   - 严禁通过 DOM 位置判断数学逻辑；DOM 只是 AST 的投影。
+   ========================================================================= */
+
+/* ----------------------------- 基础工具 ----------------------------- */
+let _uid = 0;
+function uid(){ return 'n' + (++_uid) + '_' + Math.random().toString(36).slice(2, 7); }
+
+function deepClone(x){ return JSON.parse(JSON.stringify(x)); }
+
+/* 构造原子节点（Atom） */
+function mk(symbol, sign, extra){
+  return Object.assign({ type:'Atom', id:uid(), symbol: String(symbol), sign: sign }, extra || {});
+}
+
+/* ------------------------- AST 归一化 normalizeAST -------------------------
+   每次变换后调用，清理冗余包装：
+   - 只有一个元素的 AddGroup / MulGroup 自动拆包；
+   - 分母为 special:'one'（或数字 1）时自动剥去 Fraction 外壳；
+   - 空 AddGroup 退化为 0 占位，空 MulGroup 退化为 1。 */
+function normalizeAST(node){
+  if(!node) return null;
+  switch(node.type){
+    case 'Atom': return node;
+    case 'AddGroup': {
+      let items = node.items.map(normalizeAST).filter(Boolean);
+      const flat = [];
+      for(const it of items){ if(it.type === 'AddGroup') flat.push(...it.items); else flat.push(it); }
+      items = flat;
+      if(items.length === 1) return items[0];
+      if(items.length === 0) return { type:'Atom', id:uid(), symbol:'0', sign:1, special:'zero' };
+      return { type:'AddGroup', id:node.id, items: items };
+    }
+    case 'MulGroup': {
+      let factors = node.factors.map(normalizeAST).filter(Boolean);
+      const flat = [];
+      for(const f of factors){ if(f.type === 'MulGroup') flat.push(...f.factors); else flat.push(f); }
+      factors = flat;
+      if(factors.length === 1) return factors[0];
+      if(factors.length === 0) return { type:'Atom', id:uid(), symbol:'1', sign:1, special:'one' };
+      return { type:'MulGroup', id:node.id, factors: factors };
+    }
+    case 'Fraction': {
+      const num = normalizeAST(node.numerator);
+      const den = normalizeAST(node.denominator);
+      if(!den) return num;                                   // 分母被约掉 → 剥壳
+      if(den.type === 'Atom' && (den.special === 'one' || (den.symbol === '1' && !den.isTarget))) return num;
+      if(!num) return den;
+      return { type:'Fraction', id:node.id, numerator:num, denominator:den };
+    }
+  }
+  return node;
+}
+
+/* 数值符号 / 算术求值辅助 */
+function isNumber(n){ return n && n.type === 'Atom' && !n.isTarget && !n.special && /^\d+$/.test(n.symbol); }
+function numVal(n){ return parseInt(n.symbol, 10) * n.sign; }
+
+/* 递归求一个节点的「领头符号」——用于代数皮肤里的正负号排版 */
+function leadingSign(n){
+  if(!n) return 1;
+  switch(n.type){
+    case 'Atom': return n.special ? 1 : n.sign;
+    case 'AddGroup': return n.items.length ? leadingSign(n.items[0]) : 1;
+    case 'MulGroup': return n.factors.reduce((a,f)=> a * leadingSign(f), 1);
+    case 'Fraction': return leadingSign(n.numerator) * leadingSign(n.denominator);
+  }
+  return 1;
+}
+
+/* 若节点是纯数字算式，则求出数值；否则返回 null（用于胜利时给出 x 的数值答案） */
+function evaluateNumeric(n){
+  if(!n) return null;
+  switch(n.type){
+    case 'Atom':
+      if(n.special === 'zero') return 0;
+      if(isNumber(n)) return numVal(n);
+      return null;
+    case 'AddGroup': {
+      let s = 0;
+      for(const it of n.items){ const v = evaluateNumeric(it); if(v === null) return null; s += v; }
+      return s;
+    }
+    case 'MulGroup': {
+      let p = 1;
+      for(const f of n.factors){ const v = evaluateNumeric(f); if(v === null) return null; p *= v; }
+      return p;
+    }
+    case 'Fraction': {
+      const a = evaluateNumeric(n.numerator), b = evaluateNumeric(n.denominator);
+      if(a === null || b === null || b === 0) return null;
+      return a / b;
+    }
+  }
+  return null;
+}
+
+/* ------------------------- 树内查找（带父引用） -------------------------
+   返回 { node, parent, key, index, side }，key ∈ items|factors|numerator|denominator。
+   引用指向当前 AST 对象本身，便于原地改写。 */
+function findFrame(node, id, parent, key, index, side, gp){
+  if(!node) return null;
+  if(node.id === id) return { node, parent, key, index, side, gp: gp || null };
+  let kids = [];
+  if(node.type === 'AddGroup') kids = node.items.map((c,i)=>({c, key:'items', i}));
+  else if(node.type === 'MulGroup') kids = node.factors.map((c,i)=>({c, key:'factors', i}));
+  else if(node.type === 'Fraction') kids = [{c:node.numerator, key:'numerator', i:0}, {c:node.denominator, key:'denominator', i:0}];
+  for(const k of kids){
+    const childGP = parent ? { node: parent, key: key, index: index } : null;
+    const r = findFrame(k.c, id, node, k.key, k.i, side, childGP);
+    if(r) return r;
+  }
+  return null;
+}
+function findFrameEq(eq, id){
+  const l = findFrame(eq.left, id, null, null, null, 'left');
+  if(l) return l;
+  return findFrame(eq.right, id, null, null, null, 'right');
+}
+
+/* ------------------------- 帧位置判定辅助 ------------------------- */
+function isDenFrame(f){ return !!(f.parent && f.parent.type === 'Fraction' && f.key === 'denominator'); }
+/* 原子是否是某个 Fraction 分子（MulGroup）里的因子：其父为 MulGroup，且祖父为 Fraction 的 numerator */
+function isNumFrame(f){
+  return !!(f.parent && f.parent.type === 'MulGroup' && f.gp && f.gp.node
+    && f.gp.node.type === 'Fraction' && f.gp.key === 'numerator');
+}
+function isSingleNumFrame(f){ return !!(f.parent && f.parent.type === 'Fraction' && f.key === 'numerator' && f.node.type === 'Atom'); }
+function isPlainFactorFrame(f){ return !!(f.parent && f.parent.type === 'MulGroup' && !isNumFrame(f)); }
+function fractionOf(f){
+  if(isDenFrame(f)) return f.parent;
+  if(isNumFrame(f)) return f.gp.node;
+  if(isSingleNumFrame(f)) return f.parent;
+  return null;
+}
+
+/* ------------------------- 各代数公理（纯树变换） ------------------------- */
+
+/* 1a. 同侧正负抵消（加法逆元）：同一 AddGroup 内 symbol 相同、sign 相反 → 合成一张漩涡卡 */
+function applyAddCancel(g, i, j){
+  const items = g.items.slice();
+  const hi = Math.max(i, j), lo = Math.min(i, j);
+  items.splice(hi, 1);
+  items.splice(lo, 1);
+  items.splice(lo, 0, { type:'Atom', id:uid(), symbol:'0', sign:1, special:'zero' });
+  g.items = items;
+}
+
+/* 1b. 数值合并：AddGroup 相加 / MulGroup 相乘，结果写回单个数字原子（0 → 漩涡卡） */
+function replaceWithNumber(arr, i, j, v){
+  const hi = Math.max(i, j), lo = Math.min(i, j);
+  arr.splice(hi, 1);
+  arr.splice(lo, 1);
+  let atom;
+  if(v === 0){ atom = { type:'Atom', id:uid(), symbol:'0', sign:1, special:'zero' }; }
+  else { atom = { type:'Atom', id:uid(), symbol:String(Math.abs(v)), sign: v < 0 ? -1 : 1 }; }
+  arr.splice(lo, 0, atom);
+}
+
+/* 2. 上下约分（乘法逆元）：分子因子 ↔ 分母因子，消去后生成闪亮水晶卡（special:'one'） */
+function analyzeMulCancel(d, t){
+  const A = d.node, B = t.node;
+  if(A.symbol !== B.symbol || A.sign !== B.sign) return null;
+  if(A.isTarget || B.isTarget) return null;
+  const dDen = isDenFrame(d), tDen = isDenFrame(t);
+  const dNum = isNumFrame(d) || isSingleNumFrame(d);
+  const tNum = isNumFrame(t) || isSingleNumFrame(t);
+  const dFac = isPlainFactorFrame(d), tFac = isPlainFactorFrame(t);
+  const fd = fractionOf(d), ft = fractionOf(t);
+
+  // M1：同一 Fraction 内，分子因子 ↔ 分母
+  if(fd && ft && fd.id === ft.id){
+    if(dNum && tDen) return { action:'mul-cancel', variant:'M1', frac:fd, numFrame:d, denFrame:t };
+    if(tNum && dDen) return { action:'mul-cancel', variant:'M1', frac:ft, numFrame:t, denFrame:d };
+  }
+  // M2：同一 MulGroup 内，独立因子 ↔ 兄弟 Fraction 的分母（用于 (x+2)/3 × 3）
+  // 分母原子的祖父（t.gp.node）就是那个 MulGroup；独立因子的父（d.parent）也是同一个 MulGroup。
+  if(dFac && tDen && t.gp && t.gp.node && t.gp.node.type === 'MulGroup' && t.gp.node.id === d.parent.id)
+    return { action:'mul-cancel', variant:'M2', M:d.parent, frac:t.parent, plainFrame:d, denFrame:t };
+  if(tFac && dDen && d.gp && d.gp.node && d.gp.node.type === 'MulGroup' && d.gp.node.id === t.parent.id)
+    return { action:'mul-cancel', variant:'M2', M:t.parent, frac:d.parent, plainFrame:t, denFrame:d };
+  return null;
+}
+function applyMulCancel(a){
+  if(a.variant === 'M1'){
+    const one = { type:'Atom', id:uid(), symbol:'1', sign:1, special:'one' };
+    if(a.numFrame.parent.type === 'MulGroup') a.numFrame.parent.factors[a.numFrame.index] = one;
+    else if(a.numFrame.parent.type === 'Fraction') a.numFrame.parent.numerator = one;
+    a.frac.denominator = null; // 分母被「消耗」，归一化时剥壳
+  } else { // M2
+    const M = a.M;
+    M.factors = M.factors.filter(f => f.id !== a.plainFrame.node.id);
+    const idxFrac = M.factors.findIndex(f => f.id === a.frac.id);
+    M.factors[idxFrac] = a.frac.numerator; // 分数剥壳，取其分子
+  }
+}
+
+/* 3. 逆向分配律（合并分母）：同一 AddGroup 内，两个分母相同的 Fraction 合并成一个大分数 */
+function analyzeMergeFractions(d, t){
+  if(!isDenFrame(d) || !isDenFrame(t)) return null;
+  const F1 = d.parent, F2 = t.parent;       // 两个 Fraction 节点
+  if(F1.id === F2.id) return null;
+  // 两个 Fraction 必须同属一个 AddGroup（其父）——用帧的 gp 取祖父（AddGroup）
+  const g1 = d.gp, g2 = t.gp;
+  if(!g1 || !g2 || !g1.node || !g2.node) return null;
+  if(g1.node.type !== 'AddGroup' || g2.node.type !== 'AddGroup' || g1.node.id !== g2.node.id) return null;
+  const d1 = F1.denominator, d2 = F2.denominator;
+  if(!d1 || !d2 || d1.type !== 'Atom' || d2.type !== 'Atom') return null;
+  if(d1.symbol !== d2.symbol || d1.sign !== d2.sign) return null;
+  return { action:'merge-frac', group:g1.node, F1, F2 };
+}
+function applyMergeFractions(a){
+  const num = { type:'AddGroup', id:uid(), items:[a.F1.numerator, a.F2.numerator] };
+  const frac = { type:'Fraction', id:uid(), numerator:num, denominator:a.F1.denominator };
+  a.group.items = a.group.items.filter(f => f.id !== a.F2.id);
+  const i1 = a.group.items.findIndex(f => f.id === a.F1.id);
+  a.group.items[i1] = frac;
+}
+
+/* 综合判定：给定被拖卡片 id 与落点卡片 id，返回可执行的动作描述（不改变 AST） */
+function analyzeDrop(eq, dragId, targetId){
+  const d = findFrameEq(eq, dragId);
+  const t = findFrameEq(eq, targetId);
+  if(!d || !t) return null;
+  const A = d.node, B = t.node;
+  if(A.type !== 'Atom' || B.type !== 'Atom') return null;
+  if(A.special || B.special) return null;
+  if(A.id === B.id) return null;
+
+  // 同侧抵消（加法逆元）
+  if(d.parent && t.parent && d.parent.id === t.parent.id && d.parent.type === 'AddGroup'
+     && A.symbol === B.symbol && A.sign === -B.sign && !A.isTarget && !B.isTarget){
+    return { action:'add-cancel', group:d.parent, i:d.index, j:t.index };
+  }
+  // 数值合并
+  if(d.parent && t.parent && d.parent.id === t.parent.id){
+    if(d.parent.type === 'AddGroup' && isNumber(A) && isNumber(B))
+      return { action:'num-add', group:d.parent, i:d.index, j:t.index };
+    if(d.parent.type === 'MulGroup' && isNumber(A) && isNumber(B))
+      return { action:'num-mul', group:d.parent, i:d.index, j:t.index };
+  }
+  // 上下约分（乘法逆元）
+  const mc = analyzeMulCancel(d, t);
+  if(mc) return mc;
+  // 逆向分配律（合并分母）
+  const mf = analyzeMergeFractions(d, t);
+  if(mf) return mf;
+  return null;
+}
+
+/* 执行动作（在克隆出的 AST 上原地改写） */
+function applyAnalysis(eq, a){
+  switch(a.action){
+    case 'add-cancel': applyAddCancel(a.group, a.i, a.j); playCancel(); return true;
+    case 'num-add': {
+      replaceWithNumber(a.group.items, a.i, a.j, numVal(a.group.items[a.i]) + numVal(a.group.items[a.j]));
+      playMerge(); return true;
+    }
+    case 'num-mul': {
+      replaceWithNumber(a.group.factors, a.i, a.j, numVal(a.group.factors[a.i]) * numVal(a.group.factors[a.j]));
+      playMerge(); return true;
+    }
+    case 'mul-cancel': applyMulCancel(a); playCrystal(); return true;
+    case 'merge-frac': applyMergeFractions(a); playMerge(); return true;
+  }
+  return false;
+}
+
+/* ------------------------- 天平配平公理（牌堆引入） ------------------------- */
+function addToSide(side, p){
+  const atom = mk(p.symbol, p.sign);
+  if(side.type === 'AddGroup') return { type:'AddGroup', id:side.id, items: side.items.concat([atom]) };
+  return { type:'AddGroup', id:uid(), items:[side, atom] };
+}
+function mulToSide(side, p){
+  if(side.type === 'AddGroup')
+    return { type:'AddGroup', id:uid(), items: side.items.map(it => ({ type:'MulGroup', id:uid(), factors:[it, mk(p.symbol, p.sign)] })) };
+  return { type:'MulGroup', id:uid(), factors:[side, mk(p.symbol, p.sign)] };
+}
+function divToSide(side, p){
+  if(side.type === 'AddGroup')
+    return { type:'AddGroup', id:uid(), items: side.items.map(it => ({ type:'Fraction', id:uid(), numerator:it, denominator: mk(p.symbol, p.sign) })) };
+  return { type:'Fraction', id:uid(), numerator:side, denominator: mk(p.symbol, p.sign) };
+}
+
+function performDeckDrop(payload, side){
+  if(balancing){
+    if(balancing.side !== side || balancing.card.symbol !== payload.symbol
+       || balancing.card.sign !== payload.sign || balancing.op !== payload.op){
+      playInvalid(); return;
+    }
+  }
+  pushHistory(); steps++;
+  let newSide;
+  if(payload.op === 'add') newSide = addToSide(eq[side], payload);
+  else if(payload.op === 'mul') newSide = mulToSide(eq[side], payload);
+  else newSide = divToSide(eq[side], payload);
+  eq[side] = normalizeAST(newSide);
+  if(balancing){
+    balancing = null;      // 另一侧已配平 → 解除锁定
+  } else {
+    balancing = { side: side === 'left' ? 'right' : 'left',
+                  card: { symbol: payload.symbol, sign: payload.sign },
+                  op: payload.op };
+  }
+  playPlace();
+  render();
+  checkWin();
+}
+
+/* ------------------------- 胜利判定 ------------------------- */
+function isIsolated(n){ return n && n.type === 'Atom' && n.isTarget && n.sign === 1 && !n.special; }
+function winSide(eq){
+  if(isIsolated(eq.left)) return 'left';
+  if(isIsolated(eq.right)) return 'right';
+  return null;
+}
+function checkWin(){
+  if(balancing) return;
+  const s = winSide(eq);
+  if(s) victory(s);
+}
+
+/* ------------------------- 关卡数据（6 关由浅入深） ------------------------- */
+const LEVELS = [
+  {
+    name:'第 1 关 · 同侧抵消', skin:'monster',
+    hint:'白卡是「＋」正项、紫黑卡是「−」负项（见卡片右上角徽章）。把 +甲虫 拖到 −甲虫 上（或反过来）抵消成漩涡卡，再点击漩涡卡消除，让龙盒 x 独自留下。',
+    deck:[],
+    build(){ return {
+      left:{ type:'AddGroup', id:uid(), items:[ mk('x',1,{isTarget:true}), mk('beetle',1), mk('beetle',-1) ] },
+      right:{ type:'AddGroup', id:uid(), items:[ mk('star',1) ] }
+    }; }
+  },
+  {
+    name:'第 2 关 · 天平配平', skin:'monster',
+    hint:'盘面上没有负火焰。从下方牌堆拖出「−火焰」（紫黑卡，见右上角徽章）放到左边，再拖一张完全相同的到右边恢复天平，最后抵消火焰。',
+    deck:[{symbol:'flame', sign:-1}],
+    build(){ return {
+      left:{ type:'AddGroup', id:uid(), items:[ mk('x',1,{isTarget:true}), mk('flame',1) ] },
+      right:{ type:'AddGroup', id:uid(), items:[ mk('gem',1) ] }
+    }; }
+  },
+  {
+    name:'第 3 关 · 混合过渡与约分', skin:'hybrid',
+    hint:'把分子里的 a 拖到分母的 a 上约分，两者合成闪亮水晶卡；点击水晶卡消除，得到 x = b。',
+    deck:[],
+    build(){ return {
+      left:{ type:'Fraction', id:uid(), numerator:{ type:'MulGroup', id:uid(), factors:[ mk('a',1), mk('x',1,{isTarget:true}) ] }, denominator: mk('a',1) },
+      right:{ type:'AddGroup', id:uid(), items:[ mk('b',1) ] }
+    }; }
+  },
+  {
+    name:'第 4 关 · 除法配平', skin:'hybrid',
+    hint:'切换到「÷ 除法」模式，把牌堆中的 a 分别除到等式两边（先左后右配平），再约分左边得到 x。',
+    deck:[{symbol:'a', sign:1}],
+    build(){ return {
+      left:{ type:'MulGroup', id:uid(), factors:[ mk('a',1), mk('x',1,{isTarget:true}) ] },
+      right:{ type:'AddGroup', id:uid(), items:[ mk('b',1) ] }
+    }; }
+  },
+  {
+    name:'第 5 关 · 运算顺序与分配律', skin:'algebra',
+    hint:'先「减去 b」：把 −b 拖到两边配平，抵消掉 b；再「除以 a」：把 a 除到两边并约分。也可试试把右边的两个分数合并分母。',
+    deck:[{symbol:'b', sign:-1}, {symbol:'a', sign:1}],
+    build(){ return {
+      left:{ type:'AddGroup', id:uid(), items:[ { type:'MulGroup', id:uid(), factors:[ mk('a',1), mk('x',1,{isTarget:true}) ] }, mk('b',1) ] },
+      right:{ type:'AddGroup', id:uid(), items:[ mk('c',1) ] }
+    }; }
+  },
+  {
+    name:'第 6 关 · 综合分式与合并', skin:'algebra',
+    hint:'先「乘以 3」消去分母（把 3 拖到两边配平，再约分/合并）；再「减去 2」配平抵消，最后数字合并得出 x = 10。',
+    deck:[{symbol:'3', sign:1}, {symbol:'2', sign:-1}],
+    build(){ return {
+      left:{ type:'Fraction', id:uid(), numerator:{ type:'AddGroup', id:uid(), items:[ mk('x',1,{isTarget:true}), mk('2',1) ] }, denominator: mk('3',1) },
+      right:{ type:'AddGroup', id:uid(), items:[ mk('4',1) ] }
+    }; }
+  }
+];
+
+/* ------------------------- 符号 → 视觉映射与 SVG 图标 ------------------------- */
+const ICONS = {
+  beetle: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="38" r="19" fill="#e63946"/><path d="M32 19 C20 19 14 26 14 34 C14 44 20 54 32 54 C44 54 50 44 50 34 C50 26 44 19 32 19 Z" fill="#c1121f"/><circle cx="32" cy="24" r="7" fill="#1d3557"/><circle cx="24" cy="40" r="3.2" fill="#1d3557"/><circle cx="40" cy="40" r="3.2" fill="#1d3557"/><circle cx="22" cy="30" r="2.2" fill="#fff" opacity=".85"/><circle cx="42" cy="30" r="2.2" fill="#fff" opacity=".85"/><path d="M28 18 l-2 -7 M36 18 l2 -7" stroke="#1d3557" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+  star: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L39.5 23.5 L58 25 L44 37 L48.5 56 L32 45.5 L15.5 56 L20 37 L6 25 L24.5 23.5 Z" fill="#ffd166" stroke="#f4a261" stroke-width="2.5" stroke-linejoin="round"/><circle cx="30" cy="24" r="2.4" fill="#fff7e6"/></svg>`,
+  flame: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 57 C22 57 15 48.5 15 39 C15 28 26 21 32 8 C33 17 29 21 36 25 C33 21 40 16 41 11 C41 11 49 23 49 38 C49 48.5 42 57 32 57 Z" fill="#f94144"/><path d="M32 49 C26.5 49 22.5 44.5 22.5 38.5 C22.5 31.5 28 28 32 21 C32 33 38 33 38 39.5 C38 44.5 36 49 32 49 Z" fill="#ffd166"/></svg>`,
+  gem: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M20 12 L44 12 L54 26 L32 56 L10 26 Z" fill="#4ea8de"/><path d="M20 12 L32 26 L44 12" fill="#90e0ef"/><path d="M10 26 L32 26 L20 12 Z" fill="#0077b6"/><path d="M54 26 L32 26 L44 12 Z" fill="#00b4d8"/><path d="M10 26 L32 56 L54 26 Z" fill="#48cae4"/></svg>`,
+  crystal: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L44 24 L32 58 L20 24 Z" fill="#80ffdb"/><path d="M20 24 L32 24 L32 58 Z" fill="#00f5d4"/><path d="M44 24 L32 24 L32 58 Z" fill="#48e5c2"/><path d="M20 24 L44 24 L32 6 Z" fill="#b7fff0"/></svg>`,
+  treasure: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="14" y="20" width="36" height="26" rx="4" fill="#b08968"/><rect x="10" y="12" width="44" height="12" rx="4" fill="#9c6644"/><rect x="10" y="12" width="44" height="5" rx="2.5" fill="#7f4f24"/><rect x="27" y="26" width="10" height="12" rx="2" fill="#ffd166"/><circle cx="32" cy="29" r="1.6" fill="#7f4f24"/></svg>`,
+  dragon: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="9" y="12" width="46" height="40" rx="7" fill="#6a1fb1"/><rect x="9" y="12" width="46" height="13" rx="7" fill="#8b3cd6"/><rect x="9" y="18" width="46" height="7" fill="#6a1fb1"/><circle cx="25" cy="32" r="4.5" fill="#ffd166"/><circle cx="39" cy="32" r="4.5" fill="#ffd166"/><circle cx="25" cy="32" r="2" fill="#1d3557"/><circle cx="39" cy="32" r="2" fill="#1d3557"/><path d="M26 42 Q32 46 38 42" stroke="#1d3557" stroke-width="2.5" fill="none" stroke-linecap="round"/><rect x="26.5" y="20.5" width="11" height="13" rx="2.5" fill="#e0aaff"/><circle cx="32" cy="27" r="2.2" fill="#6a1fb1"/></svg>`,
+  zero: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 32 m0 -21 a21 21 0 1 1 -0.1 0" fill="none" stroke="#b388eb" stroke-width="6" stroke-linecap="round" stroke-dasharray="46 86"/><path d="M32 32 m0 -12 a12 12 0 1 0 0.1 0" fill="none" stroke="#7b2cbf" stroke-width="5" stroke-linecap="round" stroke-dasharray="26 50"/></svg>`,
+  one: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 7 L37.5 26.5 L57 32 L37.5 37.5 L32 57 L26.5 37.5 L7 32 L26.5 26.5 Z" fill="#7fffd4" stroke="#00e5c3" stroke-width="2.5" stroke-linejoin="round"/><path d="M32 7 L37.5 26.5 L32 26.5 Z" fill="#eafffb"/></svg>`
+};
+function numberIcon(sym){
+  return `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="7" y="7" width="50" height="50" rx="13" fill="#ff9e00"/><rect x="7" y="7" width="50" height="18" rx="9" fill="#ffb703"/><text x="32" y="44" font-size="26" text-anchor="middle" fill="#fff" font-weight="800" font-family="system-ui,sans-serif">${sym}</text></svg>`;
+}
+function symbolInfo(symbol){
+  const map = {
+    x:      { letter:'x', icon:'dragon' },
+    beetle: { letter:'a', icon:'beetle' },
+    star:   { letter:'b', icon:'star' },
+    flame:  { letter:'a', icon:'flame' },
+    gem:    { letter:'b', icon:'gem' },
+    a:      { letter:'a', icon:'crystal' },
+    b:      { letter:'b', icon:'treasure' },
+    c:      { letter:'c', icon:'flame' }
+  };
+  if(map[symbol]) return map[symbol];
+  if(/^\d+$/.test(symbol)) return { letter: symbol, icon:'number' };
+  return { letter: symbol, icon:'shape' };
+}
+function shapeIcon(letter){
+  return `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="24" fill="#7f8ff0"/><text x="32" y="42" font-size="26" text-anchor="middle" fill="#fff" font-weight="800" font-family="system-ui,sans-serif">${letter}</text></svg>`;
+}
+function iconFor(symbol){
+  const info = symbolInfo(symbol);
+  if(info.icon === 'number') return numberIcon(symbol);
+  return ICONS[info.icon] || shapeIcon(info.letter);
+}
+
+/* ------------------------- 渲染 ------------------------- */
+function atomSpan(node){
+  const sym = node.special === 'zero' ? '0' : node.special === 'one' ? '1' : symbolInfo(node.symbol).letter;
+  const cls = ['card','alg', node.special ? ('special ' + node.special) : '', node.isTarget ? 'target' : '',
+               /^\d+$/.test(node.symbol) ? 'num' : ''].filter(Boolean).join(' ');
+  return `<span class="${cls}" data-id="${node.id}" data-symbol="${node.symbol}" data-sign="${node.sign}" data-target="${node.isTarget?1:0}" data-special="${node.special||''}" data-kind="atom">${sym}</span>`;
+}
+
+/* 代数皮肤：标准数学排版（白底黑字，负号用 − 前缀） */
+function algRender(node, signDone){
+  if(!node) return '';
+  switch(node.type){
+    case 'Atom': return atomSpan(node);
+    case 'AddGroup': {
+      let out = '';
+      node.items.forEach((it, i)=>{
+        const s = leadingSign(it);
+        if(i === 0) out += (s < 0 ? '−' : '') + algRender(it, true);
+        else out += (s < 0 ? ' − ' : ' + ') + algRender(it, true);
+      });
+      return `<span class="addgroup alg">${out}</span>`;
+    }
+    case 'MulGroup': {
+      let out = '';
+      node.factors.forEach((f, i)=>{
+        const neg = leadingSign(f) < 0;
+        const seg = algRender(f, true);
+        if(i === 0) out += (neg ? '−' : '') + seg;
+        else out += '·' + (neg ? '−' : '') + seg;
+      });
+      return `<span class="mulgroup alg">${out}</span>`;
+    }
+    case 'Fraction': {
+      const pre = (leadingSign(node) < 0 && !signDone) ? '−' : '';
+      return `${pre}<span class="fraction alg" data-frac-id="${node.id}"><span class="num">${algRender(node.numerator,true)}</span><span class="fracbar alg"></span><span class="den" data-den-id="${node.id}">${algRender(node.denominator,true)}</span></span>`;
+    }
+  }
+  return '';
+}
+
+function cardAtomContent(atom){
+  if(atom.special === 'zero') return ICONS.zero;
+  if(atom.special === 'one') return ICONS.one;
+  if(atom.isTarget){
+    if(skin === 'monster') return ICONS.dragon;
+    return '<span class="sym">x</span>';
+  }
+  const info = symbolInfo(atom.symbol);
+  if(skin === 'monster') return iconFor(atom.symbol);
+  return `<span class="sym">${info.letter}</span>`;
+}
+function cardAtomHTML(atom){
+  const cls = ['card', atom.sign < 0 ? 'night' : 'day', atom.isTarget ? 'target' : '',
+               atom.special ? ('special ' + atom.special) : ''].filter(Boolean).join(' ');
+  // 正负号徽章：非龙盒、非水晶卡都显示 ＋ / −，让正负一目了然
+  const badge = (!atom.isTarget && !atom.special)
+    ? `<span class="sign-badge ${atom.sign < 0 ? 'minus' : ''}">${atom.sign < 0 ? '−' : '+'}</span>` : '';
+  return `<div class="${cls}" data-id="${atom.id}" data-symbol="${atom.symbol}" data-sign="${atom.sign}" data-target="${atom.isTarget?1:0}" data-special="${atom.special||''}" data-kind="atom">${cardAtomContent(atom)}${badge}</div>`;
+}
+
+function cardNodeHTML(node){
+  if(!node) return '';
+  switch(node.type){
+    case 'Atom': return cardAtomHTML(node);
+    case 'AddGroup': {
+      const sep = skin === 'hybrid' ? '<span class="sep">+</span>' : '';
+      return `<div class="addgroup">${node.items.map((it,i)=> (i>0?sep:'')+cardNodeHTML(it)).join('')}</div>`;
+    }
+    case 'MulGroup': {
+      const sep = skin === 'hybrid' ? '<span class="sep times">×</span>' : '';
+      return `<div class="mulgroup">${node.factors.map((f,i)=> (i>0?sep:'')+cardNodeHTML(f)).join('')}</div>`;
+    }
+    case 'Fraction': {
+      return `<div class="fraction" data-frac-id="${node.id}"><div class="num">${cardNodeHTML(node.numerator)}</div><div class="fracbar"></div><div class="den" data-den-id="${node.id}">${cardNodeHTML(node.denominator)}</div></div>`;
+    }
+  }
+  return '';
+}
+function nodeHTML(node){ return skin === 'algebra' ? algRender(node, false) : cardNodeHTML(node); }
+
+function deckContent(c){
+  if(skin === 'monster') return iconFor(c.symbol);
+  if(skin === 'hybrid') return `<span class="sym">${symbolInfo(c.symbol).letter}</span>`;
+  return `<span class="sym">${c.sign < 0 ? '−' : ''}${symbolInfo(c.symbol).letter}</span>`;
+}
+
+/* ------------------------- 状态 ------------------------- */
+let eq = null;
+let current = 0, skin = 'monster', mode = 'add';
+let steps = 0, balancing = null, history = [];
+let unlocked = parseInt(localStorage.getItem('dragonbox.unlocked') || '1', 10);
+let dragState = null;
+
+const $ = id => document.getElementById(id);
+
+function snapshot(){
+  return { left: deepClone(eq.left), right: deepClone(eq.right), balancing: deepClone(balancing) };
+}
+function pushHistory(){
+  history.push(snapshot());
+  if(history.length > 80) history.shift();
+}
+function undo(){
+  if(!history.length) return;
+  const s = history.pop();
+  eq = { left:s.left, right:s.right };
+  balancing = s.balancing;
+  steps = Math.max(0, steps - 1);
+  render();
+}
+
+function renderLevels(){
+  $('levels').innerHTML = LEVELS.map((L, i)=>{
+    const locked = i >= unlocked;
+    const cls = ['lvl-btn', locked ? 'locked' : '', i === current ? 'active' : '', i < current ? 'done' : ''].filter(Boolean).join(' ');
+    return `<button class="${cls}" data-i="${i}" ${locked ? 'disabled' : ''}>${locked ? '🔒' : ''}${i+1}</button>`;
+  }).join('');
+}
+
+function renderDeck(){
+  const deck = LEVELS[current].deck;
+  $('deck').style.display = deck.length ? 'flex' : 'none';
+  $('deckCards').innerHTML = deck.map(c=>{
+    const disabled = balancing && !(balancing.card.symbol === c.symbol && balancing.card.sign === c.sign);
+    const active = balancing && !disabled;
+    const cls = ['deck-card', c.sign < 0 ? 'night' : 'day', disabled ? 'disabled' : '', active ? 'active-card' : ''].filter(Boolean).join(' ');
+    const badge = `<span class="sign-badge ${c.sign < 0 ? 'minus' : ''}">${c.sign < 0 ? '−' : '+'}</span>`;
+    return `<div class="${cls}" data-kind="deck" data-deck-symbol="${c.symbol}" data-deck-sign="${c.sign}">${deckContent(c)}${badge}</div>`;
+  }).join('');
+  document.querySelectorAll('.mode-btn').forEach(b=>{
+    b.classList.toggle('active', b.dataset.mode === mode);
+    b.disabled = !!balancing;
+  });
+  $('modeNote').textContent = mode === 'add' ? '拖到等式一侧＝两边同加' : mode === 'mul' ? '拖到等式一侧＝两边同乘（自动分配律）' : '拖到等式一侧＝两边同除（自动分配律）';
+}
+
+function render(){
+  const L = LEVELS[current];
+  document.body.dataset.skin = skin;
+  $('levelTitle').textContent = L.name;
+  $('stepCount').textContent = steps;
+  $('undoBtn').disabled = history.length === 0;
+
+  const hintEl = $('hint');
+  if(balancing){
+    const sideLabel = balancing.side === 'left' ? '左' : '右';
+    const opLabel = balancing.op === 'add' ? '加上' : balancing.op === 'mul' ? '乘上' : '除上';
+    const cardLabel = skin === 'algebra'
+      ? `${balancing.card.sign < 0 ? '−' : ''}${symbolInfo(balancing.card.symbol).letter}`
+      : symbolInfo(balancing.card.symbol).letter;
+    hintEl.textContent = `⚖️ 天平待配平：请在「${sideLabel}侧」${opLabel}完全相同的卡片（${cardLabel}）以恢复平衡。其它操作已锁定。`;
+    hintEl.classList.add('balance');
+  } else {
+    hintEl.textContent = L.hint;
+    hintEl.classList.remove('balance');
+  }
+
+  $('leftSide').innerHTML = nodeHTML(eq.left);
+  $('rightSide').innerHTML = nodeHTML(eq.right);
+  $('leftSide').classList.toggle('pending-balance', !!(balancing && balancing.side === 'left'));
+  $('rightSide').classList.toggle('pending-balance', !!(balancing && balancing.side === 'right'));
+
+  renderLevels();
+  renderDeck();
+}
+
+function loadLevel(i){
+  current = i;
+  const L = LEVELS[i];
+  skin = L.skin;
+  mode = 'add';
+  steps = 0; balancing = null; history = [];
+  const b = L.build();
+  eq = { left: normalizeAST(b.left), right: normalizeAST(b.right) };
+  $('overlay').hidden = true;
+  render();
+}
+
+/* ------------------------- 音效（Web Audio 合成，无需外部文件） ------------------------- */
+let AC = null;
+function ac(){
+  if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if(AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function tone(freq, dur, type, gain, delay, slideTo){
+  const ctx = ac(); const t0 = ctx.currentTime + (delay || 0);
+  const o = ctx.createOscillator(); const g = ctx.createGain();
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(freq, t0);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(gain || 0.15, t0 + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function playPick(){ tone(660, 0.08, 'triangle', 0.12); tone(880, 0.06, 'sine', 0.08, 0.03); }
+function playPlace(){ tone(500, 0.08, 'triangle', 0.1); tone(700, 0.08, 'sine', 0.08, 0.04); }
+function playCancel(){ tone(220, 0.12, 'square', 0.07); tone(180, 0.16, 'square', 0.07, 0.06); tone(120, 0.2, 'sine', 0.1, 0.1); }
+function playCrystal(){ tone(1200, 0.12, 'sine', 0.12); tone(1600, 0.12, 'sine', 0.1, 0.07); tone(2000, 0.2, 'sine', 0.08, 0.14); }
+function playMerge(){ tone(300, 0.1, 'triangle', 0.12); tone(420, 0.12, 'triangle', 0.1, 0.05); }
+function playInvalid(){ tone(140, 0.18, 'sawtooth', 0.06); tone(110, 0.2, 'sawtooth', 0.06, 0.06); }
+function playVictory(){ [523,659,784,1046].forEach((f,i)=> tone(f, 0.5, 'triangle', 0.13, i*0.14)); tone(1318, 0.8, 'sine', 0.1, 0.56); }
+
+/* ------------------------- 胜利 ------------------------- */
+function victory(side){
+  const other = side === 'left' ? eq.right : eq.left;
+  const val = evaluateNumeric(other);
+  // 答案用「当前皮肤」的视觉语言渲染：怪物=图标、hybrid=字母、algebra=代数符号，
+  // 避免玩家只见过图形却看到 x=b 这种符号。
+  const target = skin === 'monster'
+    ? `<span class="ans-dragon">${ICONS.dragon}</span>`
+    : `<span class="ans-x">x</span>`;
+  const ans = val !== null
+    ? `<span class="ans-num">${val}</span>`
+    : `<span class="ans-node">${nodeHTML(other).replace(/data-kind="atom"/g, '')}</span>`;
+  $('answer').innerHTML = `${target}<span class="ans-eq">=</span>${ans}`;
+  $('nextBtn').style.display = current < LEVELS.length - 1 ? 'inline-block' : 'none';
+  $('overlay').hidden = false;
+  playVictory();
+  spawnConfetti();
+  flyDragon();
+  unlocked = Math.max(unlocked, Math.min(6, current + 2));
+  localStorage.setItem('dragonbox.unlocked', String(unlocked));
+  renderLevels();
+}
+function spawnConfetti(){
+  const colors = ['#ffd166','#f94144','#4ea8de','#80ffdb','#b388eb','#ff9e00'];
+  for(let i=0;i<70;i++){
+    const d = document.createElement('div');
+    d.className = 'confetti';
+    d.style.left = (Math.random()*100) + 'vw';
+    d.style.background = colors[i % colors.length];
+    d.style.animationDelay = (Math.random()*0.6) + 's';
+    d.style.animationDuration = (2 + Math.random()*1.5) + 's';
+    d.style.transform = `rotate(${Math.random()*360}deg)`;
+    document.body.appendChild(d);
+    setTimeout(()=> d.remove(), 4200);
+  }
+}
+function flyDragon(){
+  const d = document.createElement('div');
+  d.className = 'dragon-fly'; d.textContent = '🐉';
+  document.body.appendChild(d);
+  setTimeout(()=> d.remove(), 3300);
+}
+
+/* ------------------------- 水晶卡点击消除 ------------------------- */
+function removeCrystal(id){
+  if(balancing) return;
+  const c = deepClone(eq);
+  const f = findFrameEq(c, id);
+  if(!f || !f.node.special) return;
+  pushHistory(); steps++;
+  if(f.parent){
+    if(f.parent.type === 'AddGroup') f.parent.items.splice(f.index, 1);
+    else if(f.parent.type === 'MulGroup') f.parent.factors.splice(f.index, 1);
+    else if(f.parent.type === 'Fraction'){
+      if(f.key === 'denominator') f.parent.denominator = null;
+      else f.parent.numerator = null;
+    }
+  } else {
+    const placeholder = { type:'Atom', id:uid(), symbol:'0', sign:1, special:'zero' };
+    if(f.side === 'left') c.left = placeholder; else c.right = placeholder;
+  }
+  c.left = normalizeAST(c.left);
+  c.right = normalizeAST(c.right);
+  eq = c;
+  playMerge();
+  render();
+  checkWin();
+}
+
+/* ------------------------- 指针交互（Pointer Events，兼容鼠标/触摸） ------------------------- */
+function validateHover(payload, el){
+  if(payload.kind === 'deck'){
+    const sideEl = el.closest('[data-side]');
+    if(!sideEl) return null;
+    const side = sideEl.dataset.side;
+    const valid = !balancing || (balancing.side === side && balancing.card.symbol === payload.symbol
+      && balancing.card.sign === payload.sign && balancing.op === payload.op);
+    return { el: sideEl, side, valid };
+  }
+  if(payload.kind === 'atom'){
+    const card = el.closest('.card[data-kind="atom"]');
+    if(!card || card.dataset.id === payload.id) return null;
+    const a = analyzeDrop(eq, payload.id, card.dataset.id);
+    if(!a) return null;
+    return { el: card, id: card.dataset.id, valid: true };
+  }
+  return null;
+}
+
+function clearHover(){
+  if(dragState && dragState.hover){
+    dragState.hover.el.classList.remove('drop-valid','drop-invalid');
+    dragState.hover = null;
+  }
+}
+
+function startDrag(payload, el, e){
+  const ghost = el.cloneNode(true);
+  ghost.classList.add('ghost');
+  const r = el.getBoundingClientRect();
+  dragState = { payload, el, ghost, startX:e.clientX, startY:e.clientY, ox:r.width/2, oy:r.height/2, moved:false, hover:null };
+  ghost.style.left = (e.clientX - r.width/2) + 'px';
+  ghost.style.top = (e.clientY - r.height/2) + 'px';
+  document.body.appendChild(ghost);
+  playPick();
+}
+
+function onPointerDown(e){
+  if(e.button !== undefined && e.button !== 0) return;
+  const el = e.target.closest('[data-kind]');
+  if(!el) return;
+  ac();
+  if(el.dataset.kind === 'atom'){
+    if(balancing){ playInvalid(); return; }
+    // 漩涡卡 / 水晶卡只响应点击，不参与拖拽
+    if(el.dataset.special === 'zero' || el.dataset.special === 'one') return;
+    startDrag({ kind:'atom', id: el.dataset.id }, el, e);
+  } else if(el.dataset.kind === 'deck'){
+    if(balancing){
+      const ok = balancing.card.symbol === el.dataset.deckSymbol
+        && balancing.card.sign === +el.dataset.deckSign
+        && balancing.op === mode;
+      if(!ok){ playInvalid(); return; }
+    }
+    startDrag({ kind:'deck', symbol:el.dataset.deckSymbol, sign:+el.dataset.deckSign, op:mode }, el, e);
+  }
+  if(e.cancelable) e.preventDefault();
+}
+
+function onPointerMove(e){
+  if(!dragState) return;
+  const dx = e.clientX - dragState.startX, dy = e.clientY - dragState.startY;
+  if(!dragState.moved && (dx*dx + dy*dy) > 16){
+    dragState.moved = true;
+    if(dragState.el) dragState.el.classList.add('drag-source');
+  }
+  dragState.ghost.style.left = (e.clientX - dragState.ox) + 'px';
+  dragState.ghost.style.top = (e.clientY - dragState.oy) + 'px';
+  clearHover();
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  if(under){
+    const t = validateHover(dragState.payload, under);
+    if(t){
+      t.el.classList.add(t.valid ? 'drop-valid' : 'drop-invalid');
+      dragState.hover = t;
+    }
+  }
+  if(e.cancelable) e.preventDefault();
+}
+
+function onPointerUp(e){
+  if(!dragState){ handleTap(e); return; }
+  const payload = dragState.payload;
+  const moved = dragState.moved;
+  clearHover();
+  if(dragState.el) dragState.el.classList.remove('drag-source');
+  const ghost = dragState.ghost;
+  dragState = null;
+
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const target = under ? validateHover(payload, under) : null;
+
+  if(target && target.valid){
+    if(ghost) ghost.remove();
+    performDrop(payload, target);
+    return;
+  }
+  // 非法放置
+  if(moved){
+    playInvalid();
+    if(ghost){ ghost.classList.add('shake'); setTimeout(()=> ghost.remove(), 380); }
+  } else if(ghost){
+    ghost.remove();
+  }
+}
+
+function handleTap(e){
+  const el = e.target.closest('.card[data-kind="atom"][data-special]');
+  if(el && (el.dataset.special === 'zero' || el.dataset.special === 'one')){
+    removeCrystal(el.dataset.id);
+  }
+}
+
+function performDrop(payload, target){
+  if(payload.kind === 'deck'){ performDeckDrop(payload, target.side); return; }
+  pushHistory(); steps++;
+  const c = deepClone(eq);
+  const a = analyzeDrop(c, payload.id, target.id);
+  if(!a){ history.pop(); steps--; playInvalid(); return; }
+  applyAnalysis(c, a);
+  c.left = normalizeAST(c.left);
+  c.right = normalizeAST(c.right);
+  eq = c;
+  render();
+  checkWin();
+}
+
+/* ------------------------- 事件绑定与初始化 ------------------------- */
+document.addEventListener('pointerdown', onPointerDown);
+window.addEventListener('pointermove', onPointerMove);
+window.addEventListener('pointerup', onPointerUp);
+
+$('levels').addEventListener('click', e=>{
+  const b = e.target.closest('.lvl-btn');
+  if(!b || b.disabled) return;
+  loadLevel(+b.dataset.i);
+});
+document.querySelectorAll('.mode-btn').forEach(b=> b.addEventListener('click', ()=>{
+  if(balancing){ playInvalid(); return; }
+  mode = b.dataset.mode;
+  render();
+}));
+$('undoBtn').addEventListener('click', undo);
+$('resetBtn').addEventListener('click', ()=> loadLevel(current));
+$('nextBtn').addEventListener('click', ()=> loadLevel(current + 1));
+$('againBtn').addEventListener('click', ()=> loadLevel(current));
+$('unlockAll').addEventListener('click', ()=>{
+  unlocked = 6;
+  localStorage.setItem('dragonbox.unlocked', '6');
+  renderLevels();
+});
+
+loadLevel(0);
+</script>
+</body>
+</html>
