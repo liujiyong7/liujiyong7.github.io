@@ -49,9 +49,12 @@
   #levels{ position:fixed; inset:0; z-index:40; display:none; place-items:center;
     background:rgba(10,15,30,.7); backdrop-filter:blur(4px); }
   #levels.show{ display:grid; }
-  #levels .card{ max-width:min(92vw,640px); }
-  #levels h2{ color:var(--cyan); margin:0 0 14px; font-size:22px; }
-  #grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
+  #levels .card{ max-width:min(92vw,640px); max-height:88vh;
+    display:flex; flex-direction:column; }
+  #levels h2{ color:var(--cyan); margin:0 0 12px; font-size:22px; flex:none; }
+  #grid{ display:grid; grid-template-columns:repeat(5,1fr); gap:10px;
+    overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+    touch-action:pan-y; flex:1; min-height:0; padding:2px; }
   .lv{ border-radius:14px; padding:14px 6px; cursor:pointer; border:1px solid #334155;
     background:#1E293B; color:var(--text); font-size:17px; font-weight:700; transition:transform .08s; }
   .lv small{ display:block; font-size:10px; font-weight:400; color:var(--muted); margin-top:3px; }
@@ -64,7 +67,7 @@
   .stage-head{ grid-column:1/-1; text-align:left; font-size:13px; font-weight:700;
     color:var(--cyan); letter-spacing:1px; margin-top:8px; padding:5px 2px;
     border-bottom:1px solid #334155; }
-  #closeLv{ margin-top:16px; }
+  #closeLv{ margin-top:14px; flex:none; }
   @media (max-width:520px){ #grid{ grid-template-columns:repeat(3,1fr); } #hud .pill span.t{ display:none; } }
 </style>
 </head>
@@ -1277,6 +1280,12 @@ const Renderer = (function(){
   }
   function drawForkPath(t, cx, cy){
     const w = ln(t.w), h = ln(t.h);
+    // 大小预览条：直观显示这个岔路块的相对大小（越长越大）
+    const val = t.targetFraction.num / t.targetFraction.den;
+    const barW = ln(0.5) * val;
+    const by = cy - h/2 - ln(0.03);
+    ctx.fillStyle = 'rgba(34,211,238,.9)';
+    ctx.fillRect(cx - barW/2, by - ln(0.008), barW, ln(0.016));
     ctx.strokeStyle = 'rgba(148,163,184,.7)'; ctx.lineWidth = 2; ctx.setLineDash([7,6]);
     roundRect(cx-w/2, cy-h/2, w, h, Math.min(w,h)*0.2); ctx.stroke();
     ctx.setLineDash([]);
@@ -1294,28 +1303,47 @@ const Renderer = (function(){
     const r = S.robot;
     if(!r) return;
     const cx = px(r.x), cy = py(r.y);
-    const s = ln(0.026);
+    const s = ln(0.075);                                   // 头部半径（放大，手机上清晰可见）
+    const bob = Math.sin(performance.now()*0.004) * s*0.06;
+    const wantsBig = r.wants === 'bigger';
     ctx.save();
-    ctx.translate(cx, cy);
+    ctx.translate(cx, cy + bob);
+    // 头顶浮标：>（要大）/ <（要小）—— 醒目比较提示
+    ctx.font = '900 ' + ln(0.085) + 'px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = wantsBig ? '#FBBF24' : '#22D3EE';
+    ctx.fillText(wantsBig ? '>' : '<', 0, -s*2.1);
     // 身体
-    const bw = ln(0.048), bh = ln(0.058);
-    ctx.fillStyle = '#64748B';
-    roundRect(-bw/2, -bh/2, bw, bh, ln(0.008)); ctx.fill();
+    const bw = s*1.5, bh = s*1.6;
+    ctx.fillStyle = '#5B6B84';
+    roundRect(-bw/2, -bh*0.15, bw, bh, s*0.22); ctx.fill();
+    // 手臂
+    ctx.strokeStyle = '#5B6B84'; ctx.lineWidth = s*0.22; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-bw/2, bh*0.1); ctx.lineTo(-bw/2 - s*0.5, bh*0.55); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bw/2, bh*0.1); ctx.lineTo(bw/2 + s*0.5, bh*0.55); ctx.stroke();
     // 头
+    const hy = -bh*0.15 - s*0.9;
     ctx.fillStyle = '#94A3B8';
-    ctx.beginPath(); ctx.arc(0, -bh/2 - s*0.7, s, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, hy, s, 0, 7); ctx.fill();
+    // 天线
+    ctx.strokeStyle = '#94A3B8'; ctx.lineWidth = s*0.14;
+    ctx.beginPath(); ctx.moveTo(0, hy - s*0.9); ctx.lineTo(0, hy - s*1.5); ctx.stroke();
+    ctx.fillStyle = wantsBig ? '#FBBF24' : '#22D3EE';
+    ctx.beginPath(); ctx.arc(0, hy - s*1.6, s*0.16, 0, 7); ctx.fill();
     // 眼睛
     ctx.fillStyle = '#0F172A';
-    ctx.beginPath(); ctx.arc(-s*0.34, -bh/2 - s*0.76, s*0.14, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.arc(s*0.34, -bh/2 - s*0.76, s*0.14, 0, 7); ctx.fill();
-    // 嘴（无字提示）：bigger = 大张的嘴，smaller = 小嘴
-    const my = -bh/2 - s*0.4;
-    if(r.wants === 'bigger'){
+    ctx.beginPath(); ctx.arc(-s*0.36, hy - s*0.12, s*0.15, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(s*0.36, hy - s*0.12, s*0.15, 0, 7); ctx.fill();
+    // 嘴：大嘴=想要大块（张开），小嘴=想要小块（一线）
+    const my = hy + s*0.42;
+    if(wantsBig){
       ctx.fillStyle = '#0F172A';
-      ctx.beginPath(); ctx.arc(0, my, s*0.42, 0, Math.PI); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, my, s*0.62, s*0.5, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#F87171';
+      ctx.beginPath(); ctx.ellipse(0, my + s*0.26, s*0.3, s*0.14, 0, 0, Math.PI); ctx.fill();
     } else {
-      ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(-s*0.36, my); ctx.lineTo(s*0.36, my); ctx.stroke();
+      ctx.strokeStyle = '#0F172A'; ctx.lineWidth = s*0.14; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-s*0.3, my); ctx.lineTo(s*0.3, my); ctx.stroke();
     }
     ctx.restore();
   }
