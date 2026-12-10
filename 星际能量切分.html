@@ -58,6 +58,12 @@
   .lv:active{ transform:scale(.94); }
   .lv.stage1{ border-color:#1f6f78; }
   .lv.stage2{ border-color:#8b5cf6; }
+  .lv.stage3{ border-color:#f59e0b; }
+  .lv.stage4{ border-color:#ef4444; }
+  .lv.stage5{ border-color:#10b981; }
+  .stage-head{ grid-column:1/-1; text-align:left; font-size:13px; font-weight:700;
+    color:var(--cyan); letter-spacing:1px; margin-top:8px; padding:5px 2px;
+    border-bottom:1px solid #334155; }
   #closeLv{ margin-top:16px; }
   @media (max-width:520px){ #grid{ grid-template-columns:repeat(3,1fr); } #hud .pill span.t{ display:none; } }
 </style>
@@ -130,6 +136,7 @@ const RM = RationalMath;
 
 /* ============================ 2. LevelManager ============================= */
 const LEVELS_DATA = [
+  /* ---------- 阶段 1：纯几何（零符号） ---------- */
   { id:1, stage:1, name:"初识整体", showLabels:false, maxCuts:0,
     entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.20, h:0.20, fraction:{num:1,den:1}, snapDivisions:[],
       ropes:[{id:"r1", attachX:0.5, anchorY:0.06}] }],
@@ -172,24 +179,138 @@ const LEVELS_DATA = [
       ropes:[{id:"r1", attachX:0.5, anchorY:0.06}] }],
     targets:[{ id:"t1", shape:"triangle_wedge", x:0.5, y:0.8, r:0.13, targetFraction:{num:1,den:6}, allowCombine:false }] },
 
-  { id:9, stage:2, name:"数字觉醒：1/2", showLabels:true, maxCuts:1,
-    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.26, h:0.18, fraction:{num:1,den:1}, snapDivisions:[2],
-      ropes:[{id:"r1", attachX:0.43, anchorY:0.06},{id:"r2", attachX:0.57, anchorY:0.06}] }],
-    targets:[{ id:"t1", shape:"rect", x:0.435, y:0.8, w:0.13, h:0.18, targetFraction:{num:1,den:2}, allowCombine:false }] },
-
-  { id:10, stage:2, name:"数字觉醒：1/4", showLabels:true, maxCuts:2,
+  { id:9, stage:1, name:"圆形四等分", showLabels:false, maxCuts:2,
     entities:[{ id:"e1", shape:"circle", x:0.5, y:0.26, r:0.13, fraction:{num:1,den:1}, snapDivisions:[4],
       ropes:[{id:"r1", attachX:0.45, anchorY:0.06},{id:"r2", attachX:0.55, anchorY:0.06}] }],
     targets:[{ id:"t1", shape:"circle_sector", x:0.55, y:0.8, r:0.13, targetFraction:{num:1,den:4}, allowCombine:false }] },
 
-  { id:11, stage:2, name:"丢弃多余：1 - 1/4", showLabels:true, maxCuts:2,
-    entities:[{ id:"e1", shape:"rect", x:0.45, y:0.25, w:0.24, h:0.24, fraction:{num:1,den:1}, snapDivisions:[2,4],
-      ropes:[{id:"r1", attachX:0.39, anchorY:0.06},{id:"r2", attachX:0.51, anchorY:0.06}] }],
-    targets:[
-      { id:"t1", shape:"rect_L_shape", x:0.45, y:0.8, w:0.24, h:0.24, targetFraction:{num:3,den:4}, allowCombine:true },
-      { id:"trash1", shape:"black_hole", x:0.82, y:0.8, r:0.08, isTrash:true } ] },
+  { id:10, stage:1, name:"等分引导", showLabels:false, maxCuts:1,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.24, h:0.24, fraction:{num:1,den:1}, snapDivisions:[2], preset:true,
+      ropes:[{id:"r1", attachX:0.44, anchorY:0.06},{id:"r2", attachX:0.56, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.44, y:0.8, w:0.12, h:0.24, targetFraction:{num:1,den:2}, allowCombine:false }] },
 
-  { id:12, stage:2, name:"分母对比：谁更大", showLabels:true, maxCuts:2,
+  /* ---------- 阶段 2：符号绑定 ---------- */
+  { id:11, stage:2, name:"数字觉醒：1/2", showLabels:true, maxCuts:1,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.26, h:0.18, fraction:{num:1,den:1}, snapDivisions:[2],
+      ropes:[{id:"r1", attachX:0.43, anchorY:0.06},{id:"r2", attachX:0.57, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.435, y:0.8, w:0.13, h:0.18, targetFraction:{num:1,den:2}, allowCombine:false }] },
+
+  { id:12, stage:2, name:"数字觉醒：1/3", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.36, h:0.14, fraction:{num:1,den:1}, snapDivisions:[3],
+      ropes:[{id:"r1", attachX:0.38, anchorY:0.06},{id:"r2", attachX:0.50, anchorY:0.06},{id:"r3", attachX:0.62, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.50, y:0.8, w:0.12, h:0.14, targetFraction:{num:1,den:3}, allowCombine:false }] },
+
+  { id:13, stage:2, name:"数字觉醒：1/4", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.24, h:0.24, fraction:{num:1,den:1}, snapDivisions:[2,4],
+      ropes:[{id:"r1", attachX:0.44, anchorY:0.06},{id:"r2", attachX:0.56, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.44, y:0.8, w:0.12, h:0.12, targetFraction:{num:1,den:4}, allowCombine:false }] },
+
+  { id:14, stage:2, name:"数字觉醒：1/4 圆形", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"circle", x:0.5, y:0.26, r:0.13, fraction:{num:1,den:1}, snapDivisions:[4],
+      ropes:[{id:"r1", attachX:0.45, anchorY:0.06},{id:"r2", attachX:0.55, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"circle_sector", x:0.55, y:0.8, r:0.13, targetFraction:{num:1,den:4}, allowCombine:false }] },
+
+  { id:15, stage:2, name:"数字觉醒：2/3", showLabels:true, maxCuts:1,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.36, h:0.14, fraction:{num:1,den:1}, snapDivisions:[3],
+      ropes:[{id:"r1", attachX:0.38, anchorY:0.06},{id:"r2", attachX:0.56, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.56, y:0.8, w:0.24, h:0.14, targetFraction:{num:2,den:3}, allowCombine:false }] },
+
+  { id:16, stage:2, name:"数字觉醒：1/6", showLabels:true, maxCuts:3,
+    entities:[{ id:"e1", shape:"hexagon", x:0.5, y:0.26, r:0.13, fraction:{num:1,den:1}, snapDivisions:[6],
+      ropes:[{id:"r1", attachX:0.5, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"triangle_wedge", x:0.5, y:0.8, r:0.13, targetFraction:{num:1,den:6}, allowCombine:false }] },
+
+  { id:17, stage:2, name:"双符号：1/2", showLabels:true, maxCuts:1,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.28, h:0.16, fraction:{num:1,den:1}, snapDivisions:[2],
+      ropes:[{id:"r1", attachX:0.42, anchorY:0.06},{id:"r2", attachX:0.58, anchorY:0.06}] }],
+    targets:[
+      { id:"t1", shape:"rect", x:0.43, y:0.8, w:0.14, h:0.16, targetFraction:{num:1,den:2}, allowCombine:false },
+      { id:"t2", shape:"rect", x:0.57, y:0.8, w:0.14, h:0.16, targetFraction:{num:1,den:2}, allowCombine:false } ] },
+
+  { id:18, stage:2, name:"数字觉醒：3/4", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.24, h:0.24, fraction:{num:1,den:1}, snapDivisions:[2,4],
+      ropes:[{id:"r1", attachX:0.44, anchorY:0.06},{id:"r2", attachX:0.56, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect_L_shape", x:0.5, y:0.8, w:0.24, h:0.24, targetFraction:{num:3,den:4}, allowCombine:true }] },
+
+  { id:19, stage:2, name:"数字觉醒：1/8", showLabels:true, maxCuts:1,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.48, h:0.14, fraction:{num:1,den:1}, snapDivisions:[8],
+      ropes:[{id:"r1", attachX:0.30, anchorY:0.06},{id:"r2", attachX:0.58, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.28, y:0.8, w:0.06, h:0.14, targetFraction:{num:1,den:8}, allowCombine:false }] },
+
+  { id:20, stage:2, name:"阶段小结：分配", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.32, h:0.16, fraction:{num:1,den:1}, snapDivisions:[4],
+      ropes:[{id:"r1", attachX:0.42, anchorY:0.06},{id:"r2", attachX:0.58, anchorY:0.06}] }],
+    targets:[
+      { id:"t1", shape:"rect", x:0.42, y:0.8, w:0.16, h:0.16, targetFraction:{num:1,den:2}, allowCombine:false },
+      { id:"t2", shape:"rect", x:0.54, y:0.8, w:0.08, h:0.16, targetFraction:{num:1,den:4}, allowCombine:false } ] },
+
+  /* ---------- 阶段 3：等值分数（预设虚线 + 融合） ---------- */
+  { id:21, stage:3, name:"2/4 = 1/2", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.24, h:0.24, fraction:{num:1,den:1}, snapDivisions:[2,4], preset:true,
+      ropes:[{id:"r1", attachX:0.44, anchorY:0.06},{id:"r2", attachX:0.56, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.24, h:0.12, targetFraction:{num:1,den:2}, allowCombine:true }] },
+
+  { id:22, stage:3, name:"3/6 = 1/2", showLabels:true, maxCuts:3,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.36, h:0.14, fraction:{num:1,den:1}, snapDivisions:[6], preset:true,
+      ropes:[{id:"r1", attachX:0.56, anchorY:0.06},{id:"r2", attachX:0.62, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.41, y:0.8, w:0.18, h:0.14, targetFraction:{num:1,den:2}, allowCombine:true }] },
+
+  { id:23, stage:3, name:"4/8 = 1/2", showLabels:true, maxCuts:4,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.48, h:0.14, fraction:{num:1,den:1}, snapDivisions:[8], preset:true,
+      ropes:[{id:"r1", attachX:0.62, anchorY:0.06},{id:"r2", attachX:0.68, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.38, y:0.8, w:0.24, h:0.14, targetFraction:{num:1,den:2}, allowCombine:true }] },
+
+  { id:24, stage:3, name:"2/6 = 1/3", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.36, h:0.14, fraction:{num:1,den:1}, snapDivisions:[6], preset:true,
+      ropes:[{id:"r1", attachX:0.44, anchorY:0.06},{id:"r2", attachX:0.56, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.38, y:0.8, w:0.12, h:0.14, targetFraction:{num:1,den:3}, allowCombine:true }] },
+
+  { id:25, stage:3, name:"3/9 = 1/3", showLabels:true, maxCuts:3,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.45, h:0.14, fraction:{num:1,den:1}, snapDivisions:[9], preset:true,
+      ropes:[{id:"r1", attachX:0.62, anchorY:0.06},{id:"r2", attachX:0.68, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.35, y:0.8, w:0.15, h:0.14, targetFraction:{num:1,den:3}, allowCombine:true }] },
+
+  { id:26, stage:3, name:"2/4 = 1/2（圆）", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"circle", x:0.5, y:0.26, r:0.13, fraction:{num:1,den:1}, snapDivisions:[4], preset:true,
+      ropes:[{id:"r1", attachX:0.45, anchorY:0.06},{id:"r2", attachX:0.55, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"circle_sector", x:0.55, y:0.8, r:0.13, targetFraction:{num:1,den:2}, allowCombine:true }] },
+
+  { id:27, stage:3, name:"2/3 = 4/6", showLabels:true, maxCuts:4,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.36, h:0.14, fraction:{num:1,den:1}, snapDivisions:[6], preset:true,
+      ropes:[{id:"r1", attachX:0.62, anchorY:0.06},{id:"r2", attachX:0.68, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.44, y:0.8, w:0.24, h:0.14, targetFraction:{num:2,den:3}, allowCombine:true }] },
+
+  { id:28, stage:3, name:"1/2 = 2/4 = 4/8", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.48, h:0.14, fraction:{num:1,den:1}, snapDivisions:[8], preset:true,
+      ropes:[{id:"r1", attachX:0.62, anchorY:0.06},{id:"r2", attachX:0.68, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.38, y:0.8, w:0.24, h:0.14, targetFraction:{num:1,den:2}, allowCombine:true }] },
+
+  { id:29, stage:3, name:"3/4 = 6/8", showLabels:true, maxCuts:1,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.48, h:0.14, fraction:{num:1,den:1}, snapDivisions:[8], preset:true,
+      ropes:[{id:"r1", attachX:0.62, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.56, y:0.8, w:0.36, h:0.14, targetFraction:{num:3,den:4}, allowCombine:false }] },
+
+  { id:30, stage:3, name:"1/4 = 2/8", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.48, h:0.14, fraction:{num:1,den:1}, snapDivisions:[8], preset:true,
+      ropes:[{id:"r1", attachX:0.65, anchorY:0.06},{id:"r2", attachX:0.71, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.29, y:0.8, w:0.12, h:0.14, targetFraction:{num:1,den:4}, allowCombine:true }] },
+
+  { id:31, stage:3, name:"1/3 = 2/6（右）", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.36, h:0.14, fraction:{num:1,den:1}, snapDivisions:[6], preset:true,
+      ropes:[{id:"r1", attachX:0.38, anchorY:0.06},{id:"r2", attachX:0.44, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.62, y:0.8, w:0.12, h:0.14, targetFraction:{num:1,den:3}, allowCombine:true }] },
+
+  { id:32, stage:3, name:"3/6 = 1/2（右）", showLabels:true, maxCuts:3,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.36, h:0.14, fraction:{num:1,den:1}, snapDivisions:[6], preset:true,
+      ropes:[{id:"r1", attachX:0.38, anchorY:0.06},{id:"r2", attachX:0.44, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.59, y:0.8, w:0.18, h:0.14, targetFraction:{num:1,den:2}, allowCombine:true }] },
+
+  { id:33, stage:3, name:"圆形 1/4 巩固", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"circle", x:0.5, y:0.26, r:0.13, fraction:{num:1,den:1}, snapDivisions:[4], preset:true,
+      ropes:[{id:"r1", attachX:0.45, anchorY:0.06},{id:"r2", attachX:0.55, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"circle_sector", x:0.55, y:0.8, r:0.13, targetFraction:{num:1,den:4}, allowCombine:false }] },
+
+  { id:34, stage:3, name:"分数找伙伴", showLabels:true, maxCuts:2,
     entities:[
       { id:"e1", shape:"rect", x:0.32, y:0.25, w:0.24, h:0.14, fraction:{num:1,den:1}, snapDivisions:[2],
         ropes:[{id:"r1", attachX:0.26, anchorY:0.06}] },
@@ -199,39 +320,330 @@ const LEVELS_DATA = [
       { id:"t1", shape:"rect", x:0.26, y:0.8, w:0.12, h:0.14, targetFraction:{num:1,den:2}, allowCombine:false },
       { id:"t2", shape:"rect", x:0.77, y:0.8, w:0.06, h:0.14, targetFraction:{num:1,den:4}, allowCombine:false } ] },
 
-  { id:13, stage:2, name:"等值魔法：2/4 = 1/2", showLabels:true, maxCuts:2,
-    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.24, h:0.24, fraction:{num:1,den:1}, snapDivisions:[2,4],
-      ropes:[{id:"r1", attachX:0.44, anchorY:0.06},{id:"r2", attachX:0.56, anchorY:0.06}] }],
-    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.24, h:0.12, targetFraction:{num:1,den:2}, allowCombine:true }] },
+  { id:35, stage:3, name:"阶段考核：等值", showLabels:true, maxCuts:2,
+    entities:[
+      { id:"e1", shape:"rect", x:0.32, y:0.25, w:0.36, h:0.14, fraction:{num:1,den:1}, snapDivisions:[6], preset:true,
+        ropes:[{id:"r1", attachX:0.32, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.68, y:0.25, w:0.24, h:0.14, fraction:{num:1,den:1}, snapDivisions:[2], preset:true,
+        ropes:[{id:"r2", attachX:0.74, anchorY:0.06}] } ],
+    targets:[
+      { id:"t1", shape:"rect", x:0.20, y:0.8, w:0.12, h:0.14, targetFraction:{num:1,den:3}, allowCombine:true },
+      { id:"t2", shape:"rect", x:0.62, y:0.8, w:0.12, h:0.14, targetFraction:{num:1,den:2}, allowCombine:true } ] },
 
-  { id:14, stage:2, name:"等值进阶：2/6 = 1/3", showLabels:true, maxCuts:3,
+  /* ---------- 阶段 4：比较 + 同分母加减 ---------- */
+  { id:36, stage:4, name:"1 − 1/4 = 3/4", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"rect", x:0.45, y:0.25, w:0.24, h:0.24, fraction:{num:1,den:1}, snapDivisions:[2,4],
+      ropes:[{id:"r1", attachX:0.39, anchorY:0.06},{id:"r2", attachX:0.51, anchorY:0.06}] }],
+    targets:[
+      { id:"t1", shape:"rect_L_shape", x:0.45, y:0.8, w:0.24, h:0.24, targetFraction:{num:3,den:4}, allowCombine:true },
+      { id:"trash1", shape:"black_hole", x:0.82, y:0.8, r:0.08, isTrash:true } ] },
+
+  { id:37, stage:4, name:"1 − 1/3 = 2/3", showLabels:true, maxCuts:1,
+    entities:[{ id:"e1", shape:"rect", x:0.45, y:0.25, w:0.30, h:0.14, fraction:{num:1,den:1}, snapDivisions:[3],
+      ropes:[{id:"r1", attachX:0.50, anchorY:0.06}] }],
+    targets:[
+      { id:"t1", shape:"rect", x:0.50, y:0.8, w:0.20, h:0.14, targetFraction:{num:2,den:3}, allowCombine:false },
+      { id:"trash1", shape:"black_hole", x:0.68, y:0.8, r:0.07, isTrash:true } ] },
+
+  { id:38, stage:4, name:"1 − 2/4 = 1/2", showLabels:true, maxCuts:1,
+    entities:[{ id:"e1", shape:"rect", x:0.45, y:0.25, w:0.32, h:0.14, fraction:{num:1,den:1}, snapDivisions:[4],
+      ropes:[{id:"r1", attachX:0.53, anchorY:0.06}] }],
+    targets:[
+      { id:"t1", shape:"rect", x:0.37, y:0.8, w:0.16, h:0.14, targetFraction:{num:1,den:2}, allowCombine:false },
+      { id:"trash1", shape:"black_hole", x:0.72, y:0.8, r:0.07, isTrash:true } ] },
+
+  { id:39, stage:4, name:"1/4 + 1/4 = 2/4", showLabels:true, maxCuts:2,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.32, h:0.14, fraction:{num:1,den:1}, snapDivisions:[4],
+      ropes:[{id:"r1", attachX:0.54, anchorY:0.06},{id:"r2", attachX:0.62, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.46, y:0.8, w:0.16, h:0.14, targetFraction:{num:1,den:2}, allowCombine:true }] },
+
+  { id:40, stage:4, name:"1/6 + 2/6 = 3/6", showLabels:true, maxCuts:2,
     entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.36, h:0.14, fraction:{num:1,den:1}, snapDivisions:[6],
-      ropes:[{id:"r1", attachX:0.44, anchorY:0.06},{id:"r2", attachX:0.56, anchorY:0.06}] }],
-    targets:[{ id:"t1", shape:"rect", x:0.38, y:0.8, w:0.12, h:0.14, targetFraction:{num:1,den:3}, allowCombine:true }] },
+      ropes:[{id:"r1", attachX:0.59, anchorY:0.06},{id:"r2", attachX:0.65, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.41, y:0.8, w:0.18, h:0.14, targetFraction:{num:1,den:2}, allowCombine:true }] },
 
-  { id:15, stage:2, name:"阶段考核：双目标分配", showLabels:true, maxCuts:2,
+  { id:41, stage:4, name:"谁更大：1/3 vs 1/5", showLabels:true, maxCuts:2, robot:{wants:"bigger"},
+    entities:[
+      { id:"e1", shape:"rect", x:0.30, y:0.25, w:0.30, h:0.14, fraction:{num:1,den:1}, snapDivisions:[3],
+        ropes:[{id:"r1", attachX:0.35, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.70, y:0.25, w:0.30, h:0.14, fraction:{num:1,den:1}, snapDivisions:[5],
+        ropes:[{id:"r2", attachX:0.67, anchorY:0.06}] } ],
+    targets:[
+      { id:"p1", shape:"fork_path", x:0.20, y:0.8, w:0.10, h:0.14, targetFraction:{num:1,den:3} },
+      { id:"p2", shape:"fork_path", x:0.58, y:0.8, w:0.06, h:0.14, targetFraction:{num:1,den:5} } ] },
+
+  { id:42, stage:4, name:"谁更大：1/4 vs 1/8", showLabels:true, maxCuts:2, robot:{wants:"bigger"},
+    entities:[
+      { id:"e1", shape:"rect", x:0.30, y:0.25, w:0.32, h:0.14, fraction:{num:1,den:1}, snapDivisions:[4],
+        ropes:[{id:"r1", attachX:0.26, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.70, y:0.25, w:0.32, h:0.14, fraction:{num:1,den:1}, snapDivisions:[8],
+        ropes:[{id:"r2", attachX:0.62, anchorY:0.06}] } ],
+    targets:[
+      { id:"p1", shape:"fork_path", x:0.18, y:0.8, w:0.08, h:0.14, targetFraction:{num:1,den:4} },
+      { id:"p2", shape:"fork_path", x:0.56, y:0.8, w:0.04, h:0.14, targetFraction:{num:1,den:8} } ] },
+
+  { id:43, stage:4, name:"谁更大：1/2 vs 1/3", showLabels:true, maxCuts:2, robot:{wants:"bigger"},
+    entities:[
+      { id:"e1", shape:"rect", x:0.30, y:0.25, w:0.24, h:0.14, fraction:{num:1,den:1}, snapDivisions:[2],
+        ropes:[{id:"r1", attachX:0.36, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.70, y:0.25, w:0.30, h:0.14, fraction:{num:1,den:1}, snapDivisions:[3],
+        ropes:[{id:"r2", attachX:0.75, anchorY:0.06}] } ],
+    targets:[
+      { id:"p1", shape:"fork_path", x:0.24, y:0.8, w:0.12, h:0.14, targetFraction:{num:1,den:2} },
+      { id:"p2", shape:"fork_path", x:0.60, y:0.8, w:0.10, h:0.14, targetFraction:{num:1,den:3} } ] },
+
+  { id:44, stage:4, name:"谁更小：1/5 vs 1/6", showLabels:true, maxCuts:2, robot:{wants:"smaller"},
+    entities:[
+      { id:"e1", shape:"rect", x:0.30, y:0.25, w:0.30, h:0.14, fraction:{num:1,den:1}, snapDivisions:[5],
+        ropes:[{id:"r1", attachX:0.27, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.70, y:0.25, w:0.30, h:0.14, fraction:{num:1,den:1}, snapDivisions:[6],
+        ropes:[{id:"r2", attachX:0.65, anchorY:0.06}] } ],
+    targets:[
+      { id:"p1", shape:"fork_path", x:0.18, y:0.8, w:0.06, h:0.14, targetFraction:{num:1,den:5} },
+      { id:"p2", shape:"fork_path", x:0.575, y:0.8, w:0.05, h:0.14, targetFraction:{num:1,den:6} } ] },
+
+  { id:45, stage:4, name:"谁更大：2/3 vs 2/5", showLabels:true, maxCuts:2, robot:{wants:"bigger"},
+    entities:[
+      { id:"e1", shape:"rect", x:0.30, y:0.25, w:0.30, h:0.14, fraction:{num:1,den:1}, snapDivisions:[3],
+        ropes:[{id:"r1", attachX:0.20, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.70, y:0.25, w:0.30, h:0.14, fraction:{num:1,den:1}, snapDivisions:[5],
+        ropes:[{id:"r2", attachX:0.73, anchorY:0.06}] } ],
+    targets:[
+      { id:"p1", shape:"fork_path", x:0.35, y:0.8, w:0.20, h:0.14, targetFraction:{num:2,den:3} },
+      { id:"p2", shape:"fork_path", x:0.61, y:0.8, w:0.12, h:0.14, targetFraction:{num:2,den:5} } ] },
+
+  { id:46, stage:4, name:"谁更大：3/4 vs 2/4", showLabels:true, maxCuts:2, robot:{wants:"bigger"},
+    entities:[
+      { id:"e1", shape:"rect", x:0.28, y:0.25, w:0.32, h:0.14, fraction:{num:1,den:1}, snapDivisions:[4],
+        ropes:[{id:"r1", attachX:0.18, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.70, y:0.25, w:0.32, h:0.14, fraction:{num:1,den:1}, snapDivisions:[4],
+        ropes:[{id:"r2", attachX:0.74, anchorY:0.06}] } ],
+    targets:[
+      { id:"p1", shape:"fork_path", x:0.32, y:0.8, w:0.24, h:0.14, targetFraction:{num:3,den:4} },
+      { id:"p2", shape:"fork_path", x:0.62, y:0.8, w:0.16, h:0.14, targetFraction:{num:2,den:4} } ] },
+
+  { id:47, stage:4, name:"1/4 × 3 = 3/4", showLabels:true, maxCuts:3,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.32, h:0.14, fraction:{num:1,den:1}, snapDivisions:[4],
+      ropes:[{id:"r1", attachX:0.62, anchorY:0.06}] }],
+    targets:[{ id:"t1", shape:"rect", x:0.46, y:0.8, w:0.24, h:0.14, targetFraction:{num:3,den:4}, allowCombine:true }] },
+
+  { id:48, stage:4, name:"1 − 1/6 = 5/6", showLabels:true, maxCuts:1,
+    entities:[{ id:"e1", shape:"rect", x:0.45, y:0.25, w:0.36, h:0.14, fraction:{num:1,den:1}, snapDivisions:[6],
+      ropes:[{id:"r1", attachX:0.48, anchorY:0.06}] }],
+    targets:[
+      { id:"t1", shape:"rect", x:0.48, y:0.8, w:0.30, h:0.14, targetFraction:{num:5,den:6}, allowCombine:false },
+      { id:"trash1", shape:"black_hole", x:0.62, y:0.8, r:0.07, isTrash:true } ] },
+
+  { id:49, stage:4, name:"阶段小结：分配", showLabels:true, maxCuts:2,
     entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.32, h:0.16, fraction:{num:1,den:1}, snapDivisions:[4],
       ropes:[{id:"r1", attachX:0.42, anchorY:0.06},{id:"r2", attachX:0.54, anchorY:0.06},{id:"r3", attachX:0.62, anchorY:0.06}] }],
     targets:[
       { id:"t1", shape:"rect", x:0.42, y:0.8, w:0.16, h:0.16, targetFraction:{num:1,den:2}, allowCombine:false },
       { id:"t2", shape:"rect", x:0.54, y:0.8, w:0.08, h:0.16, targetFraction:{num:1,den:4}, allowCombine:false },
-      { id:"trash1", shape:"black_hole", x:0.85, y:0.8, r:0.07, isTrash:true } ] }
+      { id:"trash1", shape:"black_hole", x:0.85, y:0.8, r:0.07, isTrash:true } ] },
+
+  { id:50, stage:4, name:"里程碑：谁更大", showLabels:true, maxCuts:2, robot:{wants:"bigger"},
+    entities:[
+      { id:"e1", shape:"rect", x:0.28, y:0.25, w:0.32, h:0.14, fraction:{num:1,den:1}, snapDivisions:[4],
+        ropes:[{id:"r1", attachX:0.16, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.68, y:0.25, w:0.24, h:0.14, fraction:{num:1,den:1}, snapDivisions:[2],
+        ropes:[{id:"r2", attachX:0.74, anchorY:0.06}] } ],
+    targets:[
+      { id:"p1", shape:"fork_path", x:0.32, y:0.8, w:0.24, h:0.14, targetFraction:{num:3,den:4} },
+      { id:"p2", shape:"fork_path", x:0.62, y:0.8, w:0.12, h:0.14, targetFraction:{num:1,den:2} } ] },
+
+  /* ---------- 阶段 5：异分母通分 + 假分数 ---------- */
+  { id:51, stage:5, name:"1/2 + 1/3 = 5/6", showLabels:true, maxCuts:3,
+    entities:[
+      { id:"e1", shape:"rect", x:0.5, y:0.20, w:0.18, h:0.12, fraction:{num:1,den:2}, cells:6, preset:true,
+        ropes:[{id:"r1", attachX:0.56, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.5, y:0.42, w:0.12, h:0.12, fraction:{num:1,den:3}, cells:6, preset:true,
+        ropes:[{id:"r2", attachX:0.53, anchorY:0.06}] } ],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.30, h:0.12, targetFraction:{num:5,den:6}, allowCombine:true }] },
+
+  { id:52, stage:5, name:"1/2 + 1/4 = 3/4", showLabels:true, maxCuts:2,
+    entities:[
+      { id:"e1", shape:"rect", x:0.5, y:0.20, w:0.16, h:0.12, fraction:{num:1,den:2}, cells:4, preset:true,
+        ropes:[{id:"r1", attachX:0.54, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.5, y:0.42, w:0.08, h:0.12, fraction:{num:1,den:4}, cells:4, preset:true,
+        ropes:[{id:"r2", attachX:0.50, anchorY:0.06}] } ],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.24, h:0.12, targetFraction:{num:3,den:4}, allowCombine:true }] },
+
+  { id:53, stage:5, name:"1/3 + 1/6 = 1/2", showLabels:true, maxCuts:2,
+    entities:[
+      { id:"e1", shape:"rect", x:0.5, y:0.20, w:0.12, h:0.12, fraction:{num:1,den:3}, cells:6, preset:true,
+        ropes:[{id:"r1", attachX:0.53, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.5, y:0.42, w:0.06, h:0.12, fraction:{num:1,den:6}, cells:6, preset:true,
+        ropes:[{id:"r2", attachX:0.50, anchorY:0.06}] } ],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.18, h:0.12, targetFraction:{num:1,den:2}, allowCombine:true }] },
+
+  { id:54, stage:5, name:"1/2 + 1/6 = 2/3", showLabels:true, maxCuts:2,
+    entities:[
+      { id:"e1", shape:"rect", x:0.5, y:0.20, w:0.18, h:0.12, fraction:{num:1,den:2}, cells:6, preset:true,
+        ropes:[{id:"r1", attachX:0.56, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.5, y:0.42, w:0.06, h:0.12, fraction:{num:1,den:6}, cells:6, preset:true,
+        ropes:[{id:"r2", attachX:0.50, anchorY:0.06}] } ],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.24, h:0.12, targetFraction:{num:2,den:3}, allowCombine:true }] },
+
+  { id:55, stage:5, name:"1/4 + 1/2 = 3/4", showLabels:true, maxCuts:2,
+    entities:[
+      { id:"e1", shape:"rect", x:0.5, y:0.20, w:0.08, h:0.12, fraction:{num:1,den:4}, cells:4, preset:true,
+        ropes:[{id:"r1", attachX:0.50, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.5, y:0.42, w:0.16, h:0.12, fraction:{num:1,den:2}, cells:4, preset:true,
+        ropes:[{id:"r2", attachX:0.54, anchorY:0.06}] } ],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.24, h:0.12, targetFraction:{num:3,den:4}, allowCombine:true }] },
+
+  { id:56, stage:5, name:"1/3 + 1/4 = 7/12", showLabels:true, maxCuts:3,
+    entities:[
+      { id:"e1", shape:"rect", x:0.5, y:0.20, w:0.12, h:0.12, fraction:{num:1,den:3}, cells:12, preset:true,
+        ropes:[{id:"r1", attachX:0.56, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.5, y:0.42, w:0.09, h:0.12, fraction:{num:1,den:4}, cells:12, preset:true,
+        ropes:[{id:"r2", attachX:0.515, anchorY:0.06}] } ],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.21, h:0.12, targetFraction:{num:7,den:12}, allowCombine:true }] },
+
+  { id:57, stage:5, name:"2/3 + 1/6 = 5/6", showLabels:true, maxCuts:2,
+    entities:[
+      { id:"e1", shape:"rect", x:0.5, y:0.20, w:0.24, h:0.12, fraction:{num:2,den:3}, cells:6, preset:true,
+        ropes:[{id:"r1", attachX:0.59, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.5, y:0.42, w:0.06, h:0.12, fraction:{num:1,den:6}, cells:6, preset:true,
+        ropes:[{id:"r2", attachX:0.50, anchorY:0.06}] } ],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.30, h:0.12, targetFraction:{num:5,den:6}, allowCombine:true }] },
+
+  { id:58, stage:5, name:"3/4 − 1/2 = 1/4", showLabels:true, maxCuts:1,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.24, h:0.14, fraction:{num:3,den:4}, cells:4, preset:true,
+      ropes:[{id:"r1", attachX:0.58, anchorY:0.06}] }],
+    targets:[
+      { id:"t1", shape:"rect", x:0.42, y:0.8, w:0.08, h:0.14, targetFraction:{num:1,den:4}, allowCombine:false },
+      { id:"trash1", shape:"black_hole", x:0.72, y:0.8, r:0.07, isTrash:true } ] },
+
+  { id:59, stage:5, name:"认识 5/4 = 1又1/4", showLabels:true, maxCuts:2,
+    entities:[
+      { id:"e1", shape:"rect", x:0.5, y:0.22, w:0.32, h:0.14, fraction:{num:1,den:1},
+        ropes:[{id:"r1", attachX:0.50, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.5, y:0.44, w:0.32, h:0.14, fraction:{num:1,den:1}, snapDivisions:[4], preset:true,
+        ropes:[{id:"r2", attachX:0.62, anchorY:0.06}] } ],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.40, h:0.14, targetFraction:{num:5,den:4}, allowCombine:true }] },
+
+  { id:60, stage:5, name:"4/4 + 1/4 = 5/4", showLabels:true, maxCuts:2,
+    entities:[
+      { id:"e1", shape:"rect", x:0.5, y:0.22, w:0.32, h:0.14, fraction:{num:1,den:1}, snapDivisions:[4], preset:true,
+        ropes:[{id:"r1", attachX:0.62, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.5, y:0.44, w:0.32, h:0.14, fraction:{num:1,den:1}, snapDivisions:[4], preset:true,
+        ropes:[{id:"r2", attachX:0.62, anchorY:0.06}] } ],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.40, h:0.14, targetFraction:{num:5,den:4}, allowCombine:true }] },
+
+  { id:61, stage:5, name:"6/6 + 1/6 = 7/6", showLabels:true, maxCuts:3,
+    entities:[
+      { id:"e1", shape:"rect", x:0.5, y:0.22, w:0.36, h:0.14, fraction:{num:1,den:1}, snapDivisions:[6], preset:true,
+        ropes:[{id:"r1", attachX:0.65, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.5, y:0.44, w:0.36, h:0.14, fraction:{num:1,den:1}, snapDivisions:[6], preset:true,
+        ropes:[{id:"r2", attachX:0.65, anchorY:0.06}] } ],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.42, h:0.14, targetFraction:{num:7,den:6}, allowCombine:true }] },
+
+  { id:62, stage:5, name:"3/2 = 1又1/2", showLabels:true, maxCuts:2,
+    entities:[
+      { id:"e1", shape:"rect", x:0.5, y:0.22, w:0.24, h:0.14, fraction:{num:1,den:1},
+        ropes:[{id:"r1", attachX:0.50, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.5, y:0.44, w:0.24, h:0.14, fraction:{num:1,den:1}, snapDivisions:[2], preset:true,
+        ropes:[{id:"r2", attachX:0.62, anchorY:0.06}] } ],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.36, h:0.14, targetFraction:{num:3,den:2}, allowCombine:true }] },
+
+  { id:63, stage:5, name:"4/3 = 1又1/3", showLabels:true, maxCuts:2,
+    entities:[
+      { id:"e1", shape:"rect", x:0.5, y:0.22, w:0.30, h:0.14, fraction:{num:1,den:1},
+        ropes:[{id:"r1", attachX:0.50, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.5, y:0.44, w:0.30, h:0.14, fraction:{num:1,den:1}, snapDivisions:[3], preset:true,
+        ropes:[{id:"r2", attachX:0.60, anchorY:0.06}] } ],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.40, h:0.14, targetFraction:{num:4,den:3}, allowCombine:true }] },
+
+  { id:64, stage:5, name:"1又1/4 = 5/4 对照", showLabels:true, maxCuts:2,
+    entities:[
+      { id:"e1", shape:"rect", x:0.5, y:0.22, w:0.32, h:0.14, fraction:{num:1,den:1}, snapDivisions:[4], preset:true,
+        ropes:[{id:"r1", attachX:0.62, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.5, y:0.44, w:0.32, h:0.14, fraction:{num:1,den:1},
+        ropes:[{id:"r2", attachX:0.50, anchorY:0.06}] } ],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.40, h:0.14, targetFraction:{num:5,den:4}, allowCombine:true }] },
+
+  { id:65, stage:5, name:"1/2 + 1/3 + 1/6 = 1", showLabels:true, maxCuts:3,
+    entities:[
+      { id:"e1", shape:"rect", x:0.5, y:0.14, w:0.18, h:0.11, fraction:{num:1,den:2}, cells:6, preset:true,
+        ropes:[{id:"r1", attachX:0.56, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.5, y:0.36, w:0.12, h:0.11, fraction:{num:1,den:3}, cells:6, preset:true,
+        ropes:[{id:"r2", attachX:0.53, anchorY:0.06}] },
+      { id:"e3", shape:"rect", x:0.5, y:0.58, w:0.06, h:0.11, fraction:{num:1,den:6}, cells:6, preset:true,
+        ropes:[{id:"r3", attachX:0.50, anchorY:0.06}] } ],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.82, w:0.36, h:0.11, targetFraction:{num:1,den:1}, allowCombine:true }] },
+
+  { id:66, stage:5, name:"2/3 + 1/4 = 11/12", showLabels:true, maxCuts:3,
+    entities:[
+      { id:"e1", shape:"rect", x:0.5, y:0.20, w:0.24, h:0.12, fraction:{num:2,den:3}, cells:12, preset:true,
+        ropes:[{id:"r1", attachX:0.605, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.5, y:0.42, w:0.09, h:0.12, fraction:{num:1,den:4}, cells:12, preset:true,
+        ropes:[{id:"r2", attachX:0.53, anchorY:0.06}] } ],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.33, h:0.12, targetFraction:{num:11,den:12}, allowCombine:true }] },
+
+  { id:67, stage:5, name:"5/6 − 1/2 = 1/3", showLabels:true, maxCuts:1,
+    entities:[{ id:"e1", shape:"rect", x:0.5, y:0.25, w:0.30, h:0.14, fraction:{num:5,den:6}, cells:6, preset:true,
+      ropes:[{id:"r1", attachX:0.62, anchorY:0.06}] }],
+    targets:[
+      { id:"t1", shape:"rect", x:0.40, y:0.8, w:0.12, h:0.14, targetFraction:{num:1,den:3}, allowCombine:false },
+      { id:"trash1", shape:"black_hole", x:0.72, y:0.8, r:0.07, isTrash:true } ] },
+
+  { id:68, stage:5, name:"3/4 + 1/6 = 11/12", showLabels:true, maxCuts:3,
+    entities:[
+      { id:"e1", shape:"rect", x:0.5, y:0.20, w:0.27, h:0.12, fraction:{num:3,den:4}, cells:12, preset:true,
+        ropes:[{id:"r1", attachX:0.62, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.5, y:0.42, w:0.06, h:0.12, fraction:{num:1,den:6}, cells:12, preset:true,
+        ropes:[{id:"r2", attachX:0.515, anchorY:0.06}] } ],
+    targets:[{ id:"t1", shape:"rect", x:0.5, y:0.8, w:0.33, h:0.12, targetFraction:{num:11,den:12}, allowCombine:true }] },
+
+  { id:69, stage:5, name:"阶段小结：异分母分配", showLabels:true, maxCuts:2,
+    entities:[
+      { id:"e1", shape:"rect", x:0.30, y:0.25, w:0.24, h:0.14, fraction:{num:1,den:1}, snapDivisions:[3], preset:true,
+        ropes:[{id:"r1", attachX:0.34, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.68, y:0.25, w:0.24, h:0.14, fraction:{num:1,den:1}, snapDivisions:[4], preset:true,
+        ropes:[{id:"r2", attachX:0.74, anchorY:0.06}] } ],
+    targets:[
+      { id:"t1", shape:"rect", x:0.22, y:0.8, w:0.08, h:0.14, targetFraction:{num:1,den:3}, allowCombine:false },
+      { id:"t2", shape:"rect", x:0.59, y:0.8, w:0.06, h:0.14, targetFraction:{num:1,den:4}, allowCombine:false } ] },
+
+  { id:70, stage:5, name:"终极考核：三岔路口", showLabels:true, maxCuts:3, robot:{wants:"bigger"},
+    entities:[
+      { id:"e1", shape:"rect", x:0.20, y:0.25, w:0.16, h:0.14, fraction:{num:1,den:1}, snapDivisions:[2], preset:true,
+        ropes:[{id:"r1", attachX:0.24, anchorY:0.06}] },
+      { id:"e2", shape:"rect", x:0.50, y:0.25, w:0.18, h:0.14, fraction:{num:1,den:1}, snapDivisions:[3], preset:true,
+        ropes:[{id:"r2", attachX:0.53, anchorY:0.06}] },
+      { id:"e3", shape:"rect", x:0.80, y:0.25, w:0.16, h:0.14, fraction:{num:1,den:1}, snapDivisions:[4], preset:true,
+        ropes:[{id:"r3", attachX:0.82, anchorY:0.06}] } ],
+    targets:[
+      { id:"p1", shape:"fork_path", x:0.16, y:0.8, w:0.08, h:0.14, targetFraction:{num:1,den:2} },
+      { id:"p2", shape:"fork_path", x:0.44, y:0.8, w:0.06, h:0.14, targetFraction:{num:1,den:3} },
+      { id:"p3", shape:"fork_path", x:0.74, y:0.8, w:0.04, h:0.14, targetFraction:{num:1,den:4} } ] }
 ];
 
 /* rect 网格推导 */
 function gridCols(e){
   const s = e.snapDivisions || [];
-  if(s.indexOf(2)>=0 && s.indexOf(4)>=0) return 2;
-  if(s.indexOf(4)>=0) return 4;
-  if(s.indexOf(3)>=0) return 3;
-  if(s.indexOf(6)>=0) return 6;
-  if(s.indexOf(2)>=0) return 2;
-  return 1;
+  if(s.indexOf(2)>=0 && s.indexOf(4)>=0) return 2;   // 2×2 十字切
+  let m = 1;
+  s.forEach(n => { if(n > m) m = n; });              // 长条均分：取最大等分数为列数
+  return m;
 }
 function gridRows(e){
   const s = e.snapDivisions || [];
   if(s.indexOf(2)>=0 && s.indexOf(4)>=0) return 2;
   return 1;
+}
+
+// 岔路比较：根据机器人偏好（大/小）选出正确路径
+function correctPath(paths, wants){
+  if(!paths.length) return null;
+  let c = paths[0];
+  for(let i=1;i<paths.length;i++){
+    const v = RM.val(paths[i].targetFraction), cv = RM.val(c.targetFraction);
+    if(wants === 'bigger' ? v > cv : v < cv) c = paths[i];
+  }
+  return c;
 }
 
 const LevelManager = (function(){
@@ -253,7 +665,8 @@ const LevelManager = (function(){
   function snapshot(){
     return { levelIdx:S.levelIdx, remainingCuts:S.remainingCuts, cutsUsed:S.cutsUsed,
       pieces:S.pieces.map(clonePiece), targets:S.targets.map(cloneTarget),
-      ropes:S.ropes.map(r => Object.assign({}, r)), won:S.won, over:S.over };
+      ropes:S.ropes.map(r => Object.assign({}, r)), won:S.won, over:S.over,
+      robot: S.robot ? Object.assign({}, S.robot) : null };
   }
   function push(){ if(stack.length > 60) stack.shift(); stack.push(snapshot()); }
   function undo(){
@@ -263,6 +676,7 @@ const LevelManager = (function(){
     S.targets = s.targets.map(cloneTarget);
     S.ropes = s.ropes.map(r => Object.assign({}, r));
     S.won = s.won; S.over = s.over;
+    S.robot = s.robot ? Object.assign({}, s.robot) : null;
     return true;
   }
   function reset(){ stack.length = 0; loadLevel(S.levelIdx); }
@@ -271,17 +685,28 @@ const LevelManager = (function(){
     const data = LEVELS_DATA[idx];
     S = { levelIdx:idx, data, remainingCuts:data.maxCuts, cutsUsed:0,
       pieces:[], targets:[], ropes:[], won:false, over:false,
+      robot: data.robot ? Object.assign({ x:0.5, y:0.6, startX:0.5, startY:0.6, walkT:0, walking:false, targetX:0.5, targetY:0.6 }, data.robot) : null,
       levelStartTime: performance.now() };
     data.entities.forEach(e => {
       const p = { id:e.id, shape:e.shape, x:e.x, y:e.y,
         fraction: cloneFraction(e.fraction), snapDivisions:(e.snapDivisions||[]).slice(),
+        preset: !!e.preset,
         ropes:[], state:'hang', vy:0, vx:0, rot:0, spin:0, glow:0, rejected:null };
       if(e.shape === 'rect'){
         p.w = e.w; p.h = e.h;
-        p.gridCols = gridCols(e); p.gridRows = gridRows(e);
+        if(e.cells){
+          // 分数起始块：fraction + 内部可切份数 cells，反推跨度
+          p.gridCols = e.cells; p.gridRows = 1;
+          p.colSpan = Math.round(e.cells * e.fraction.num / e.fraction.den);
+          p.rowSpan = 1;
+        } else {
+          p.gridCols = gridCols(e); p.gridRows = gridRows(e);
+          p.colSpan = p.gridCols; p.rowSpan = p.gridRows;
+        }
         p.left0 = e.x - e.w/2; p.top0 = e.y - e.h/2;
-        p.cellW = e.w / p.gridCols; p.cellH = e.h / p.gridRows;
-        p.col0 = 0; p.row0 = 0; p.colSpan = p.gridCols; p.rowSpan = p.gridRows;
+        p.cellW = e.w / p.colSpan; p.cellH = e.h / p.gridRows;
+        p.col0 = 0; p.row0 = 0;
+        p.fraction = RM.frac(p.colSpan * p.rowSpan, p.gridCols * p.gridRows);
       } else {
         p.r = e.r; p.a0 = 0; p.a1 = Math.PI*2;
       }
@@ -301,7 +726,7 @@ const LevelManager = (function(){
         allowCombine: !!t.allowCombine, isTrash: !!t.isTrash,
         filled: {num:0, den:t.targetFraction?t.targetFraction.den:1},
         done:false, hit:0, glow:0 };
-      if(t.shape === 'rect' || t.shape === 'rect_L_shape'){ o.w = t.w; o.h = t.h; }
+      if(t.shape === 'rect' || t.shape === 'rect_L_shape' || t.shape === 'fork_path'){ o.w = t.w; o.h = t.h; }
       else { o.r = t.r; }
       S.targets.push(o);
     });
@@ -491,6 +916,13 @@ const PhysicsEngine = (function(){
     });
     S.targets.forEach(t => { t.glow *= 0.94; t.hit *= 0.9; });
     S.pieces.forEach(p => { p.glow *= 0.94; });
+    // 机器人岔路：过关后沿铺好的路走向正确终点
+    if(S.robot && S.robot.walking){
+      if(S.robot.walkT < 1) S.robot.walkT = Math.min(1, S.robot.walkT + dt*1.6);
+      const e = S.robot.walkT, s = e*e*(3 - 2*e);
+      S.robot.x = S.robot.startX + (S.robot.targetX - S.robot.startX)*s;
+      S.robot.y = S.robot.startY + (S.robot.targetY - S.robot.startY)*s;
+    }
   }
 
   function deliver(p, S){
@@ -555,6 +987,18 @@ const PhysicsEngine = (function(){
 
   function checkWin(S){
     if(S.over) return;
+    if(S.robot){
+      // 机器人岔路：正确路径铺好即过关，机器人沿路走向终点
+      const paths = S.targets.filter(t => t.shape === 'fork_path');
+      const correct = correctPath(paths, S.robot.wants);
+      if(correct && correct.done){
+        S.over = true; S.won = true;
+        S.robot.walking = true; S.robot.walkT = 0;
+        S.robot.targetX = correct.x; S.robot.targetY = correct.y - 0.14;
+        setTimeout(() => { if(S.over && S.won) showWin(); }, 1000);
+      }
+      return;
+    }
     const nonTrash = S.targets.filter(t => !t.isTrash);
     if(nonTrash.length && nonTrash.every(t => t.done)){
       S.over = true; S.won = true;
@@ -649,7 +1093,34 @@ const Renderer = (function(){
     ctx.beginPath(); ctx.moveTo(x - bw/2, y); ctx.lineTo(x + bw/2, y); ctx.stroke();
     ctx.textBaseline = 'alphabetic';
   }
+  function drawPresetLines(p){
+    ctx.save();
+    ctx.setLineDash([6,6]);
+    ctx.strokeStyle = 'rgba(255,255,255,.30)';
+    ctx.lineWidth = 1.5;
+    if(p.shape === 'rect'){
+      for(let k = p.col0+1; k <= p.col0+p.colSpan-1; k++){
+        const x = px(p.left0 + k*p.cellW);
+        ctx.beginPath(); ctx.moveTo(x, py(p.y - p.h/2)); ctx.lineTo(x, py(p.y + p.h/2)); ctx.stroke();
+      }
+      for(let j = p.row0+1; j <= p.row0+p.rowSpan-1; j++){
+        const y = py(p.top0 + j*p.cellH);
+        ctx.beginPath(); ctx.moveTo(px(p.x - p.w/2), y); ctx.lineTo(px(p.x + p.w/2), y); ctx.stroke();
+      }
+    } else {
+      const r = ln(p.r);
+      GeometrySlicer.radialAngles(p.snapDivisions).forEach(a => {
+        ctx.beginPath();
+        ctx.moveTo(px(p.x)+Math.cos(a)*r, py(p.y)+Math.sin(a)*r);
+        ctx.lineTo(px(p.x)-Math.cos(a)*r, py(p.y)-Math.sin(a)*r);
+        ctx.stroke();
+      });
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
   function drawCrystal(p){
+    if(p.preset && p.state === 'hang') drawPresetLines(p);
     const cx = px(p.x), cy = py(p.y);
     ctx.save();
     ctx.translate(cx, cy); ctx.rotate(p.rot || 0);
@@ -703,9 +1174,11 @@ const Renderer = (function(){
     ctx.save();
     if(t.glow > 0){ ctx.shadowColor = '#22D3EE'; ctx.shadowBlur = t.glow*ln(0.06); }
     if(t.isTrash){ drawBlackHole(t, cx, cy); ctx.restore(); return; }
-    if(t.shape === 'rect' || t.shape === 'rect_L_shape') drawRectTarget(t, cx, cy);
+    if(t.shape === 'rect' && t.targetFraction.num > t.targetFraction.den) drawImproperTarget(t, cx, cy);
+    else if(t.shape === 'rect' || t.shape === 'rect_L_shape') drawRectTarget(t, cx, cy);
     else if(t.shape === 'circle_sector') drawSectorTarget(t, cx, cy);
     else if(t.shape === 'triangle_wedge') drawWedgeTarget(t, cx, cy);
+    else if(t.shape === 'fork_path') drawForkPath(t, cx, cy);
     if(t.hit > 0.05){
       ctx.strokeStyle = 'rgba(248,113,113,.9)'; ctx.lineWidth = 3;
       const hw = ln(t.w ? t.w/2 : t.r), hh = ln(t.h ? t.h/2 : t.r);
@@ -732,6 +1205,30 @@ const Renderer = (function(){
     }
     ctx.setLineDash([]);
     labelFraction(t, cx, cy + h/2 + ln(0.04));
+  }
+  function drawImproperTarget(t, cx, cy){
+    const w = ln(t.w), h = ln(t.h);
+    const num = t.targetFraction.num, den = t.targetFraction.den;
+    const whole = Math.floor(num/den), rem = num - whole*den;
+    ctx.strokeStyle = 'rgba(148,163,184,.6)'; ctx.lineWidth = 2; ctx.setLineDash([7,6]);
+    roundRect(cx-w/2, cy-h/2, w, h, Math.min(w,h)*0.18); ctx.stroke();
+    ctx.setLineDash([]);
+    // 「1 个整格」分界线
+    const wholeW = w * whole / (num/den);
+    ctx.strokeStyle = 'rgba(148,163,184,.55)'; ctx.lineWidth = 1.5; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(cx-w/2+wholeW, cy-h/2); ctx.lineTo(cx-w/2+wholeW, cy+h/2); ctx.stroke();
+    ctx.setLineDash([]);
+    // 进度填充
+    const fv = (t.filled.num/t.filled.den) / (num/den);
+    if(fv > 0){ ctx.fillStyle = 'rgba(34,211,238,.45)'; ctx.fillRect(cx-w/2+3, cy-h/2+3, (w-6)*Math.min(1,fv), h-6); }
+    if(t.done){ ctx.fillStyle = 'rgba(251,191,36,.6)'; roundRect(cx-w/2+2, cy-h/2+2, w-4, h-4, Math.min(w,h)*0.16); ctx.fill(); }
+    // 标签：假分数 = 带分数
+    const S = LevelManager.getState();
+    if(S.data.showLabels){
+      drawStackedFraction(num, den, cx, cy + h/2 + ln(0.04), ln(0.028), '#CBD5E1');
+      ctx.fillStyle = '#94A3B8'; ctx.font = ln(0.02) + 'px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('= ' + whole + ' ' + rem + '/' + den, cx, cy + h/2 + ln(0.072));
+    }
   }
   function drawSectorTarget(t, cx, cy){
     const r = ln(t.r);
@@ -778,6 +1275,50 @@ const Renderer = (function(){
       ctx.strokeStyle = 'rgba(167,139,250,.5)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(cx,cy,r*0.72,a,a+1.2); ctx.stroke(); }
   }
+  function drawForkPath(t, cx, cy){
+    const w = ln(t.w), h = ln(t.h);
+    ctx.strokeStyle = 'rgba(148,163,184,.7)'; ctx.lineWidth = 2; ctx.setLineDash([7,6]);
+    roundRect(cx-w/2, cy-h/2, w, h, Math.min(w,h)*0.2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(148,163,184,.5)'; ctx.setLineDash([4,4]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx-w/2+4, cy); ctx.lineTo(cx+w/2-4, cy); ctx.stroke();
+    ctx.setLineDash([]);
+    if(t.done){
+      ctx.fillStyle = 'rgba(74,222,128,.6)';
+      roundRect(cx-w/2+2, cy-h/2+2, w-4, h-4, Math.min(w,h)*0.16); ctx.fill();
+    }
+    const S = LevelManager.getState();
+    if(S.data.showLabels) drawStackedFraction(t.targetFraction.num, t.targetFraction.den, cx, cy + h/2 + ln(0.04), ln(0.028), '#CBD5E1');
+  }
+  function drawRobot(S){
+    const r = S.robot;
+    if(!r) return;
+    const cx = px(r.x), cy = py(r.y);
+    const s = ln(0.026);
+    ctx.save();
+    ctx.translate(cx, cy);
+    // 身体
+    const bw = ln(0.048), bh = ln(0.058);
+    ctx.fillStyle = '#64748B';
+    roundRect(-bw/2, -bh/2, bw, bh, ln(0.008)); ctx.fill();
+    // 头
+    ctx.fillStyle = '#94A3B8';
+    ctx.beginPath(); ctx.arc(0, -bh/2 - s*0.7, s, 0, 7); ctx.fill();
+    // 眼睛
+    ctx.fillStyle = '#0F172A';
+    ctx.beginPath(); ctx.arc(-s*0.34, -bh/2 - s*0.76, s*0.14, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(s*0.34, -bh/2 - s*0.76, s*0.14, 0, 7); ctx.fill();
+    // 嘴（无字提示）：bigger = 大张的嘴，smaller = 小嘴
+    const my = -bh/2 - s*0.4;
+    if(r.wants === 'bigger'){
+      ctx.fillStyle = '#0F172A';
+      ctx.beginPath(); ctx.arc(0, my, s*0.42, 0, Math.PI); ctx.fill();
+    } else {
+      ctx.strokeStyle = '#0F172A'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-s*0.36, my); ctx.lineTo(s*0.36, my); ctx.stroke();
+    }
+    ctx.restore();
+  }
   function labelFraction(t, x, y){
     const S = LevelManager.getState();
     if(!S.data.showLabels) return;
@@ -804,6 +1345,7 @@ const Renderer = (function(){
     S.ropes.forEach(drawRope);
     S.pieces.forEach(drawCrystal);
     S.targets.forEach(drawTarget);
+    drawRobot(S);
     drawGuide(S);
     drawCutPreview();
     drawParticles();
@@ -1101,13 +1643,31 @@ function openMap(){ document.getElementById('overlay').classList.remove('show');
 function buildLevelGrid(){
   const grid = document.getElementById('grid');
   grid.innerHTML = '';
-  LEVELS_DATA.forEach((lv, i) => {
-    const b = document.createElement('button');
-    b.className = 'lv stage' + lv.stage;
-    b.innerHTML = lv.id + '<small>' + lv.name + '</small>';
-    b.onclick = () => { document.getElementById('levels').classList.remove('show'); LevelManager.loadLevel(i); };
-    grid.appendChild(b);
-  });
+  const STAGE_TITLES = {
+    1:'阶段 1 · 几何直觉（零符号）',
+    2:'阶段 2 · 分数符号',
+    3:'阶段 3 · 等值分数与约分',
+    4:'阶段 4 · 比较与同分母加减',
+    5:'阶段 5 · 通分与假分数'
+  };
+  for(let st = 1; st <= 5; st++){
+    const head = document.createElement('div');
+    head.className = 'stage-head';
+    head.textContent = STAGE_TITLES[st];
+    grid.appendChild(head);
+    let has = false;
+    LEVELS_DATA.forEach((lv, i) => {
+      if(lv.stage !== st) return;
+      has = true;
+      const b = document.createElement('button');
+      b.className = 'lv stage' + lv.stage;
+      b.innerHTML = lv.id + '<small>' + lv.name + '</small>';
+      b.onclick = () => { document.getElementById('levels').classList.remove('show'); LevelManager.loadLevel(i); };
+      grid.appendChild(b);
+    });
+    if(!has){ const e = document.createElement('div'); e.className = 'lv'; e.style.opacity = '.35';
+      e.innerHTML = '—<small>即将解锁</small>'; grid.appendChild(e); }
+  }
 }
 
 function bind(){
