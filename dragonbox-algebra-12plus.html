@@ -1093,210 +1093,419 @@ function generateLevel(id){
 /* ---- 通用构造辅助（字母池 / 整数池） ---- */
 function LET(prng){ return pick(prng, ['a','b','c','d','e','f']); }
 function LET2(prng, not){ let s; do{ s = LET(prng); }while(s === not); return s; }
+function LET3(prng, ...nots){ let s; do{ s = LET(prng); }while(nots.includes(s)); return s; }
 function small(prng, lo=2, hi=9){ return rint(prng, lo, hi); }
+/* 章节内阶段划分：把 1..total 关均分为 stages 个递进阶段 */
+function stageOf(pos, total, stages){ return Math.min(stages - 1, Math.floor((pos - 1) * stages / total)); }
 function deckCard(op, node){ return { op, node, key: op + ':' + fullSig(node) }; }
 function X(){ return mk('x', 1, { isTarget:true }); }
 function XN(){ return mk('x', -1, { isTarget:true }); }
 
 /* ---- 20 章逆向配方 ---- */
 const RECIPES = [
-  /* Ch1 同侧正负抵消 x+a-a=b */
+  /* Ch1 同侧正负抵消（阶段：正前负后 → 负前正后 → 两对抵消） */
   function(prng, pos, numeric, id){
-    const a = LET(prng), b = LET2(prng, a);
+    const st = stageOf(pos, 15, 3);
+    const a = LET(prng), b = LET2(prng, a), c = LET3(prng, a, b);
+    if(st === 0){
+      return {
+        left: ADD(X(), mk(a,1), mk(a,-1)),
+        right: mk(b,1),
+        moves: [ mv('cancel', { side:'left', sig: absSig(mk(a,1)) }) ],
+        deck: [],
+        hint: `把 +${a} 拖到 −${a} 上抵消成漩涡卡，再点掉，让 x 独自留下。`
+      };
+    }
+    if(st === 1){
+      return {
+        left: ADD(X(), mk(a,-1), mk(a,1)),
+        right: mk(b,1),
+        moves: [ mv('cancel', { side:'left', sig: absSig(mk(a,1)) }) ],
+        deck: [],
+        hint: `这次负项 −${a} 在前、顺序反了：照样把 +${a} 拖到 −${a} 上抵消。`
+      };
+    }
     return {
-      left: ADD(X(), mk(a,1), mk(a,-1)),
+      left: ADD(X(), mk(a,1), mk(a,-1), mk(c,1), mk(c,-1)),
       right: mk(b,1),
-      moves: [ mv('cancel', { side:'left', sig: absSig(mk(a,1)) }) ],
+      moves: [ mv('cancel', { side:'left', sig: absSig(mk(a,1)) }),
+               mv('cancel', { side:'left', sig: absSig(mk(c,1)) }) ],
       deck: [],
-      hint: `把 +${symbolInfo(a).letter} 拖到 −${symbolInfo(a).letter} 上抵消成漩涡卡，再点击漩涡卡消除，让龙盒 x 独自留下。`
+      hint: `现在有两对：先抵消 ${a}，再抵消 ${c}，两轮消除后 x 就孤立了。`
     };
   },
-  /* Ch2 天平配平 x+a=b */
+  /* Ch2 天平配平（阶段：减一项 → 加一项 → 减两项） */
   function(prng, pos, numeric, id){
-    const a = LET(prng), b = LET2(prng, a);
+    const st = stageOf(pos, 15, 3);
+    const a = LET(prng), b = LET2(prng, a), c = LET3(prng, a, b);
+    if(st === 0){
+      return {
+        left: ADD(X(), mk(a,1)),
+        right: mk(b,1),
+        moves: [ mv('addBoth', { node: mk(a,-1) }), mv('cancel', { side:'left', sig: absSig(mk(a,1)) }) ],
+        deck: [ deckCard('add', mk(a,-1)) ],
+        hint: `从牌堆拖 −${a} 到两边配平，抵消左边的 +${a}。`
+      };
+    }
+    if(st === 1){
+      return {
+        left: ADD(X(), mk(a,-1)),
+        right: mk(b,1),
+        moves: [ mv('addBoth', { node: mk(a,1) }), mv('cancel', { side:'left', sig: absSig(mk(a,1)) }) ],
+        deck: [ deckCard('add', mk(a,1)) ],
+        hint: `这次左边是 −${a}：拖 +${a} 到两边配平，抵消 −${a}。`
+      };
+    }
     return {
-      left: ADD(X(), mk(a,1)),
+      left: ADD(X(), mk(a,1), mk(c,1)),
       right: mk(b,1),
-      moves: [ mv('addBoth', { node: mk(a,-1) }), mv('cancel', { side:'left', sig: absSig(mk(a,1)) }) ],
-      deck: [ deckCard('add', mk(a,-1)) ],
-      hint: `盘面没有负项。从牌堆拖出 −${symbolInfo(a).letter} 放到左边，再拖一张完全相同的到右边恢复天平，最后抵消。`
+      moves: [ mv('addBoth', { node: mk(c,-1) }), mv('cancel', { side:'left', sig: absSig(mk(c,1)) }),
+               mv('addBoth', { node: mk(a,-1) }), mv('cancel', { side:'left', sig: absSig(mk(a,1)) }) ],
+      deck: [ deckCard('add', mk(c,-1)), deckCard('add', mk(a,-1)) ],
+      hint: `左边多出两个项：先减 ${c}，再减 ${a}，分两步配平抵消。`
     };
   },
-  /* Ch3 乘法逆元 (a·x)/a=b */
+  /* Ch3 乘法逆元（阶段：约一项 → x 在前 → 约分后再除配平） */
   function(prng, pos, numeric, id){
+    const st = stageOf(pos, 15, 3);
     const a = LET(prng), b = LET2(prng, a);
+    if(st === 0){
+      return {
+        left: FRAC(MUL(mk(a,1), X()), mk(a,1)),
+        right: mk(b,1),
+        moves: [ mv('mulCancel', { side:'left' }) ],
+        deck: [],
+        hint: `把分子里的 ${a} 拖到分母的 ${a} 上约分，合成水晶卡再点掉。`
+      };
+    }
+    if(st === 1){
+      return {
+        left: FRAC(MUL(X(), mk(a,1)), mk(a,1)),
+        right: mk(b,1),
+        moves: [ mv('mulCancel', { side:'left' }) ],
+        deck: [],
+        hint: `x 在前也一样：把 ${a} 拖到分母的 ${a} 上约分。`
+      };
+    }
     return {
-      left: FRAC(MUL(mk(a,1), X()), mk(a,1)),
+      left: FRAC(MUL(mk(a,1), mk(a,1), X()), mk(a,1)),
       right: mk(b,1),
-      moves: [ mv('mulCancel', { side:'left' }) ],
-      deck: [],
-      hint: `把分子里的 ${symbolInfo(a).letter} 拖到分母的 ${symbolInfo(a).letter} 上约分，合成闪亮水晶卡；点击水晶卡消除得到 x。`
+      moves: [ mv('mulCancel', { side:'left' }),
+               mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
+      deck: [ deckCard('div', mk(a,1)) ],
+      hint: `分子有两个 ${a}：先约掉一个得 ${a}·x，再「除以 ${a}」配平并约分。`
     };
   },
-  /* Ch4 乘除配平 a·x=b 与 x/a=b */
+  /* Ch4 乘除配平（阶段：除配平 → 乘配平 → 除配平·右边两项） */
   function(prng, pos, numeric, id){
-    const a = LET(prng), b = LET2(prng, a);
-    if(pos % 2 === 1){
+    const st = stageOf(pos, 15, 3);
+    const a = LET(prng), b = LET2(prng, a), c = LET3(prng, a, b);
+    if(st === 0){
       return {
         left: MUL(mk(a,1), X()),
         right: mk(b,1),
         moves: [ mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
         deck: [ deckCard('div', mk(a,1)) ],
-        hint: `把牌堆的 ÷${symbolInfo(a).letter} 拖到等式两边配平，再约分左边得到 x。`
+        hint: `拖 ÷${a} 到两边配平，约掉左边的 ${a}。`
+      };
+    }
+    if(st === 1){
+      return {
+        left: FRAC(X(), mk(a,1)),
+        right: mk(b,1),
+        moves: [ mv('mulBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
+        deck: [ deckCard('mul', mk(a,1)) ],
+        hint: `拖 ×${a} 到两边配平，消去分母。`
       };
     }
     return {
-      left: FRAC(X(), mk(a,1)),
-      right: mk(b,1),
-      moves: [ mv('mulBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
-      deck: [ deckCard('mul', mk(a,1)) ],
-      hint: `把牌堆的 ×${symbolInfo(a).letter} 拖到等式两边配平，消去分母。`
+      left: MUL(mk(a,1), X()),
+      right: ADD(mk(b,1), mk(c,1)),
+      moves: [ mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
+      deck: [ deckCard('div', mk(a,1)) ],
+      hint: `右边是 ${b}+${c}：除以 ${a} 后，答案是以 ${a} 为分母的分数 (${b}+${c})/${a}。`
     };
   },
-  /* Ch5 先加减后乘除 a·x + b = c */
+  /* Ch5 先加减后乘除（阶段：减常数 → 加常数 → 右边两项） */
   function(prng, pos, numeric, id){
-    const a = LET(prng), b = LET2(prng, a), c = LET2(prng, b);
+    const st = stageOf(pos, 15, 3);
+    const a = LET(prng), b = LET2(prng, a), c = LET3(prng, a, b), d = LET3(prng, a, b, c);
+    if(st === 0){
+      return {
+        left: ADD(MUL(mk(a,1), X()), mk(b,1)),
+        right: mk(c,1),
+        moves: [ mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }),
+                 mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
+        deck: [ deckCard('add', mk(b,-1)), deckCard('div', mk(a,1)) ],
+        hint: `先「减去 ${b}」配平抵消，再「除以 ${a}」配平并约分。`
+      };
+    }
+    if(st === 1){
+      return {
+        left: ADD(MUL(mk(a,1), X()), mk(b,-1)),
+        right: mk(c,1),
+        moves: [ mv('addBoth', { node: mk(b,1) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }),
+                 mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
+        deck: [ deckCard('add', mk(b,1)), deckCard('div', mk(a,1)) ],
+        hint: `这次常数是 −${b}：先「加 ${b}」抵消，再「除以 ${a}」。`
+      };
+    }
     return {
       left: ADD(MUL(mk(a,1), X()), mk(b,1)),
-      right: mk(c,1),
+      right: ADD(mk(c,1), mk(d,1)),
       moves: [ mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }),
                mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
       deck: [ deckCard('add', mk(b,-1)), deckCard('div', mk(a,1)) ],
-      hint: `先「减去 ${symbolInfo(b).letter}」配平抵消，再「除以 ${symbolInfo(a).letter}」配平并约分。`
+      hint: `右边是 ${c}+${d}：减 ${b} 后右边剩 ${c}+${d}−${b}，再除以 ${a}。`
     };
   },
-  /* Ch6 整体分式 (x+b)/a = c */
+  /* Ch6 整体分式（阶段：加常数 → 减常数 → 右边两项） */
   function(prng, pos, numeric, id){
-    const a = LET(prng), b = LET2(prng, a), c = LET2(prng, b);
+    const st = stageOf(pos, 15, 3);
+    const a = LET(prng), b = LET2(prng, a), c = LET3(prng, a, b), d = LET3(prng, a, b, c);
+    if(st === 0){
+      return {
+        left: FRAC(ADD(X(), mk(b,1)), mk(a,1)),
+        right: mk(c,1),
+        moves: [ mv('mulBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }),
+                 mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }) ],
+        deck: [ deckCard('mul', mk(a,1)), deckCard('add', mk(b,-1)) ],
+        hint: `先「乘以 ${a}」消去分母，再「减去 ${b}」配平抵消。`
+      };
+    }
+    if(st === 1){
+      return {
+        left: FRAC(ADD(X(), mk(b,-1)), mk(a,1)),
+        right: mk(c,1),
+        moves: [ mv('mulBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }),
+                 mv('addBoth', { node: mk(b,1) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }) ],
+        deck: [ deckCard('mul', mk(a,1)), deckCard('add', mk(b,1)) ],
+        hint: `分子里是 −${b}：乘 ${a} 消分母后，「加 ${b}」抵消。`
+      };
+    }
     return {
       left: FRAC(ADD(X(), mk(b,1)), mk(a,1)),
-      right: mk(c,1),
+      right: ADD(mk(c,1), mk(d,1)),
       moves: [ mv('mulBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }),
                mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }) ],
       deck: [ deckCard('mul', mk(a,1)), deckCard('add', mk(b,-1)) ],
-      hint: `先「乘以 ${symbolInfo(a).letter}」消去分母，再「减去 ${symbolInfo(b).letter}」配平抵消。`
+      hint: `右边是 ${c}+${d}：乘 ${a} 时整个右边两项都要乘。`
     };
   },
-  /* Ch7 分配律 a(x+b)=c */
+  /* Ch7 分配律（阶段：正括号 → 负括号 → 括号外常数 → 右边两项） */
   function(prng, pos, numeric, id){
-    const a = LET(prng), b = LET2(prng, a), c = LET2(prng, b);
+    const st = stageOf(pos, 20, 4);
+    const a = LET(prng), b = LET2(prng, a), c = LET3(prng, a, b), d = LET3(prng, a, b, c);
     const ab = MUL(mk(a,1), mk(b,1));
+    if(st === 0){
+      return {
+        left: MUL(mk(a,1), PAR(ADD(X(), mk(b,1)))),
+        right: mk(c,1),
+        moves: [ mv('distribute', { side:'left' }),
+                 mv('addBoth', { node: negateNode(ab) }), mv('cancel', { side:'left', sig: absSig(ab) }),
+                 mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
+        deck: [ deckCard('add', negateNode(ab)), deckCard('div', mk(a,1)) ],
+        hint: `把 ${a} 拖进括号展开成 ${a}x + ${a}·${b}，再减去 ${a}·${b}、除以 ${a}。`
+      };
+    }
+    if(st === 1){
+      return {
+        left: MUL(mk(a,1), PAR(ADD(X(), mk(b,-1)))),
+        right: mk(c,1),
+        moves: [ mv('distribute', { side:'left' }),
+                 mv('addBoth', { node: ab }), mv('cancel', { side:'left', sig: absSig(ab) }),
+                 mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
+        deck: [ deckCard('add', ab), deckCard('div', mk(a,1)) ],
+        hint: `括号内是 −${b}：展开得 ${a}x − ${a}·${b}，加 ${a}·${b} 抵消。`
+      };
+    }
+    if(st === 2){
+      return {
+        left: ADD(MUL(mk(a,1), PAR(ADD(X(), mk(b,1)))), mk(d,1)),
+        right: mk(c,1),
+        moves: [ mv('distribute', { side:'left' }),
+                 mv('addBoth', { node: negateNode(ab) }), mv('cancel', { side:'left', sig: absSig(ab) }),
+                 mv('addBoth', { node: mk(d,-1) }), mv('cancel', { side:'left', sig: absSig(mk(d,1)) }),
+                 mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
+        deck: [ deckCard('add', negateNode(ab)), deckCard('add', mk(d,-1)), deckCard('div', mk(a,1)) ],
+        hint: `括号外还有 +${d}：展开后先减 ${a}·${b}，再减 ${d}，最后除以 ${a}。`
+      };
+    }
     return {
       left: MUL(mk(a,1), PAR(ADD(X(), mk(b,1)))),
-      right: mk(c,1),
+      right: ADD(mk(c,1), mk(d,1)),
       moves: [ mv('distribute', { side:'left' }),
                mv('addBoth', { node: negateNode(ab) }), mv('cancel', { side:'left', sig: absSig(ab) }),
                mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
       deck: [ deckCard('add', negateNode(ab)), deckCard('div', mk(a,1)) ],
-      hint: `把 ${symbolInfo(a).letter} 拖进括号展开分配律，得到 ${symbolInfo(a).letter}·x + ${symbolInfo(a).letter}·${symbolInfo(b).letter}；再减去 ${symbolInfo(a).letter}·${symbolInfo(b).letter}、除以 ${symbolInfo(a).letter}。`
+      hint: `右边是 ${c}+${d}：展开、减 ${a}·${b}、除以 ${a}，答案带分母 ${a}。`
     };
   },
-  /* Ch8 提取公因式 a·x + a·b = c */
+  /* Ch8 提取公因式（阶段：正项 → 负项 → 右边两项 → 负项+两项） */
   function(prng, pos, numeric, id){
-    const a = LET(prng), b = LET2(prng, a), c = LET2(prng, b);
+    const st = stageOf(pos, 20, 4);
+    const a = LET(prng), b = LET2(prng, a), c = LET3(prng, a, b), d = LET3(prng, a, b, c);
+    const negB = st % 2 === 1, twoRight = st >= 2, bsgn = negB ? -1 : 1;
     return {
-      left: ADD(MUL(mk(a,1), X()), MUL(mk(a,1), mk(b,1))),
-      right: mk(c,1),
+      left: ADD(MUL(mk(a,1), X()), MUL(mk(a,1), mk(b,bsgn))),
+      right: twoRight ? ADD(mk(c,1), mk(d,1)) : mk(c,1),
       moves: [ mv('factorize', { side:'left' }),
                mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }),
-               mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }) ],
-      deck: [ deckCard('div', mk(a,1)), deckCard('add', mk(b,-1)) ],
-      hint: `把一项里的 ${symbolInfo(a).letter} 拖到另一项里的 ${symbolInfo(a).letter} 上，提取公因式 → ${symbolInfo(a).letter}(x+${symbolInfo(b).letter})；再除以 ${symbolInfo(a).letter}、减去 ${symbolInfo(b).letter}。`
+               mv('addBoth', { node: mk(b,-bsgn) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }) ],
+      deck: [ deckCard('div', mk(a,1)), deckCard('add', mk(b,-bsgn)) ],
+      hint: `提取公因式 ${a} 得 ${a}(x${negB?'−':'+'}${b})；除以 ${a} 后${negB?'加':'减'} ${b} 抵消。`
     };
   },
-  /* Ch9 负号法则 -(x-a)=b 与 -a(x-b)=c */
+  /* Ch9 负号法则（阶段：-1·内负 → -1·内正 → -a·内负 → -a·内负·右边两项） */
   function(prng, pos, numeric, id){
-    const a = LET(prng), b = LET2(prng, a), c = LET2(prng, b);
-    if(pos % 2 === 1){
+    const st = stageOf(pos, 20, 4);
+    const a = LET(prng), b = LET2(prng, a), c = LET3(prng, a, b), d = LET3(prng, a, b, c);
+    if(st <= 1){
+      const innerSign = st === 0 ? -1 : 1;
       return {
-        left: MUL(numAtom(-1), PAR(ADD(X(), mk(a,-1)))),
+        left: MUL(numAtom(-1), PAR(ADD(X(), mk(a, innerSign)))),
         right: mk(b,1),
         moves: [ mv('distribute', { side:'left' }),
                  mv('addBoth', { node: X() }), mv('cancel', { side:'left', sig: absSig(X()) }),
                  mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'right', sig: absSig(mk(b,1)) }) ],
         deck: [ deckCard('add', X()), deckCard('add', mk(b,-1)) ],
-        hint: `把 −1 拖进括号展开（负负得正）：−(x−${symbolInfo(a).letter}) → −x+${symbolInfo(a).letter}；再加 +x 配平把黑夜龙盒转正。`
+        hint: `把 −1 拖进括号（负负得正）：−(x${innerSign>0?'+':'−'}${a}) → −x${innerSign>0?'−':'+'}${a}；再加 +x 把 x 移到右边。`
       };
     }
     const ax = MUL(mk(a,1), X());
+    const twoRight = st === 3;
+    const moves = [ mv('distribute', { side:'left' }),
+                    mv('addBoth', { node: ax }), mv('cancel', { side:'left', sig: absSig(ax) }),
+                    mv('addBoth', { node: mk(c,-1) }), mv('cancel', { side:'right', sig: absSig(mk(c,1)) }) ];
+    const deck = [ deckCard('add', ax), deckCard('add', mk(c,-1)) ];
+    if(twoRight){
+      moves.push(mv('addBoth', { node: mk(d,-1) }), mv('cancel', { side:'right', sig: absSig(mk(d,1)) }));
+      deck.push(deckCard('add', mk(d,-1)));
+    }
+    moves.push(mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'right' }));
+    deck.push(deckCard('div', mk(a,1)));
     return {
       left: MUL(mk(a,-1), PAR(ADD(X(), mk(b,-1)))),
-      right: mk(c,1),
-      moves: [ mv('distribute', { side:'left' }),
-               mv('addBoth', { node: ax }), mv('cancel', { side:'left', sig: absSig(ax) }),
-               mv('addBoth', { node: mk(c,-1) }), mv('cancel', { side:'right', sig: absSig(mk(c,1)) }),
-               mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'right' }) ],
-      deck: [ deckCard('add', ax), deckCard('add', mk(c,-1)), deckCard('div', mk(a,1)) ],
-      hint: `把 −${symbolInfo(a).letter} 拖进括号展开（负负得正）；再加 ${symbolInfo(a).letter}·x 抵消、减 ${symbolInfo(c).letter}，最后除以 ${symbolInfo(a).letter}。`
+      right: twoRight ? ADD(mk(c,1), mk(d,1)) : mk(c,1),
+      moves, deck,
+      hint: `把 −${a} 拖进括号展开（负负得正）；再加 ${a}·x 抵消、减 ${c}${twoRight?'、减 '+d:''}，最后除以 ${a}。`
     };
   },
-  /* Ch10 黑夜龙盒 a-x=b 与 c-a·x=b */
+  /* Ch10 黑夜龙盒（阶段：a-x → a-x·右边两项 → c-a·x → c-a·x·右边两项） */
   function(prng, pos, numeric, id){
-    const a = LET(prng), b = LET2(prng, a);
-    if(pos % 2 === 1){
+    const st = stageOf(pos, 20, 4);
+    const a = LET(prng), b = LET2(prng, a), c = LET3(prng, a, b), d = LET3(prng, a, b, c);
+    if(st <= 1){
+      const moves = [ mv('addBoth', { node: X() }), mv('cancel', { side:'left', sig: absSig(X()) }),
+                      mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'right', sig: absSig(mk(b,1)) }) ];
+      const deck = [ deckCard('add', X()), deckCard('add', mk(b,-1)) ];
+      if(st === 1){
+        moves.push(mv('addBoth', { node: mk(c,-1) }), mv('cancel', { side:'right', sig: absSig(mk(c,1)) }));
+        deck.push(deckCard('add', mk(c,-1)));
+      }
       return {
         left: ADD(mk(a,1), XN()),
-        right: mk(b,1),
-        moves: [ mv('addBoth', { node: X() }), mv('cancel', { side:'left', sig: absSig(X()) }),
-                 mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'right', sig: absSig(mk(b,1)) }) ],
-        deck: [ deckCard('add', X()), deckCard('add', mk(b,-1)) ],
-        hint: `黑夜龙盒 −x 不会获胜。加 +x 到两边（抵消左边的 −x，把 x 移到右边），再减去 ${symbolInfo(b).letter}。`
+        right: st === 0 ? mk(b,1) : ADD(mk(b,1), mk(c,1)),
+        moves, deck,
+        hint: `黑夜龙盒 −x 不会获胜。加 +x 到两边（抵消 −x，x 移到右边），再减 ${b}${st===1?'、减 '+c:''}。`
       };
     }
-    const c = LET2(prng, a === 'b' ? 'c' : 'b');
+    const ax = MUL(mk(a,1), X());
+    const twoRight = st === 3;
+    const moves = [ mv('addBoth', { node: ax }), mv('cancel', { side:'left', sig: absSig(ax) }),
+                    mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'right', sig: absSig(mk(b,1)) }) ];
+    const deck = [ deckCard('add', ax), deckCard('add', mk(b,-1)) ];
+    if(twoRight){
+      moves.push(mv('addBoth', { node: mk(d,-1) }), mv('cancel', { side:'right', sig: absSig(mk(d,1)) }));
+      deck.push(deckCard('add', mk(d,-1)));
+    }
+    moves.push(mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'right' }));
+    deck.push(deckCard('div', mk(a,1)));
     return {
       left: ADD(mk(c,1), MUL(mk(a,-1), X())),
-      right: mk(b,1),
-      moves: [ mv('addBoth', { node: MUL(mk(a,1), X()) }), mv('cancel', { side:'left', sig: absSig(MUL(mk(a,1), X())) }),
-               mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'right', sig: absSig(mk(b,1)) }),
-               mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'right' }) ],
-      deck: [ deckCard('add', MUL(mk(a,1), X())), deckCard('add', mk(b,-1)), deckCard('div', mk(a,1)) ],
-      hint: `加 ${symbolInfo(a).letter}·x 到两边抵消 −${symbolInfo(a).letter}·x（x 移到右边），再减去 ${symbolInfo(b).letter}、除以 ${symbolInfo(a).letter}。`
+      right: st === 2 ? mk(b,1) : ADD(mk(b,1), mk(d,1)),
+      moves, deck,
+      hint: `加 ${a}·x 到两边抵消 −${a}·x（x 移到右边），再减 ${b}${twoRight?'、减 '+d:''}、除以 ${a}。`
     };
   },
-  /* Ch11 同分母合并 x/a + b/a = c */
+  /* Ch11 同分母合并（阶段：相加 → 相减 → 相加·右边两项 → 相减·右边两项） */
   function(prng, pos, numeric, id){
-    const a = LET(prng), b = LET2(prng, a), c = LET2(prng, b);
+    const st = stageOf(pos, 20, 4);
+    const a = LET(prng), b = LET2(prng, a), c = LET3(prng, a, b), d = LET3(prng, a, b, c);
+    const negB = st % 2 === 1, twoRight = st >= 2, bsgn = negB ? -1 : 1;
     return {
-      left: ADD(FRAC(X(), mk(a,1)), FRAC(mk(b,1), mk(a,1))),
-      right: mk(c,1),
+      left: ADD(FRAC(X(), mk(a,1)), FRAC(mk(b,bsgn), mk(a,1))),
+      right: twoRight ? ADD(mk(c,1), mk(d,1)) : mk(c,1),
       moves: [ mv('mergeFrac', { side:'left' }),
                mv('mulBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }),
-               mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }) ],
-      deck: [ deckCard('mul', mk(a,1)), deckCard('add', mk(b,-1)) ],
-      hint: `把两个分数合并成分母 ${symbolInfo(a).letter} 的大分数（拖一个分母到另一个分母上），再乘 ${symbolInfo(a).letter} 消分母、减 ${symbolInfo(b).letter}。`
+               mv('addBoth', { node: mk(b,-bsgn) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }) ],
+      deck: [ deckCard('mul', mk(a,1)), deckCard('add', mk(b,-bsgn)) ],
+      hint: `两个同分母分数先合并成 (x${negB?'−':'+'}${b})/${a}；再乘 ${a} 消分母、${negB?'加':'减'} ${b}。`
     };
   },
-  /* Ch12 含参方程 (a·x + b)/c = d */
+  /* Ch12 含参方程（阶段：加常数 → 减常数 → 加常数·右边两项 → 减常数·右边两项） */
   function(prng, pos, numeric, id){
-    const a = LET(prng), b = LET2(prng, a), c = LET2(prng, b), d = LET2(prng, c);
+    const st = stageOf(pos, 20, 4);
+    const a = LET(prng), b = LET2(prng, a), c = LET3(prng, a, b), d = LET3(prng, a, b, c), e = LET3(prng, a, b, c, d);
+    const negB = st % 2 === 1, twoRight = st >= 2, bsgn = negB ? -1 : 1;
     return {
-      left: FRAC(ADD(MUL(mk(a,1), X()), mk(b,1)), mk(c,1)),
-      right: mk(d,1),
+      left: FRAC(ADD(MUL(mk(a,1), X()), mk(b,bsgn)), mk(c,1)),
+      right: twoRight ? ADD(mk(d,1), mk(e,1)) : mk(d,1),
       moves: [ mv('mulBoth', { node: mk(c,1) }), mv('mulCancel', { side:'left' }),
-               mv('addBoth', { node: mk(b,-1) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }),
+               mv('addBoth', { node: mk(b,-bsgn) }), mv('cancel', { side:'left', sig: absSig(mk(b,1)) }),
                mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
-      deck: [ deckCard('mul', mk(c,1)), deckCard('add', mk(b,-1)), deckCard('div', mk(a,1)) ],
-      hint: `纯字母含参方程：乘 ${symbolInfo(c).letter} 消分母 → 减 ${symbolInfo(b).letter} → 除以 ${symbolInfo(a).letter}。`
+      deck: [ deckCard('mul', mk(c,1)), deckCard('add', mk(b,-bsgn)), deckCard('div', mk(a,1)) ],
+      hint: `纯字母含参方程：乘 ${c} 消分母 → ${negB?'加':'减'} ${b} → 除以 ${a}。`
     };
   },
-  /* Ch13 常数融合 x+3+5=12 */
+  /* Ch13 常数融合（阶段：两正 → 一正一负 → 三数） */
   function(prng, pos, numeric, id){
-    const t = rint(prng, 2, 9);                 // 答案
-    const p = small(prng), q = small(prng);     // 拆出的两个常数
-    const s = p + q;
+    const st = stageOf(pos, 15, 3);
+    if(st === 0){
+      const t = rint(prng, 2, 9), p = small(prng), q = small(prng), s = p + q;
+      return {
+        left: ADD(X(), numAtom(p), numAtom(q)),
+        right: numAtom(t + s),
+        moves: [ mv('numMerge', { side:'left' }),
+                 mv('addBoth', { node: numAtom(-s) }), mv('cancel', { side:'left', sig: absSig(numAtom(s)) }) ],
+        deck: [ deckCard('add', numAtom(-s)) ],
+        hint: `把 ${p} 拖到 ${q} 上合并成 ${s}，再「减去 ${s}」配平抵消。`
+      };
+    }
+    if(st === 1){
+      const t = rint(prng, 2, 9), p = small(prng, 4, 9), q = small(prng, 2, p - 1), s = p - q;
+      return {
+        left: ADD(X(), numAtom(p), numAtom(-q)),
+        right: numAtom(t + s),
+        moves: [ mv('numMerge', { side:'left' }),
+                 mv('addBoth', { node: numAtom(-s) }), mv('cancel', { side:'left', sig: absSig(numAtom(s)) }) ],
+        deck: [ deckCard('add', numAtom(-s)) ],
+        hint: `正负融合：${p} 拖到 −${q} 上得 ${p}−${q}=${s}，再「减去 ${s}」。`
+      };
+    }
+    const t = rint(prng, 2, 9), p = small(prng), q = small(prng), r0 = small(prng), s = p + q + r0;
     return {
-      left: ADD(X(), numAtom(p), numAtom(q)),
+      left: ADD(X(), numAtom(p), numAtom(q), numAtom(r0)),
       right: numAtom(t + s),
-      moves: [ mv('numMerge', { side:'left' }),
+      moves: [ mv('numMerge', { side:'left' }), mv('numMerge', { side:'left' }),
                mv('addBoth', { node: numAtom(-s) }), mv('cancel', { side:'left', sig: absSig(numAtom(s)) }) ],
       deck: [ deckCard('add', numAtom(-s)) ],
-      hint: `先把两个常数合并（拖 ${p} 到 ${q} 上得 ${s}），再「减去 ${s}」配平抵消。`
+      hint: `三个常数：两两合并 ${p}+${q}+${r0}=${s}，再「减去 ${s}」。`
     };
   },
-  /* Ch14 系数求解 3x+4=19 与 2x/4=3 */
+  /* Ch14 系数求解（阶段：加常数 → 减常数 → 分数系数 → 分数系数+常数） */
   function(prng, pos, numeric, id){
-    if(pos % 2 === 1){
+    const st = stageOf(pos, 20, 4);
+    const pickDiv = () => {
+      let k, d, t, right, ok = false;
+      for(let i = 0; i < 60 && !ok; i++){
+        k = small(prng, 2, 4); d = small(prng, 2, 4); t = rint(prng, 2, 8);
+        if((k * t) % d === 0){ right = k * t / d; ok = true; }
+      }
+      if(!ok){ k = 2; d = 2; t = 3; right = 3; }
+      return { k, d, t, right };
+    };
+    if(st === 0){
       const k = small(prng, 2, 5), t = rint(prng, 2, 8), e = rint(prng, 1, 9);
       return {
         left: ADD(MUL(numAtom(k), X()), numAtom(e)),
@@ -1304,73 +1513,132 @@ const RECIPES = [
         moves: [ mv('addBoth', { node: numAtom(-e) }), mv('cancel', { side:'left', sig: absSig(numAtom(e)) }),
                  mv('divBoth', { node: numAtom(k) }), mv('mulCancel', { side:'left' }) ],
         deck: [ deckCard('add', numAtom(-e)), deckCard('div', numAtom(k)) ],
-        hint: `先「减去 ${e}」配平抵消，再「除以 ${k}」配平约分。`
+        hint: `先「减去 ${e}」配平抵消，再「除以 ${k}」约分。`
       };
     }
-    const k = small(prng, 2, 4), d = small(prng, 2, 4), t = rint(prng, 2, 8);
+    if(st === 1){
+      const k = small(prng, 2, 5), t = rint(prng, 2, 8), e = rint(prng, 1, 9);
+      return {
+        left: ADD(MUL(numAtom(k), X()), numAtom(-e)),
+        right: numAtom(k * t - e),
+        moves: [ mv('addBoth', { node: numAtom(e) }), mv('cancel', { side:'left', sig: absSig(numAtom(e)) }),
+                 mv('divBoth', { node: numAtom(k) }), mv('mulCancel', { side:'left' }) ],
+        deck: [ deckCard('add', numAtom(e)), deckCard('div', numAtom(k)) ],
+        hint: `这次常数是 −${e}：先「加 ${e}」抵消，再「除以 ${k}」。`
+      };
+    }
+    if(st === 2){
+      const { k, d, t, right } = pickDiv();
+      return {
+        left: FRAC(MUL(numAtom(k), X()), numAtom(d)),
+        right: numAtom(right),
+        moves: [ mv('mulBoth', { node: numAtom(d) }), mv('mulCancel', { side:'left' }),
+                 mv('divBoth', { node: numAtom(k) }), mv('mulCancel', { side:'left' }) ],
+        deck: [ deckCard('mul', numAtom(d)), deckCard('div', numAtom(k)) ],
+        hint: `分数系数：先「乘以 ${d}」消分母，再「除以 ${k}」约分。`
+      };
+    }
+    const { k, d, t, right } = pickDiv(), e = rint(prng, 1, 9);
     return {
-      left: FRAC(MUL(numAtom(k), X()), numAtom(d)),
-      right: numAtom(Math.round(k * t / d)),
-      moves: [ mv('mulBoth', { node: numAtom(d) }), mv('mulCancel', { side:'left' }),
+      left: ADD(FRAC(MUL(numAtom(k), X()), numAtom(d)), numAtom(e)),
+      right: numAtom(right + e),
+      moves: [ mv('addBoth', { node: numAtom(-e) }), mv('cancel', { side:'left', sig: absSig(numAtom(e)) }),
+               mv('mulBoth', { node: numAtom(d) }), mv('mulCancel', { side:'left' }),
                mv('divBoth', { node: numAtom(k) }), mv('mulCancel', { side:'left' }) ],
-      deck: [ deckCard('mul', numAtom(d)), deckCard('div', numAtom(k)) ],
-      hint: `先「乘以 ${d}」消分母，再「除以 ${k}」约分得到 x。`
+      deck: [ deckCard('add', numAtom(-e)), deckCard('mul', numAtom(d)), deckCard('div', numAtom(k)) ],
+      hint: `分数系数 + 常数：先减 ${e}，再乘 ${d} 消分母，最后除以 ${k}。`
     };
   },
-  /* Ch15 合并同类项 2x+3x-4=11 */
+  /* Ch15 合并同类项（阶段：两系数±常数 → 三系数±常数） */
   function(prng, pos, numeric, id){
-    const p = small(prng, 2, 4), q = small(prng, 2, 5), t = rint(prng, 1, 7), e = rint(prng, 1, 9);
-    const k = p + q;
+    const st = stageOf(pos, 20, 4);
+    const three = st >= 2, negE = st % 2 === 1;
+    const p = small(prng, 2, 4), q = small(prng, 2, 5), s = three ? small(prng, 2, 4) : 0;
+    const k = p + q + s, t = rint(prng, 1, 7), e = rint(prng, 1, 9), esgn = negE ? -1 : 1;
+    const terms = three
+      ? [ MUL(numAtom(p), X()), MUL(numAtom(q), X()), MUL(numAtom(s), X()), numAtom(e * esgn) ]
+      : [ MUL(numAtom(p), X()), MUL(numAtom(q), X()), numAtom(e * esgn) ];
+    const moves = three
+      ? [ mv('combine', { side:'left' }), mv('combine', { side:'left' }) ]
+      : [ mv('combine', { side:'left' }) ];
+    moves.push(mv('addBoth', { node: numAtom(-e * esgn) }), mv('cancel', { side:'left', sig: absSig(numAtom(e)) }),
+               mv('divBoth', { node: numAtom(k) }), mv('mulCancel', { side:'left' }));
     return {
-      left: ADD(MUL(numAtom(p), X()), MUL(numAtom(q), X()), numAtom(-e)),
-      right: numAtom(k * t - e),
-      moves: [ mv('combine', { side:'left' }),
-               mv('addBoth', { node: numAtom(e) }), mv('cancel', { side:'left', sig: absSig(numAtom(e)) }),
-               mv('divBoth', { node: numAtom(k) }), mv('mulCancel', { side:'left' }) ],
-      deck: [ deckCard('add', numAtom(e)), deckCard('div', numAtom(k)) ],
-      hint: `先把 ${p}x 拖到 ${q}x 上合并成 ${k}x，再「加 ${e}」「除以 ${k}」。`
+      left: ADD(...terms),
+      right: numAtom(k * t + e * esgn),
+      moves,
+      deck: [ deckCard('add', numAtom(-e * esgn)), deckCard('div', numAtom(k)) ],
+      hint: `合并同类项得 ${k}x；再${negE ? '加' : '减'} ${e}、除以 ${k}。`
     };
   },
-  /* Ch16 复杂分式 (k·x + b)/d = c */
+  /* Ch16 复杂分式（阶段：加常数 → 减常数 → 括号外常数） */
   function(prng, pos, numeric, id){
-    const k = small(prng, 2, 5), b = rint(prng, -9, 9) || 1, d = small(prng, 2, 5), t = rint(prng, 1, 8);
-    const right = Math.round((k * t + b) / d);
-    return {
-      left: FRAC(ADD(MUL(numAtom(k), X()), numAtom(b)), numAtom(d)),
-      right: numAtom(right),
-      moves: [ mv('mulBoth', { node: numAtom(d) }), mv('mulCancel', { side:'left' }),
+    const st = stageOf(pos, 15, 3);
+    const negB = st === 1, extra = st === 2;
+    const b = negB ? -rint(prng, 1, 9) : (rint(prng, 1, 9) || 1);
+    const f = extra ? rint(prng, 1, 6) : 0;
+    let k, d, t, right, ok = false;
+    for(let i = 0; i < 80 && !ok; i++){
+      k = small(prng, 2, 5); d = small(prng, 2, 5); t = rint(prng, 1, 8);
+      if((k * t + b) % d === 0){ right = (k * t + b) / d; ok = true; }
+    }
+    if(!ok){ k = 2; d = 2; t = 3; right = Math.round((2 * 3 + b) / 2); }
+    const inner = ADD(MUL(numAtom(k), X()), numAtom(b));
+    const left = extra ? ADD(FRAC(inner, numAtom(d)), numAtom(f)) : FRAC(inner, numAtom(d));
+    const moves = [], deck = [];
+    if(extra){
+      moves.push(mv('addBoth', { node: numAtom(-f) }), mv('cancel', { side:'left', sig: absSig(numAtom(f)) }));
+      deck.push(deckCard('add', numAtom(-f)));
+    }
+    moves.push(mv('mulBoth', { node: numAtom(d) }), mv('mulCancel', { side:'left' }),
                mv('addBoth', { node: numAtom(-b) }), mv('cancel', { side:'left', sig: absSig(numAtom(b)) }),
-               mv('divBoth', { node: numAtom(k) }), mv('mulCancel', { side:'left' }) ],
-      deck: [ deckCard('mul', numAtom(d)), deckCard('add', numAtom(-b)), deckCard('div', numAtom(k)) ],
-      hint: `多步混合：乘 ${d} 消分母 → 移常数 ${b} → 除以 ${k}。`
-    };
-  },
-  /* Ch17 双边未知数 5x+2=2x+11 */
-  function(prng, pos, numeric, id){
-    const p = small(prng, 4, 6), q = small(prng, 2, 3), t = rint(prng, 2, 6), e1 = rint(prng, 1, 9), e2 = rint(prng, 1, 9);
+               mv('divBoth', { node: numAtom(k) }), mv('mulCancel', { side:'left' }));
+    deck.push(deckCard('mul', numAtom(d)), deckCard('add', numAtom(-b)), deckCard('div', numAtom(k)));
     return {
-      left: ADD(MUL(numAtom(p), X()), numAtom(e1)),
-      right: ADD(MUL(numAtom(q), X()), numAtom(e2)),
-      moves: [ mv('addBoth', { node: MUL(numAtom(-q), X()) }),
-               mv('combine', { side:'left' }), mv('cancel', { side:'right', sig: absSig(MUL(numAtom(q), X())) }),
-               mv('addBoth', { node: numAtom(-e1) }), mv('cancel', { side:'left', sig: absSig(numAtom(e1)) }),
-               mv('divBoth', { node: numAtom(p - q) }), mv('mulCancel', { side:'left' }), mv('reduce', { side:'right' }) ],
-      deck: [ deckCard('add', MUL(numAtom(-q), X())), deckCard('add', numAtom(-e1)), deckCard('div', numAtom(p - q)) ],
-      hint: `把 −${q}x 加到两边（右侧 ${q}x 抵消），左侧合并同类项；再移常数、除以 ${p - q}。`
+      left, right: numAtom(right + f), moves, deck,
+      hint: `多步混合：${extra ? '先减 ' + f + '，' : ''}乘 ${d} 消分母 → ${negB ? '加' : '减'} ${Math.abs(b)} → 除以 ${k}。`
     };
   },
-  /* Ch18 双边括号 3(x-2)=2(x+1)-4 */
+  /* Ch17 双边未知数（阶段：常数符号组合 ++ / -+ / +- / --） */
   function(prng, pos, numeric, id){
+    const st = stageOf(pos, 20, 4);
+    const p = small(prng, 4, 6), q = small(prng, 2, 3), t = rint(prng, 2, 6);
+    const e1 = rint(prng, 1, 9), e2 = rint(prng, 1, 9);
+    const e1sgn = (st === 1 || st === 3) ? -1 : 1;
+    const e2sgn = (st === 2 || st === 3) ? -1 : 1;
+    const qx = MUL(numAtom(q), X());
+    return {
+      left: ADD(MUL(numAtom(p), X()), numAtom(e1 * e1sgn)),
+      right: ADD(MUL(numAtom(q), X()), numAtom(e2 * e2sgn)),
+      moves: [ mv('addBoth', { node: MUL(numAtom(-q), X()) }),
+               mv('combine', { side:'left' }), mv('cancel', { side:'right', sig: absSig(qx) }),
+               mv('addBoth', { node: numAtom(-e1 * e1sgn) }), mv('cancel', { side:'left', sig: absSig(numAtom(e1)) }),
+               mv('divBoth', { node: numAtom(p - q) }), mv('mulCancel', { side:'left' }), mv('reduce', { side:'right' }) ],
+      deck: [ deckCard('add', MUL(numAtom(-q), X())), deckCard('add', numAtom(-e1 * e1sgn)), deckCard('div', numAtom(p - q)) ],
+      hint: `把 −${q}x 加到两边（右侧 ${q}x 抵消），左侧合并同类项；再${e1sgn < 0 ? '加' : '减'} ${e1}、除以 ${p - q}。`
+    };
+  },
+  /* Ch18 双边括号（阶段：内负/内负 → 内负/常数正 → 内正/内负 → 内正/常数正） */
+  function(prng, pos, numeric, id){
+    const st = stageOf(pos, 20, 4);
+    const bNeg = st < 2, ddPos = st < 2, eNeg = st % 2 === 0;
     let a, c, b, dd, e, x, found = null;
-    for(let tries = 0; tries < 300 && !found; tries++){
+    for(let tries = 0; tries < 400 && !found; tries++){
       a = small(prng, 2, 4);
       c = small(prng, 1, a - 1);
-      b = rint(prng, -6, -1); dd = rint(prng, 1, 6); e = rint(prng, -9, -1);
+      b = (bNeg ? -1 : 1) * rint(prng, 1, 6);
+      dd = (ddPos ? 1 : -1) * rint(prng, 1, 6);
+      e = (eNeg ? -1 : 1) * rint(prng, 1, 9);
       const num = c * dd + e - a * b;
       const den = a - c;
-      if(num % den === 0){ x = num / den; found = { a, c, b, dd, e }; }
+      if(num !== 0 && (c * dd + e) !== 0 && num % den === 0){ x = num / den; found = { a, c, b, dd, e }; }
     }
-    if(!found) found = { a:3, c:2, b:-2, dd:1, e:-4 }, x = 4;
+    if(!found){
+      if(st === 0) found = { a:3, c:2, b:-2, dd:1, e:-4 }, x = 4;
+      else if(st === 1) found = { a:3, c:2, b:-2, dd:1, e:5 }, x = 13;
+      else if(st === 2) found = { a:3, c:2, b:2, dd:-1, e:-4 }, x = -12;
+      else found = { a:3, c:2, b:2, dd:-1, e:5 }, x = -3;
+    }
     const P = found;
     const ab = P.a * P.b, den = P.a - P.c;
     const cx = MUL(numAtom(P.c), X());
@@ -1387,19 +1655,24 @@ const RECIPES = [
       hint: `两边都展开括号；右侧合并常数；加 −${P.c}x 移项合并；再移常数、除以 ${den}，得出 x = ${x}。`
     };
   },
-  /* Ch19 比例式 (2x+1)/3 = (x-2)/5 */
+  /* Ch19 比例式（阶段：常数 ++ / -+ / +-） */
   function(prng, pos, numeric, id){
+    const st = stageOf(pos, 15, 3);
+    const bNeg = st === 1, eNeg = st === 2;
     let a, b, c, d, e, f, x, found = null;
-    for(let tries = 0; tries < 300 && !found; tries++){
-      a = small(prng, 1, 3); b = rint(prng, -4, 4) || 1; c = small(prng, 2, 5);
-      d = small(prng, 1, 3); e = rint(prng, -4, 4) || 1; f = small(prng, 2, 5);
+    for(let tries = 0; tries < 400 && !found; tries++){
+      a = small(prng, 1, 3); b = (bNeg ? -1 : 1) * rint(prng, 1, 4); c = small(prng, 2, 5);
+      d = small(prng, 1, 3); e = (eNeg ? -1 : 1) * rint(prng, 1, 4); f = small(prng, 2, 5);
       if(a === d) continue;
       const num = c * e - f * b, den = f * a - c * d;
       if(den <= 0) continue;
-      const val = num / den;
-      if(Number.isInteger(val)){ x = val; found = { a, b, c, d, e, f }; }
+      if(Number.isInteger(num / den)){ x = num / den; found = { a, b, c, d, e, f }; }
     }
-    if(!found) found = { a:1, b:1, c:2, d:1, e:-1, f:3 }, x = -5;
+    if(!found){
+      if(st === 0) found = { a:1, b:1, c:2, d:1, e:1, f:3 }, x = -1;
+      else if(st === 1) found = { a:1, b:-1, c:2, d:1, e:1, f:3 }, x = 5;
+      else found = { a:1, b:1, c:2, d:1, e:-1, f:3 }, x = -5;
+    }
     const { a:a1, b:b1, c:c1, d:d1, e:e1, f:f1 } = found;
     return {
       left: FRAC(PAR(ADD(MUL(numAtom(a1), X()), numAtom(b1))), numAtom(c1)),
@@ -1416,22 +1689,28 @@ const RECIPES = [
       hint: `交叉相乘：先乘 ${f1} 再乘 ${c1} 去分母，展开括号，移项合并，除以 ${f1 * a1 - c1 * d1}。`
     };
   },
-  /* Ch20 大师试炼（融合所有机制） a(x+b)+e1 = c(x+dd)+e2 */
+  /* Ch20 大师试炼（阶段：b 正/dd 负 → b 负/dd 负 → b 正/dd 正） */
   function(prng, pos, numeric, id){
+    const st = stageOf(pos, 15, 3);
+    const bNeg = st === 1, ddPos = st === 2;
     let a, c, b, dd, e1, e2, x, found = null;
-    for(let tries = 0; tries < 300 && !found; tries++){
+    for(let tries = 0; tries < 400 && !found; tries++){
       a = small(prng, 2, 4);
-      c = small(prng, 1, a - 1);                       // 保证 a > c（差为正）
-      b = rint(prng, 1, 5); dd = rint(prng, -5, -1);
+      c = small(prng, 1, a - 1);
+      b = (bNeg ? -1 : 1) * rint(prng, 1, 5);
+      dd = (ddPos ? 1 : -1) * rint(prng, 1, 5);
       e1 = rint(prng, 1, 6); e2 = rint(prng, 8, 16);
       const num = c * dd + e2 - a * b - e1;
       const den = a - c;
-      if(den !== 0 && num % den === 0){ x = num / den; found = { a, c, b, dd, e1, e2 }; }
+      if(num !== 0 && (a * b + e1) !== 0 && (c * dd + e2) !== 0 && num % den === 0){ x = num / den; found = { a, c, b, dd, e1, e2 }; }
     }
-    if(!found) found = { a:3, c:2, b:2, dd:-1, e1:1, e2:14 }, x = 5;
+    if(!found){
+      if(st === 0) found = { a:3, c:2, b:2, dd:-1, e1:1, e2:14 }, x = 5;
+      else if(st === 1) found = { a:3, c:2, b:-2, dd:-1, e1:1, e2:14 }, x = 17;
+      else found = { a:3, c:2, b:2, dd:1, e1:1, e2:14 }, x = 9;
+    }
     const P = found;
-    const abe1 = P.a * P.b + P.e1;                     // 左侧常数
-    const cdd = P.c * P.dd + P.e2;                     // 右侧常数
+    const abe1 = P.a * P.b + P.e1;
     const den = P.a - P.c;
     const cx = MUL(numAtom(P.c), X());
     return {
@@ -1504,7 +1783,7 @@ function numMergeReplay(eq, side){
       if(isNumber(items[j])){
         const v = numVal(items[i]) + numVal(items[j]);
         const rest = items.filter((_, k) => k !== i && k !== j);
-        rest.push(numAtom(v));
+        if(v !== 0) rest.push(numAtom(v));   // 合并为 0 直接消除，不残留漩涡卡
         eq[side] = fromItems(rest);
         return;
       }
@@ -1521,6 +1800,7 @@ function combineReplay(eq, side){
       if(c2 && sameVar(c1.vparts, c2.vparts)){
         const g = { items };
         applyCombineLike(g, i, j);
+        g.items = g.items.filter(it => !(it.type === 'Atom' && it.special === 'zero'));  // 合并出 0 直接消除
         eq[side] = fromItems(g.items);
         return;
       }
