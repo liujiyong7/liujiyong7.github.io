@@ -171,6 +171,7 @@
   [data-skin="algebra"] .card.alg.target{ color:#6a1fb1; font-weight:900; }
   [data-skin="algebra"] .card.alg.special{ border-bottom:1.5px dashed #999; font-style:normal; }
   [data-skin="algebra"] .card.alg.drop-valid{ outline:none; background:rgba(74,222,128,.25); border-radius:4px; }
+  [data-skin="algebra"] .paren.drop-valid{ background:rgba(74,222,128,.28); border-radius:6px; }
 
   .addgroup{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
   .mulgroup{ display:flex; flex-wrap:wrap; align-items:center; gap:3px; }
@@ -181,7 +182,7 @@
   .fraction .fracbar{ width:100%; min-width:44px; height:5px; background:#c9a06a; border-radius:3px; margin:3px 0; }
   .fraction.reducible .fracbar{ cursor:pointer; animation:breathe 1.4s ease-in-out infinite; }
 
-  .addgroup.alg, .mulgroup.alg{ display:inline-flex; flex-wrap:wrap; align-items:baseline; gap:0; }
+  .addgroup.alg, .mulgroup.alg{ display:inline-flex; flex-wrap:wrap; align-items:center; gap:0; }
   .fraction.alg{ display:inline-flex; flex-direction:column; align-items:center; }
   .fraction.alg .num, .fraction.alg .den{ padding:0 6px; }
   .fraction.alg .fracbar{ width:100%; min-width:36px; height:2px; background:#111; border-radius:1px; margin:2px 0; }
@@ -662,6 +663,15 @@ function negateNode(n){
   }
   return c;
 }
+function regenIds(n){
+  if(!n) return;
+  n.id = uid();
+  if(n.type === 'AddGroup') n.items.forEach(regenIds);
+  else if(n.type === 'MulGroup') n.factors.forEach(regenIds);
+  else if(n.type === 'Fraction'){ regenIds(n.numerator); regenIds(n.denominator); }
+  else if(n.type === 'ParenGroup') regenIds(n.inner);
+}
+function freshClone(n){ const c = deepClone(n); regenIds(c); return c; }
 function expandFactor(f, term){
   if(isNumber(f) && numVal(f) === -1) return negateNode(term);
   if(isNumber(f) && numVal(f) === 1) return deepClone(term);
@@ -677,7 +687,7 @@ function expandFactor(f, term){
       return MUL(...factors);
     }
   }
-  return MUL(deepClone(f), term);
+  return MUL(freshClone(f), term);
 }
 function sumItemsOf(n){ return n.type === 'ParenGroup' ? n.inner.items : (n.type === 'AddGroup' ? n.items : null); }
 function applyDistribute(M){
@@ -793,6 +803,35 @@ function analyzeDrop(eq, dragId, targetId){
      && absSig(A) === absSig(B) && leadingSign(A) === -leadingSign(B)){
     return { action:'add-cancel', group:d.parent, i:d.index, j:t.index };
   }
+  /* 1b. 组级正负抵消：cd 与 −cd 都是乘法组（非原子、不可整体拖拽），
+        拖其中一个组里的任意因子到另一个组里的因子即可抵消整个组 */
+  if(!A.special && !B.special
+     && d.parent && t.parent && d.parent.type === 'MulGroup' && t.parent.type === 'MulGroup'
+     && d.parent.id !== t.parent.id
+     && d.gp && t.gp && d.gp.node && t.gp.node
+     && d.gp.node.id === t.gp.node.id && d.gp.node.type === 'AddGroup'
+     && d.gp.key === 'items' && t.gp.key === 'items'
+     && absSig(d.parent) === absSig(t.parent) && leadingSign(d.parent) === -leadingSign(t.parent)){
+    return { action:'add-cancel', group:d.gp.node, i:d.gp.index, j:t.gp.index };
+  }
+  /* 1c. 裸原子 与 系数±1乘法组 的同类项抵消：x 与 -1·x（或 -x 与 1·x）互为相反数。
+        「1·x」在分配律里会被折叠成裸 x，而牌堆里的 -1·x 仍是乘法组，两者需要能互相抵消 */
+  {
+    const dIsBare = d.key === 'items' && d.node.type === 'Atom' && !d.node.special && d.parent && d.parent.type === 'AddGroup';
+    const tIsMul  = t.parent && t.parent.type === 'MulGroup' && t.gp && t.gp.key === 'items' && t.gp.node && t.gp.node.type === 'AddGroup';
+    const tIsBare = t.key === 'items' && t.node.type === 'Atom' && !t.node.special && t.parent && t.parent.type === 'AddGroup';
+    const dIsMul  = d.parent && d.parent.type === 'MulGroup' && d.gp && d.gp.key === 'items' && d.gp.node && d.gp.node.type === 'AddGroup';
+    if(dIsBare && tIsMul && d.parent.id === t.gp.node.id){
+      const cb = coeffAndVar(d.node), cm = coeffAndVar(t.parent);
+      if(cb && cm && cb.vparts.length > 0 && sameVar(cb.vparts, cm.vparts) && cb.coeff === -cm.coeff)
+        return { action:'add-cancel', group:d.parent, i:d.index, j:t.gp.index };
+    }
+    if(tIsBare && dIsMul && t.parent.id === d.gp.node.id){
+      const cb = coeffAndVar(t.node), cm = coeffAndVar(d.parent);
+      if(cb && cm && cb.vparts.length > 0 && sameVar(cb.vparts, cm.vparts) && cb.coeff === -cm.coeff)
+        return { action:'add-cancel', group:t.parent, i:t.index, j:d.gp.index };
+    }
+  }
   /* 2. 数值合并（AddGroup 相加 / MulGroup 相乘） */
   if(d.parent && t.parent && d.parent.id === t.parent.id){
     if(d.parent.type === 'AddGroup' && isNumber(A) && isNumber(B) && d.key === 'items' && t.key === 'items')
@@ -800,12 +839,26 @@ function analyzeDrop(eq, dragId, targetId){
     if(d.parent.type === 'MulGroup' && isNumber(A) && isNumber(B))
       return { action:'num-mul', group:d.parent, i:d.index, j:t.index };
   }
-  /* 3. 合并同类项（2x + 3x → 5x） */
+  /* 3. 合并同类项（2x + 3x → 5x）：直接项为原子时可整体拖拽 */
   if(d.parent && t.parent && d.parent.id === t.parent.id && d.parent.type === 'AddGroup'
      && d.key === 'items' && t.key === 'items'){
     const c1 = coeffAndVar(A), c2 = coeffAndVar(B);
     if(c1 && c2 && c1.vparts.length > 0 && sameVar(c1.vparts, c2.vparts))
       return { action:'combine', group:d.parent, i:d.index, j:t.index };
+  }
+  /* 3b. 合并同类项（组级）：2x 与 3x 都是乘法组、不可整体拖拽，
+        与提取公因数相同的操作——拖其中一个组里的某个因子（如变量 x）
+        到另一个组里符号相同的对应因子即可合并整个项 */
+  if(A.type === 'Atom' && B.type === 'Atom' && !A.special && !B.special
+     && A.symbol === B.symbol && A.sign === B.sign
+     && d.parent && t.parent && d.parent.type === 'MulGroup' && t.parent.type === 'MulGroup'
+     && d.parent.id !== t.parent.id
+     && d.gp && t.gp && d.gp.node && t.gp.node
+     && d.gp.node.type === 'AddGroup' && d.gp.node.id === t.gp.node.id
+     && d.gp.key === 'items' && t.gp.key === 'items'){
+    const c1 = coeffAndVar(d.parent), c2 = coeffAndVar(t.parent);
+    if(c1 && c2 && c1.vparts.length > 0 && sameVar(c1.vparts, c2.vparts))
+      return { action:'combine', group:d.gp.node, i:d.gp.index, j:t.gp.index };
   }
   /* 4. 分配律展开（MulGroup 内因子 → 括号 / 加法组） */
   if(d.parent && t.parent && d.parent.id === t.parent.id && d.parent.type === 'MulGroup'){
@@ -848,19 +901,19 @@ function applyAnalysis(eq, a){
 
 /* ============================ 天平配平公理 ============================ */
 function addNodeToSide(side, node){
-  const a = deepClone(node);
+  const a = freshClone(node);
   if(side.type === 'AddGroup') return { type:'AddGroup', id:side.id, items: side.items.concat([a]) };
   return ADD(side, a);
 }
 function mulNodeToSide(side, node){
   if(side.type === 'AddGroup')
-    return ADD(...side.items.map(it => MUL(it, deepClone(node))));
-  return MUL(side, deepClone(node));
+    return ADD(...side.items.map(it => MUL(it, freshClone(node))));
+  return MUL(side, freshClone(node));
 }
 function divNodeToSide(side, node){
   if(side.type === 'AddGroup')
-    return ADD(...side.items.map(it => FRAC(it, deepClone(node))));
-  return FRAC(side, deepClone(node));
+    return ADD(...side.items.map(it => FRAC(it, freshClone(node))));
+  return FRAC(side, freshClone(node));
 }
 
 function performDeckDrop(payload, side){
@@ -953,7 +1006,7 @@ function algRender(node, signDone){
       node.factors.forEach((f, i)=>{
         const neg = leadingSign(f) < 0;
         const seg = algRender(f, true);
-        if(i === 0) out += (neg ? '−' : '') + seg;
+        if(i === 0) out += ((neg && !signDone) ? '−' : '') + seg;
         else out += '·' + (neg ? '−' : '') + seg;
       });
       return `<span class="mulgroup alg">${out}</span>`;
@@ -964,7 +1017,7 @@ function algRender(node, signDone){
       return `${pre}<span class="fraction alg${red}" data-frac-id="${node.id}"><span class="num">${algRender(node.numerator,true)}</span><span class="fracbar alg"></span><span class="den">${algRender(node.denominator,true)}</span></span>`;
     }
     case 'ParenGroup': {
-      return `<span class="paren alg">${algRender(node.inner, true)}</span>`;
+      return `<span class="paren alg" data-paren-id="${node.id}">${algRender(node.inner, true)}</span>`;
     }
   }
   return '';
@@ -1305,8 +1358,8 @@ const RECIPES = [
         moves: [ mv('distribute', { side:'left' }),
                  mv('addBoth', { node: negateNode(ab) }), mv('cancel', { side:'left', sig: absSig(ab) }),
                  mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
-        deck: [ deckCard('add', negateNode(ab)), deckCard('div', mk(a,1)) ],
-        hint: `把 ${a} 拖进括号展开成 ${a}x + ${a}·${b}，再减去 ${a}·${b}、除以 ${a}。`
+        deck: [ deckCard('add', negateNode(ab)), deckCard('add', mk(b,-1)), deckCard('div', mk(a,1)) ],
+        hint: `把 ${a} 拖进括号展开成 ${a}x + ${a}·${b}，再减去 ${a}·${b}、除以 ${a}。（也可先除以 ${a}、约分，再减 ${b}）`
       };
     }
     if(st === 1){
@@ -1316,8 +1369,8 @@ const RECIPES = [
         moves: [ mv('distribute', { side:'left' }),
                  mv('addBoth', { node: ab }), mv('cancel', { side:'left', sig: absSig(ab) }),
                  mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
-        deck: [ deckCard('add', ab), deckCard('div', mk(a,1)) ],
-        hint: `括号内是 −${b}：展开得 ${a}x − ${a}·${b}，加 ${a}·${b} 抵消。`
+        deck: [ deckCard('add', ab), deckCard('add', mk(b,1)), deckCard('div', mk(a,1)) ],
+        hint: `括号内是 −${b}：展开得 ${a}x − ${a}·${b}，加 ${a}·${b} 抵消。（也可先除以 ${a}、约分，再加 ${b}）`
       };
     }
     if(st === 2){
@@ -1328,8 +1381,8 @@ const RECIPES = [
                  mv('addBoth', { node: negateNode(ab) }), mv('cancel', { side:'left', sig: absSig(ab) }),
                  mv('addBoth', { node: mk(d,-1) }), mv('cancel', { side:'left', sig: absSig(mk(d,1)) }),
                  mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
-        deck: [ deckCard('add', negateNode(ab)), deckCard('add', mk(d,-1)), deckCard('div', mk(a,1)) ],
-        hint: `括号外还有 +${d}：展开后先减 ${a}·${b}，再减 ${d}，最后除以 ${a}。`
+        deck: [ deckCard('add', negateNode(ab)), deckCard('add', mk(d,-1)), deckCard('add', mk(b,-1)), deckCard('div', mk(a,1)) ],
+        hint: `括号外还有 +${d}：展开后先减 ${a}·${b}，再减 ${d}，最后除以 ${a}。（也可先减 ${d}、再除以 ${a}、约分、减 ${b}）`
       };
     }
     return {
@@ -1338,8 +1391,8 @@ const RECIPES = [
       moves: [ mv('distribute', { side:'left' }),
                mv('addBoth', { node: negateNode(ab) }), mv('cancel', { side:'left', sig: absSig(ab) }),
                mv('divBoth', { node: mk(a,1) }), mv('mulCancel', { side:'left' }) ],
-      deck: [ deckCard('add', negateNode(ab)), deckCard('div', mk(a,1)) ],
-      hint: `右边是 ${c}+${d}：展开、减 ${a}·${b}、除以 ${a}，答案带分母 ${a}。`
+      deck: [ deckCard('add', negateNode(ab)), deckCard('add', mk(b,-1)), deckCard('div', mk(a,1)) ],
+      hint: `右边是 ${c}+${d}：展开、减 ${a}·${b}、除以 ${a}，答案带分母 ${a}。（也可先除以 ${a}、约分，再减 ${b}）`
     };
   },
   /* Ch8 提取公因式（阶段：正项 → 负项 → 右边两项 → 负项+两项） */
@@ -2049,6 +2102,11 @@ function validateHover(payload, el){
     return { el: sideEl, side, valid };
   }
   if(payload.kind === 'atom'){
+    const paren = el.closest('[data-paren-id]');
+    if(paren){
+      const pa = analyzeDrop(eq, payload.id, paren.dataset.parenId);
+      if(pa && pa.action === 'distribute') return { el: paren, id: paren.dataset.parenId, valid: true };
+    }
     const card = el.closest('.card[data-kind="atom"]');
     if(!card || card.dataset.id === payload.id) return null;
     const a = analyzeDrop(eq, payload.id, card.dataset.id);
