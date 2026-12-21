@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>DragonBox Algebra 12+ · 20 章 350 关（AST 驱动 + 固定种子逆向生成）</title>
+<title>DragonBox Algebra 12+ · 25 章 425 关（AST 驱动 + 固定种子逆向生成）</title>
 <style>
   :root{ --gold:#ffd166; --gold2:#f4a261; --ink:#1d3557; }
   *{ box-sizing:border-box; }
@@ -205,7 +205,9 @@
   .deck-card .sym{ color:#2a2a2a; font-size:30px; }
   .deck-card.night .sym{ color:#e9d5ff; }
   .deck-card .op-label{ font-size:26px; font-weight:900; color:#7b2cbf; }
-  .deck-card.night .op-label{ color:#e9d5ff; }
+  .deck-card .op-label.plus{ color:#16a34a; }
+  .deck-card .op-label.minus{ color:#f43f5e; }
+  .deck-card .sep{ color:#4a4a4a; opacity:.85; }
   .deck-card.disabled{ opacity:.28; cursor:not-allowed; }
   .deck-card.active-card{ animation:breathe 1.2s ease-in-out infinite; }
   .deck-card.hint-pulse{ animation:hintPulse 1s ease-in-out 2; outline:3px solid #4ade80; }
@@ -216,29 +218,33 @@
   .unlock{ display:block; margin:14px auto 0; font-size:12px; opacity:.6; background:none; border:none; color:inherit; cursor:pointer; text-decoration:underline; }
 
   /* ---------- Overlay ---------- */
-  .overlay{ position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center;
-    background:rgba(10,8,30,.78); backdrop-filter:blur(5px); }
+  .overlay{ position:fixed; left:0; right:0; bottom:0; z-index:50;
+    display:flex; align-items:flex-end; justify-content:center;
+    padding:0 12px calc(12px + env(safe-area-inset-bottom));
+    pointer-events:none; }
   .overlay[hidden]{ display:none; }
-  .panel{
-    background:linear-gradient(160deg,#241a45,#141033); border:2px solid var(--gold); border-radius:24px;
-    padding:34px 44px; text-align:center; max-width:460px; box-shadow:0 20px 60px rgba(0,0,0,.6);
-    position:relative; overflow:hidden;
+  .winbar-inner{
+    pointer-events:auto;
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 16px;
+    background:linear-gradient(160deg,#241a45,#141033); border:2px solid var(--gold); border-radius:18px;
+    padding:12px 18px; max-width:94vw;
+    box-shadow:0 14px 40px rgba(0,0,0,.6); position:relative;
   }
-  .panel h2{ margin:4px 0 10px; font-size:28px; }
-  .stars-row{ font-size:34px; letter-spacing:6px; margin:6px 0; }
+  .winbar-title{ font-size:20px; font-weight:900; color:var(--gold); white-space:nowrap; }
+  .stars-row{ font-size:24px; letter-spacing:3px; margin:0; }
   .stars-row .st{ opacity:.22; filter:grayscale(1); }
   .stars-row .st.on{ opacity:1; filter:none; }
-  .answer{ font-size:34px; font-weight:900; display:flex; align-items:center; justify-content:center; gap:12px; margin:14px 0 22px; flex-wrap:wrap; }
+  .answer{ font-size:24px; font-weight:900; display:flex; align-items:center; justify-content:center; gap:8px; margin:0; flex-wrap:wrap; }
   .answer .ans-x{ color:#fff; font-family:Georgia,"Times New Roman",serif; font-style:italic; }
   .answer .ans-eq{ color:var(--gold); }
   .answer .ans-num{ color:var(--gold); }
   .answer .ans-dragon{ display:inline-flex; }
-  .answer .ans-dragon .icon{ width:58px; height:58px; }
+  .answer .ans-dragon .icon{ width:34px; height:34px; }
   .answer .ans-node{ display:inline-flex; align-items:center; }
-  .answer .ans-node .card{ width:60px; height:60px; cursor:default; }
-  .answer .ans-node .card .icon{ width:46px; height:46px; }
-  .answer .ans-node .card .sym{ font-size:32px; }
-  .ov-btns{ display:flex; gap:12px; justify-content:center; }
+  .answer .ans-node .card{ width:34px; height:34px; cursor:default; }
+  .answer .ans-node .card .icon{ width:26px; height:26px; }
+  .answer .ans-node .card .sym{ font-size:18px; }
+  .ov-btns{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
 
   .confetti{ position:fixed; top:-20px; width:10px; height:16px; border-radius:2px; z-index:60; animation:fall linear forwards; pointer-events:none; }
   .dragon-fly{ position:fixed; left:-90px; top:26%; font-size:76px; z-index:61; animation:fly 3.2s ease-in-out forwards; pointer-events:none; filter:drop-shadow(0 8px 14px rgba(0,0,0,.4)); }
@@ -280,6 +286,9 @@
   .map-lvl.locked{ opacity:.38; cursor:not-allowed; }
   .map-lvl .lv-stars{ position:absolute; bottom:2px; left:0; right:0; font-size:9px; letter-spacing:1px; color:var(--gold); }
   .map-close{ display:block; margin:16px auto 0; }
+  .phase-divider{ text-align:center; font-weight:800; color:var(--gold); margin:22px 0 10px; font-size:15px;
+    padding:9px 14px; border:2px dashed var(--gold2); border-radius:14px; background:rgba(255,209,102,.06); }
+  [data-skin="algebra"] .phase-divider{ color:#a36900; }
 
   @keyframes pulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(74,222,128,.55);} 50%{ box-shadow:0 0 0 8px rgba(74,222,128,0);} }
   @keyframes breathe{ 0%,100%{ box-shadow:0 0 0 0 rgba(255,209,102,.5);} 50%{ box-shadow:0 0 0 12px rgba(255,209,102,0);} }
@@ -288,12 +297,65 @@
   @keyframes fly{ 0%{ left:-90px; transform:rotate(0);} 45%{ top:16%; transform:rotate(-10deg) scale(1.05);} 100%{ left:112vw; transform:rotate(8deg);} }
   @keyframes hintPulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(74,222,128,.9); } 50%{ box-shadow:0 0 0 12px rgba(74,222,128,0); } }
 
+  /* ---------- Phase 5 · 双天平方程组 ---------- */
+  .sys-wrap{ display:flex; flex-direction:column; gap:10px; }
+  .sys-wrap[hidden]{ display:none; }
+  .sys-eq{
+    border:2px solid rgba(255,255,255,.12); border-radius:18px; padding:6px 8px 10px;
+    background:rgba(255,255,255,.02); transition:border-color .2s, box-shadow .2s, background .2s;
+  }
+  .sys-eq.active{ border-color:var(--gold); background:rgba(255,209,102,.06); box-shadow:0 0 0 3px rgba(255,209,102,.14); }
+  [data-skin="algebra"] .sys-eq{ border-color:rgba(120,95,60,.28); background:rgba(255,255,255,.3); }
+  [data-skin="algebra"] .sys-eq.active{ border-color:#a36900; box-shadow:0 0 0 3px rgba(163,105,0,.16); }
+  .sys-eq-head{ display:flex; align-items:center; gap:10px; padding:2px 6px 8px; flex-wrap:wrap; }
+  .sys-eq-badge{
+    width:30px; height:30px; border-radius:9px; background:var(--gold); color:#4a3200; font-weight:900;
+    display:flex; align-items:center; justify-content:center; font-size:15px; flex:0 0 auto;
+  }
+  .sys-eq-name{ font-weight:800; font-size:14px; opacity:.9; }
+  .solved-badge{
+    margin-left:auto; font-size:12px; font-weight:800; color:#052e16; background:#34d399;
+    border:1.5px solid #fff; border-radius:10px; padding:3px 10px; animation:breathe 1.4s ease-in-out infinite;
+  }
+  .sys-merge{ display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; padding:2px 0; }
+  .merge-btn{
+    border:2px solid var(--gold2); background:linear-gradient(160deg,#ffd166,#f4a261); color:#4a3200;
+    padding:10px 18px; border-radius:14px; font-weight:900; font-size:15px; cursor:pointer;
+    box-shadow:0 4px 12px rgba(0,0,0,.3); transition:transform .12s, box-shadow .12s;
+  }
+  .merge-btn:active{ transform:scale(.96); }
+  .merge-btn.sub{ background:linear-gradient(160deg,#b388eb,#7b2cbf); border-color:#9d4edd; color:#fff; }
+  .merge-btn:disabled{ opacity:.45; cursor:not-allowed; }
+  .sys-eq.flipping{ animation:flipWave .4s ease-in-out; }
+  @keyframes flipWave{
+    0%{ box-shadow:0 0 0 0 rgba(157,78,221,.0); filter:none; }
+    50%{ box-shadow:0 0 0 14px rgba(157,78,221,.55); filter:brightness(1.25) saturate(1.4); }
+    100%{ box-shadow:0 0 0 0 rgba(157,78,221,0); filter:none; }
+  }
+
+  .expr-wrap{ position:relative; display:inline-flex; align-items:center; gap:8px;
+    border:2px dashed var(--gold); border-radius:14px; padding:6px 10px 6px 6px; animation:breathe 1.4s ease-in-out infinite; }
+  [data-skin="algebra"] .expr-wrap{ border-color:#a36900; }
+  .handle-btn{
+    flex:0 0 auto; border:2px solid #fff; background:linear-gradient(160deg,#ffd166,#f4a261); color:#4a3200;
+    border-radius:10px; padding:5px 10px; font-size:12px; font-weight:900; cursor:grab; touch-action:none; white-space:nowrap;
+  }
+  .expr-wrap .expr-body{ display:inline-flex; align-items:center; gap:6px; }
+
+  /* 翡翠绿双子龙盒（未知数 y） */
+  .card.target.y-target{ background:radial-gradient(circle at 30% 22%, #0f9d6a, #064e3b); border:3px solid #34d399;
+    box-shadow:0 0 22px rgba(52,211,153,.75), 0 6px 16px rgba(0,0,0,.5); }
+  .card.target.y-target.neg{ background:radial-gradient(circle at 30% 22%, #083b2d, #032119); border:3px solid #34d399; }
+  [data-skin="algebra"] .card.alg.target.y-target{ color:#0b8a5f; background:none; border:none; box-shadow:none; }
+
   @media (max-width:720px){
     .card{ width:62px; height:62px; border-radius:14px; }
     .card.target{ width:74px; height:74px; }
     .card .icon{ width:46px; height:46px; }
     .side{ min-width:130px; min-height:130px; }
     .sym{ font-size:30px; }
+    .sys-eq .side{ min-width:112px; min-height:118px; padding:12px 8px; gap:6px; }
+    .merge-btn{ padding:9px 14px; font-size:14px; }
   }
 </style>
 </head>
@@ -323,7 +385,7 @@
       <span class="lg">💜 黑夜龙盒 = −x（需配平 +x）</span>
     </div>
 
-    <div class="stage">
+    <div class="stage" id="stage">
       <div class="side" id="leftSide" data-side="left"></div>
       <div class="divider">
         <svg class="scale" viewBox="0 0 64 64" aria-hidden="true">
@@ -340,6 +402,61 @@
       <div class="side" id="rightSide" data-side="right"></div>
     </div>
 
+    <div class="sys-wrap" id="sysWrap" hidden>
+      <div class="sys-eq" id="sysEq1" data-eq="1">
+        <div class="sys-eq-head">
+          <span class="sys-eq-badge">①</span>
+          <span class="sys-eq-name">天平 ① · 方程 1</span>
+          <span class="solved-badge" id="solved1" hidden>✅ 已解出</span>
+        </div>
+        <div class="stage sys-stage">
+          <div class="side" data-side="left" data-eq="1" id="eq1Left"></div>
+          <div class="divider">
+            <svg class="scale" viewBox="0 0 64 64" aria-hidden="true">
+              <line x1="32" y1="8" x2="32" y2="18" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+              <line x1="13" y1="18" x2="51" y2="18" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+              <path d="M13 18 L9 40 M51 18 L55 40" stroke="#ffd166" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+              <path d="M0 40 h18 a9 9 0 0 0 -18 0 Z" fill="#ffd166"/>
+              <path d="M46 40 h18 a9 9 0 0 1 -18 0 Z" fill="#ffd166"/>
+              <line x1="32" y1="18" x2="32" y2="30" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="32" cy="30" r="2.6" fill="#ffd166"/>
+            </svg>
+            <div class="badge">=</div>
+          </div>
+          <div class="side" data-side="right" data-eq="1" id="eq1Right"></div>
+        </div>
+      </div>
+
+      <div class="sys-merge" id="sysMerge">
+        <button id="addEqBtn" class="merge-btn">⊕ 叠加相加</button>
+        <button id="subEqBtn" class="merge-btn sub">⊖ 反转相减</button>
+      </div>
+
+      <div class="sys-eq" id="sysEq2" data-eq="2">
+        <div class="sys-eq-head">
+          <span class="sys-eq-badge">②</span>
+          <span class="sys-eq-name">天平 ② · 方程 2</span>
+          <span class="solved-badge" id="solved2" hidden>✅ 已解出</span>
+        </div>
+        <div class="stage sys-stage">
+          <div class="side" data-side="left" data-eq="2" id="eq2Left"></div>
+          <div class="divider">
+            <svg class="scale" viewBox="0 0 64 64" aria-hidden="true">
+              <line x1="32" y1="8" x2="32" y2="18" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+              <line x1="13" y1="18" x2="51" y2="18" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+              <path d="M13 18 L9 40 M51 18 L55 40" stroke="#ffd166" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+              <path d="M0 40 h18 a9 9 0 0 0 -18 0 Z" fill="#ffd166"/>
+              <path d="M46 40 h18 a9 9 0 0 1 -18 0 Z" fill="#ffd166"/>
+              <line x1="32" y1="18" x2="32" y2="30" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="32" cy="30" r="2.6" fill="#ffd166"/>
+            </svg>
+            <div class="badge">=</div>
+          </div>
+          <div class="side" data-side="right" data-eq="2" id="eq2Right"></div>
+        </div>
+      </div>
+    </div>
+
     <div class="deck" id="deck">
       <div class="deck-tools">
         <span class="deck-label">🗂 牌堆</span>
@@ -349,12 +466,12 @@
     </div>
 
     <div class="foot-note">纯内存 AST 驱动 · 所有操作均为合法树变换 · 固定种子逆向生成（同一关卡 ID 题目恒定）</div>
-    <button id="unlockAll" class="unlock">🔓 开发者：解锁全部 350 关</button>
+    <button id="unlockAll" class="unlock">🔓 开发者：解锁全部 425 关</button>
   </main>
 
   <div class="overlay" id="overlay" hidden>
-    <div class="panel">
-      <h2>🎉 通关！</h2>
+    <div class="winbar-inner">
+      <span class="winbar-title">🎉 通关！</span>
       <div class="stars-row" id="starsRow"></div>
       <div class="answer" id="answer"></div>
       <div class="ov-btns">
@@ -367,9 +484,9 @@
   <div class="map-overlay" id="mapOverlay" hidden>
     <div class="map-panel">
       <h2>🗺 章节地图</h2>
-      <p class="map-sub">20 个章节 · 350 关 · 三星评价（步数 ≤ 最优步数 = ★★★）</p>
+      <p class="map-sub">25 个章节 · 425 关 · 三星评价（步数 ≤ 最优步数 = ★★★）</p>
       <div class="map-dev">
-        <input type="checkbox" id="mapUnlockAll"> <label for="mapUnlockAll">开发者：解锁全部 350 关</label>
+        <input type="checkbox" id="mapUnlockAll"> <label for="mapUnlockAll">开发者：解锁全部 425 关</label>
       </div>
       <div id="mapList"></div>
       <button id="mapClose" class="ctl">关闭</button>
@@ -619,9 +736,12 @@ function analyzeMulCancel(d, t){
 }
 function applyMulCancel(a){
   if(a.variant === 'M1'){
-    const one = oneAtom();
-    if(a.numFrame.parent.type === 'MulGroup') a.numFrame.parent.factors[a.numFrame.index] = one;
-    else if(a.numFrame.parent.type === 'Fraction') a.numFrame.parent.numerator = one;
+    if(a.numFrame.parent.type === 'MulGroup'){
+      // 系数与分母约去后直接移除系数因子（5y/5 → y），避免残留 1·y 导致孤立变量识别失败
+      a.numFrame.parent.factors.splice(a.numFrame.index, 1);
+    } else if(a.numFrame.parent.type === 'Fraction'){
+      a.numFrame.parent.numerator = oneAtom();
+    }
     a.frac.denominator = null;
   } else {
     const M = a.M;
@@ -712,7 +832,7 @@ function applyDistribute(M){
 function coeffAndVar(term){
   if(!term) return null;
   if(term.type === 'Atom'){
-    if(term.isTarget) return { coeff: 1, vparts: [{ symbol: term.symbol, sign: term.sign, isTarget: true }] };
+    if(term.isTarget) return { coeff: 1, vparts: [{ symbol: term.symbol, sign: term.sign, isTarget: true, targetVar: term.targetVar || 'x' }] };
     if(isNumber(term)) return { coeff: numVal(term), vparts: [] };
     return { coeff: term.sign, vparts: [{ symbol: term.symbol, sign: 1, isTarget: false }] };
   }
@@ -721,7 +841,7 @@ function coeffAndVar(term){
     const vparts = [];
     for(const f of term.factors){
       if(isNumber(f)) coeff *= numVal(f);
-      else vparts.push({ symbol: f.symbol, sign: f.sign, isTarget: !!f.isTarget });
+      else vparts.push({ symbol: f.symbol, sign: f.sign, isTarget: !!f.isTarget, targetVar: f.targetVar || 'x' });
     }
     return { coeff, vparts };
   }
@@ -731,14 +851,21 @@ function sameVar(a, b){
   if(!a || !b || a.length !== b.length) return false;
   return a.every((x, i) => x.symbol === b[i].symbol && x.sign === b[i].sign && x.isTarget === b[i].isTarget);
 }
+function sameVarIgnoreSign(a, b){
+  if(!a || !b || a.length !== b.length) return false;
+  return a.every((x, i) => x.symbol === b[i].symbol && x.isTarget === b[i].isTarget);
+}
 function applyCombineLike(g, i, j){
   const c1 = coeffAndVar(g.items[i]), c2 = coeffAndVar(g.items[j]);
-  const newCoeff = c1.coeff + c2.coeff;
-  const varAtoms = c1.vparts.map(v => mk(v.symbol, v.sign, v.isTarget ? { isTarget: true } : {}));
+  // 符号统一并入系数：裸 -x 的符号在 vparts 里，2x 的符号在 coeff 里，二者需归一后才能正确相加
+  const e1 = c1.coeff * c1.vparts.reduce((p,v)=> p * v.sign, 1);
+  const e2 = c2.coeff * c2.vparts.reduce((p,v)=> p * v.sign, 1);
+  const newCoeff = e1 + e2;
+  const varAtoms = c1.vparts.map(v => mk(v.symbol, 1, v.isTarget ? { isTarget: true, targetVar: v.targetVar || 'x' } : {}));
   let newTerm;
   if(newCoeff === 0) newTerm = zeroAtom();
   else if(newCoeff === 1 && varAtoms.length === 1) newTerm = varAtoms[0];
-  else if(newCoeff === -1 && varAtoms.length === 1) newTerm = mk(varAtoms[0].symbol, -varAtoms[0].sign, varAtoms[0].isTarget ? { isTarget: true } : {});
+  else if(newCoeff === -1 && varAtoms.length === 1) newTerm = mk(varAtoms[0].symbol, -1, varAtoms[0].isTarget ? { isTarget: true, targetVar: varAtoms[0].targetVar || 'x' } : {});
   else newTerm = MUL(numAtom(newCoeff), ...varAtoms);
   const items = g.items.filter((_, k) => k !== i && k !== j);
   items.push(newTerm);
@@ -860,6 +987,25 @@ function analyzeDrop(eq, dragId, targetId){
     if(c1 && c2 && c1.vparts.length > 0 && sameVar(c1.vparts, c2.vparts))
       return { action:'combine', group:d.gp.node, i:d.gp.index, j:t.gp.index };
   }
+  /* 3c. 裸原子 与 系数乘法组 的同类项合并：x 与 2·x（或 2x 与 x）合并为 3x。
+        补全规则 3（原子+原子）与 3b（组+组）之间的空缺——代入消元后常出现 x + 2x，
+        把裸 x 拖到 2x 的 x 因子上即可合并。 */
+  {
+    const dIsBare = d.key === 'items' && d.node.type === 'Atom' && !d.node.special && d.parent && d.parent.type === 'AddGroup';
+    const tIsMul  = t.parent && t.parent.type === 'MulGroup' && t.gp && t.gp.key === 'items' && t.gp.node && t.gp.node.type === 'AddGroup';
+    const tIsBare = t.key === 'items' && t.node.type === 'Atom' && !t.node.special && t.parent && t.parent.type === 'AddGroup';
+    const dIsMul  = d.parent && d.parent.type === 'MulGroup' && d.gp && d.gp.key === 'items' && d.gp.node && d.gp.node.type === 'AddGroup';
+    if(dIsBare && tIsMul && d.parent.id === t.gp.node.id){
+      const cb = coeffAndVar(d.node), cm = coeffAndVar(t.parent);
+      if(cb && cm && cb.vparts.length > 0 && sameVarIgnoreSign(cb.vparts, cm.vparts))
+        return { action:'combine', group:d.parent, i:d.index, j:t.gp.index };
+    }
+    if(tIsBare && dIsMul && t.parent.id === d.gp.node.id){
+      const cb = coeffAndVar(t.node), cm = coeffAndVar(d.parent);
+      if(cb && cm && cb.vparts.length > 0 && sameVarIgnoreSign(cb.vparts, cm.vparts))
+        return { action:'combine', group:t.parent, i:t.index, j:d.gp.index };
+    }
+  }
   /* 4. 分配律展开（MulGroup 内因子 → 括号 / 加法组） */
   if(d.parent && t.parent && d.parent.id === t.parent.id && d.parent.type === 'MulGroup'){
     if(A.type === 'Atom' && !A.special && (B.type === 'ParenGroup' || B.type === 'AddGroup'))
@@ -921,11 +1067,13 @@ function performDeckDrop(payload, side){
     if(balancing.side !== side || balancing.key !== payload.key){ playInvalid(); return; }
   }
   pushHistory(); steps++;
+  const e = curEq();
   let newSide;
-  if(payload.op === 'add') newSide = addNodeToSide(eq[side], payload.node);
-  else if(payload.op === 'mul') newSide = mulNodeToSide(eq[side], payload.node);
-  else newSide = divNodeToSide(eq[side], payload.node);
-  eq[side] = normalizeAST(newSide);
+  if(payload.op === 'add') newSide = addNodeToSide(e[side], payload.node);
+  else if(payload.op === 'mul') newSide = mulNodeToSide(e[side], payload.node);
+  else newSide = divNodeToSide(e[side], payload.node);
+  e[side] = normalizeAST(newSide);
+  setCurEq(e);
   if(balancing) balancing = null;
   else balancing = { side: side === 'left' ? 'right' : 'left', key: payload.key };
   playPlace();
@@ -942,8 +1090,21 @@ function winSide(eq){
 }
 function checkWin(){
   if(balancing) return;
+  if(currentLevel.mode === 'system'){ checkSystemWin(); return; }
   const s = winSide(eq);
   if(s) victory(s);
+}
+function checkSystemWin(){
+  const sol = { x:null, y:null };
+  for(const e of [SYS.eq1, SYS.eq2]){
+    const info = isolatedInfo(e);
+    if(info){
+      const val = evaluateNumeric(info.expr);
+      if(val !== null) sol[info.var] = val;
+    }
+  }
+  SYS.solved = { x: sol.x !== null, y: sol.y !== null };
+  if(sol.x !== null && sol.y !== null){ SYS.solution = sol; victorySystem(sol); }
 }
 
 /* ============================ 符号 → 视觉映射 ============================ */
@@ -957,6 +1118,7 @@ const ICONS = {
   crystal: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L44 24 L32 58 L20 24 Z" fill="#80ffdb"/><path d="M20 24 L32 24 L32 58 Z" fill="#00f5d4"/><path d="M44 24 L32 24 L32 58 Z" fill="#48e5c2"/><path d="M20 24 L44 24 L32 6 Z" fill="#b7fff0"/></svg>`,
   treasure: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="14" y="20" width="36" height="26" rx="4" fill="#b08968"/><rect x="10" y="12" width="44" height="12" rx="4" fill="#9c6644"/><rect x="10" y="12" width="44" height="5" rx="2.5" fill="#7f4f24"/><rect x="27" y="26" width="10" height="12" rx="2" fill="#ffd166"/><circle cx="32" cy="29" r="1.6" fill="#7f4f24"/></svg>`,
   dragon: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="9" y="12" width="46" height="40" rx="7" fill="#6a1fb1"/><rect x="9" y="12" width="46" height="13" rx="7" fill="#8b3cd6"/><rect x="9" y="18" width="46" height="7" fill="#6a1fb1"/><circle cx="25" cy="32" r="4.5" fill="#ffd166"/><circle cx="39" cy="32" r="4.5" fill="#ffd166"/><circle cx="25" cy="32" r="2" fill="#1d3557"/><circle cx="39" cy="32" r="2" fill="#1d3557"/><path d="M26 42 Q32 46 38 42" stroke="#1d3557" stroke-width="2.5" fill="none" stroke-linecap="round"/><rect x="26.5" y="20.5" width="11" height="13" rx="2.5" fill="#e0aaff"/><circle cx="32" cy="27" r="2.2" fill="#6a1fb1"/></svg>`,
+  dragonY: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="14" width="24" height="38" rx="6" fill="#0b8a5f"/><rect x="4" y="14" width="24" height="12" rx="6" fill="#10b981"/><rect x="4" y="20" width="24" height="6" fill="#0b8a5f"/><circle cx="12" cy="33" r="3.6" fill="#ffd166"/><circle cx="20" cy="33" r="3.6" fill="#ffd166"/><circle cx="12" cy="33" r="1.6" fill="#064e3b"/><circle cx="20" cy="33" r="1.6" fill="#064e3b"/><path d="M12 41 Q16 44 20 41" stroke="#064e3b" stroke-width="2.2" fill="none" stroke-linecap="round"/><rect x="36" y="14" width="24" height="38" rx="6" fill="#0b8a5f"/><rect x="36" y="14" width="24" height="12" rx="6" fill="#34d399"/><rect x="36" y="20" width="24" height="6" fill="#0b8a5f"/><circle cx="44" cy="33" r="3.6" fill="#ffd166"/><circle cx="52" cy="33" r="3.6" fill="#ffd166"/><circle cx="44" cy="33" r="1.6" fill="#064e3b"/><circle cx="52" cy="33" r="1.6" fill="#064e3b"/><path d="M44 41 Q48 44 52 41" stroke="#064e3b" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M14 8 l-2 -6 M18 8 l2 -6 M46 8 l-2 -6 M50 8 l2 -6" stroke="#10b981" stroke-width="2.2" stroke-linecap="round"/></svg>`,
   zero: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 32 m0 -21 a21 21 0 1 1 -0.1 0" fill="none" stroke="#b388eb" stroke-width="6" stroke-linecap="round" stroke-dasharray="46 86"/><path d="M32 32 m0 -12 a12 12 0 1 0 0.1 0" fill="none" stroke="#7b2cbf" stroke-width="5" stroke-linecap="round" stroke-dasharray="26 50"/></svg>`,
   one: `<svg class="icon" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 7 L37.5 26.5 L57 32 L37.5 37.5 L32 57 L26.5 37.5 L7 32 L26.5 26.5 Z" fill="#7fffd4" stroke="#00e5c3" stroke-width="2.5" stroke-linejoin="round"/><path d="M32 7 L37.5 26.5 L32 26.5 Z" fill="#eafffb"/></svg>`
 };
@@ -965,6 +1127,7 @@ function numberIcon(sym){
 }
 function symbolInfo(symbol){
   if(symbol === 'x') return { letter:'x', icon:'dragon' };
+  if(symbol === 'y') return { letter:'y', icon:'dragonY' };
   if(/^[a-f]$/.test(symbol)) return { letter:symbol, icon: LETTER_ICON[symbol] || 'gem' };
   if(/^\d+$/.test(symbol)) return { letter:symbol, icon:'number' };
   return { letter:symbol, icon:'shape' };
@@ -982,8 +1145,9 @@ function iconFor(symbol){
 function atomSpan(node){
   const sym = node.special === 'zero' ? '0' : node.special === 'one' ? '1' : symbolInfo(node.symbol).letter;
   const cls = ['card','alg', node.special ? ('special ' + node.special) : '', node.isTarget ? 'target' : '',
+               (node.isTarget && (node.targetVar || 'x') === 'y') ? 'y-target' : '',
                /^\d+$/.test(node.symbol) ? 'num' : '', (node.isTarget && node.sign < 0) ? 'neg' : ''].filter(Boolean).join(' ');
-  return `<span class="${cls}" data-id="${node.id}" data-symbol="${node.symbol}" data-sign="${node.sign}" data-target="${node.isTarget?1:0}" data-special="${node.special||''}" data-kind="atom">${sym}</span>`;
+  return `<span class="${cls}" data-id="${node.id}" data-symbol="${node.symbol}" data-sign="${node.sign}" data-target="${node.isTarget?1:0}" data-targetvar="${node.targetVar||'x'}" data-special="${node.special||''}" data-kind="atom">${sym}</span>`;
 }
 function algRender(node, signDone){
   if(!node) return '';
@@ -1026,8 +1190,10 @@ function cardAtomContent(atom){
   if(atom.special === 'zero') return ICONS.zero;
   if(atom.special === 'one') return ICONS.one;
   if(atom.isTarget){
-    if(skin === 'monster') return ICONS.dragon;
-    return '<span class="sym">x</span>';
+    const v = atom.targetVar || 'x';
+    if(skin === 'monster') return v === 'y' ? ICONS.dragonY : ICONS.dragon;
+    if(skin === 'hybrid') return `<span class="sym">${v}</span>`;
+    return `<span class="sym">${symbolInfo(atom.symbol).letter}</span>`;
   }
   const info = symbolInfo(atom.symbol);
   if(skin === 'monster') return iconFor(atom.symbol);
@@ -1035,10 +1201,11 @@ function cardAtomContent(atom){
 }
 function cardAtomHTML(atom){
   const cls = ['card', atom.sign < 0 ? 'night' : 'day', atom.isTarget ? 'target' : '',
+               (atom.isTarget && (atom.targetVar || 'x') === 'y') ? 'y-target' : '',
                atom.special ? ('special ' + atom.special) : '', (atom.isTarget && atom.sign < 0) ? 'neg' : ''].filter(Boolean).join(' ');
   const badge = (!atom.special && (atom.sign < 0 || !atom.isTarget))
     ? `<span class="sign-badge ${atom.sign < 0 ? 'minus' : ''}">${atom.sign < 0 ? '−' : '+'}</span>` : '';
-  return `<div class="${cls}" data-id="${atom.id}" data-symbol="${atom.symbol}" data-sign="${atom.sign}" data-target="${atom.isTarget?1:0}" data-special="${atom.special||''}" data-kind="atom">${cardAtomContent(atom)}${badge}</div>`;
+  return `<div class="${cls}" data-id="${atom.id}" data-symbol="${atom.symbol}" data-sign="${atom.sign}" data-target="${atom.isTarget?1:0}" data-targetvar="${atom.targetVar||'x'}" data-special="${atom.special||''}" data-kind="atom">${cardAtomContent(atom)}${badge}</div>`;
 }
 function cardNodeHTML(node){
   if(!node) return '';
@@ -1093,13 +1260,18 @@ const CHAPTERS = [
   { name:'双边括号', tag:'嵌套展开', skin:'algebra', start:301, end:320 },
   { name:'比例式', tag:'交叉化整', skin:'algebra', start:321, end:335 },
   { name:'大师试炼', tag:'综合', skin:'algebra', start:336, end:350 },
+  { name:'直接代入消元', tag:'孤立变量代入', skin:'algebra', start:351, end:365 },
+  { name:'移项后代入消元', tag:'先移项再代入', skin:'algebra', start:366, end:380 },
+  { name:'直接加减消元', tag:'⊕ 相加 ⊖ 相减', skin:'algebra', start:381, end:395 },
+  { name:'倍乘与加减消元', tag:'先配平系数', skin:'algebra', start:396, end:410 },
+  { name:'方程组大师试炼', tag:'分母括号综合', skin:'algebra', start:411, end:425 },
 ];
 function chapterOf(id){
   for(let i = 0; i < CHAPTERS.length; i++){
     const c = CHAPTERS[i];
     if(id >= c.start && id <= c.end) return { chapter:c, index:i, pos: id - c.start + 1 };
   }
-  return { chapter:CHAPTERS[19], index:19, pos:1 };
+  return { chapter:CHAPTERS[CHAPTERS.length - 1], index:CHAPTERS.length - 1, pos:1 };
 }
 
 /* ============================ 逆向生成器 ============================ */
@@ -1114,6 +1286,18 @@ function generateLevel(id){
   const prng = mulberry32(id * 2654435761 + 12345);
   const skin = chapter.skin;
   const numeric = index >= 12;               // Ch13+ 用整数答案
+  if(index >= 20){
+    const L = SYSTEM_RECIPES[index - 20](prng, pos, id);
+    return {
+      id, chapterIndex:index, pos, skin, name:`第 ${id} 关 · ${chapter.name}`,
+      tag:`第 ${index+1} 章 ${chapter.name}`, chapterName:chapter.name,
+      mode:'system',
+      eq1: { left: normalizeAST(L.eq1.left), right: normalizeAST(L.eq1.right) },
+      eq2: { left: normalizeAST(L.eq2.left), right: normalizeAST(L.eq2.right) },
+      answer: L.answer, deck: L.deck, hint: L.hint,
+      parSteps: L.parSteps, hintPulse: L.hintPulse, moves: L.moves || [],
+    };
+  }
   const L = RECIPES[index](prng, pos, numeric, id);
   // 牌堆中加入 1 张干扰卡（非必需项，固定种子决定，避免牌堆过于“干净”）
   if(L.deck.length){
@@ -1152,8 +1336,21 @@ function small(prng, lo=2, hi=9){ return rint(prng, lo, hi); }
 /* 章节内阶段划分：把 1..total 关均分为 stages 个递进阶段 */
 function stageOf(pos, total, stages){ return Math.min(stages - 1, Math.floor((pos - 1) * stages / total)); }
 function deckCard(op, node){ return { op, node, key: op + ':' + fullSig(node) }; }
-function X(){ return mk('x', 1, { isTarget:true }); }
-function XN(){ return mk('x', -1, { isTarget:true }); }
+function X(){ return mk('x', 1, { isTarget:true, targetVar:'x' }); }
+function XN(){ return mk('x', -1, { isTarget:true, targetVar:'x' }); }
+function Y(){ return mk('y', 1, { isTarget:true, targetVar:'y' }); }
+function YN(){ return mk('y', -1, { isTarget:true, targetVar:'y' }); }
+/* 系数 × 未知数：系数为 ±1 时退化为裸龙盒，避免显示 1·x */
+function cx(k){ if(k === 1) return X(); if(k === -1) return XN(); return MUL(numAtom(k), X()); }
+function cy(k){ if(k === 1) return Y(); if(k === -1) return YN(); return MUL(numAtom(k), Y()); }
+/* 线性表达式 kx*x + ky*y + c（省略为 0 的项） */
+function linear(kx, ky, c){
+  const terms = [];
+  if(kx !== 0) terms.push(cx(kx));
+  if(ky !== 0) terms.push(cy(ky));
+  if(c !== 0) terms.push(numAtom(c));
+  return ADD(...terms);
+}
 
 /* ---- 20 章逆向配方 ---- */
 const RECIPES = [
@@ -1783,6 +1980,170 @@ const RECIPES = [
   }
 ];
 
+/* ============================ Phase 5 · 二元方程组逆向配方 ============================ */
+/* 每个配方返回 { eq1:{left,right}, eq2:{left,right}, answer:{x,y}, deck, hint, parSteps, hintPulse }。
+   逆向构造：先固定整数解 (x=a, y=b)，再反推两条方程，保证一致、独立、可解。 */
+const SYSTEM_RECIPES = [
+  /* Ch21 直接代入消元（351-365）：eq1 已孤立 y = f(x) → 拖入 eq2 的 y */
+  function(prng, pos, id){
+    const st = stageOf(pos, 15, 3);
+    const a = rint(prng, 3, 6), b = 0;
+    if(st === 0){
+      const k = rint(prng, 2, 3), bb = k * a;
+      return {
+        eq1: { left: Y(), right: cx(k) },
+        eq2: { left: linear(1, 1, 0), right: numAtom(a + bb) },
+        answer: { x: a, y: bb },
+        deck: [ deckCard('div', numAtom(k + 1)) ],
+        hint: `方程①已孤立 y = ${k}x。按住金色「整体代入」手柄，把 ${k}x 拖到方程②的 y 上；再合并 x 项、除以 ${k+1}，最后把 x 回代求 y。`,
+        parSteps: 12, hintPulse: 'expr',
+      };
+    }
+    if(st === 1){
+      const m = rint(prng, 1, 3), bb = a + m;
+      return {
+        eq1: { left: Y(), right: ADD(X(), numAtom(m)) },
+        eq2: { left: linear(1, 1, 0), right: numAtom(a + bb) },
+        answer: { x: a, y: bb },
+        deck: [ deckCard('add', numAtom(-m)), deckCard('div', numAtom(2)) ],
+        hint: `方程①已孤立 y = x + ${m}。整体代入方程②的 y：x + (x+${m})，合并同类项、减 ${m}、除以 2，再回代求 y。`,
+        parSteps: 14, hintPulse: 'expr',
+      };
+    }
+    const k = rint(prng, 2, 3), m = rint(prng, 1, 3), p = rint(prng, 2, 3), bb = k * a + m;
+    return {
+      eq1: { left: Y(), right: ADD(cx(k), numAtom(m)) },
+      eq2: { left: linear(p, 1, 0), right: numAtom(p * a + bb) },
+      answer: { x: a, y: bb },
+      deck: [ deckCard('add', numAtom(-m)), deckCard('div', numAtom(p + k)) ],
+      hint: `方程①已孤立 y = ${k}x + ${m}。整体代入方程②的 y，合并 ${p}x+${k}x、减 ${m}、除以 ${p+k}，回代求 y。`,
+      parSteps: 15, hintPulse: 'expr',
+    };
+  },
+
+  /* Ch22 移项后代入消元（366-380）：eq1 需先移项才能孤立 y */
+  function(prng, pos, id){
+    const st = stageOf(pos, 15, 3);
+    const a = rint(prng, 3, 6);
+    if(st === 0){
+      const m = rint(prng, 1, 3), bb = a + m;
+      return {
+        eq1: { left: ADD(Y(), XN()), right: numAtom(m) },
+        eq2: { left: linear(1, 1, 0), right: numAtom(a + bb) },
+        answer: { x: a, y: bb },
+        deck: [ deckCard('add', X()), deckCard('add', numAtom(-m)), deckCard('div', numAtom(2)) ],
+        hint: `方程①是 y − x = ${m}：先拖 +x 到两边配平移项得 y = x + ${m}，再整体代入方程②求解，回代求 y。`,
+        parSteps: 16, hintPulse: 'deck',
+      };
+    }
+    if(st === 1){
+      const k = rint(prng, 2, 3), m = rint(prng, 1, 3), bb = k * a + m;
+      return {
+        eq1: { left: ADD(Y(), cx(-k)), right: numAtom(m) },
+        eq2: { left: linear(1, 1, 0), right: numAtom(a + bb) },
+        answer: { x: a, y: bb },
+        deck: [ deckCard('add', cx(k)), deckCard('add', numAtom(-m)), deckCard('div', numAtom(k + 1)) ],
+        hint: `方程①是 y − ${k}x = ${m}：先加 ${k}x 移项得 y = ${k}x + ${m}，代入方程②，合并、减 ${m}、除以 ${k+1}，回代。`,
+        parSteps: 17, hintPulse: 'deck',
+      };
+    }
+    const k = rint(prng, 2, 3), m = rint(prng, 1, 3), p = rint(prng, 1, 2), q = rint(prng, 2, 3), bb = k * a + m;
+    return {
+      eq1: { left: ADD(Y(), cx(-k)), right: numAtom(m) },
+      eq2: { left: linear(p, q, 0), right: numAtom(p * a + q * bb) },
+      answer: { x: a, y: bb },
+      deck: [ deckCard('add', cx(k)), deckCard('add', numAtom(-q * m)), deckCard('div', numAtom(p + q * k)) ],
+      hint: `方程① y − ${k}x = ${m}：加 ${k}x 移项得 y = ${k}x + ${m}，代入方程② ${p}x + ${q}y，合并、移项、除以 ${p + q * k}，回代。`,
+      parSteps: 18, hintPulse: 'deck',
+    };
+  },
+
+  /* Ch23 直接加减消元（381-395）：同号同系数相减 / 异号同系数相加 */
+  function(prng, pos, id){
+    const a = rint(prng, 2, 5), b = rint(prng, 2, 5);
+    const A = rint(prng, 2, 3), C = rint(prng, 1, 2), B = C + rint(prng, 1, 2);
+    const sub = pos <= 7 || (pos % 2 === 0);   // 前 7 关强制相减；之后交替
+    if(sub){
+      return {
+        eq1: { left: linear(A, B, 0), right: numAtom(A * a + B * b) },
+        eq2: { left: linear(A, C, 0), right: numAtom(A * a + C * b) },
+        answer: { x: a, y: b },
+        deck: [ deckCard('div', numAtom(B - C)), deckCard('add', numAtom(-B * b)), deckCard('div', numAtom(A)) ],
+        hint: `两条方程的 x 系数都是 ${A}（同号同系数）：点「⊖ 反转相减」消去 x，抵消/合并得 ${B - C}y = ${(B - C) * b}，除以 ${B - C}，回代求 x。`,
+        parSteps: 16, hintPulse: 'subEq',
+      };
+    }
+    return {
+      eq1: { left: linear(A, B, 0), right: numAtom(A * a + B * b) },
+      eq2: { left: linear(-A, C, 0), right: numAtom(-A * a + C * b) },
+      answer: { x: a, y: b },
+      deck: [ deckCard('div', numAtom(B + C)), deckCard('add', numAtom(-B * b)), deckCard('div', numAtom(A)) ],
+      hint: `方程②的 x 系数是 −${A}（异号同系数）：点「⊕ 叠加相加」消去 x，得 ${B + C}y = ${(B + C) * b}，除以 ${B + C}，回代求 x。`,
+      parSteps: 16, hintPulse: 'addEq',
+    };
+  },
+
+  /* Ch24 倍乘与加减消元（396-410）：先对一条方程同乘 k 配平系数，再加减消元 */
+  function(prng, pos, id){
+    const a = rint(prng, 2, 5), b = rint(prng, 2, 5);
+    const C = rint(prng, 1, 2), k = rint(prng, 2, 3), A = k * C;
+    const D = rint(prng, 1, 2), r = rint(prng, 1, 2), B = k * D + r;
+    return {
+      eq1: { left: linear(A, B, 0), right: numAtom(A * a + B * b) },
+      eq2: { left: linear(C, D, 0), right: numAtom(C * a + D * b) },
+      answer: { x: a, y: b },
+      deck: [ deckCard('mul', numAtom(k)), deckCard('div', numAtom(r)),
+              deckCard('add', numAtom(-B * b)), deckCard('div', numAtom(A)) ],
+      hint: `先「乘以 ${k}」配平方程②（使 x 系数变为 ${A}），再「⊖ 反转相减」消 x，得 ${r}y = ${r * b}，除以 ${r}，回代求 x。`,
+      parSteps: 20, hintPulse: 'deck',
+    };
+  },
+
+  /* Ch25 方程组大师试炼（411-425）：分母 + 括号综合（确定性逆向构造，无循环） */
+  function(prng, pos, id){
+    const st = stageOf(pos, 15, 3);
+    if(st === 0){
+      const k = rint(prng, 2, 3), m = rint(prng, 2, 3);
+      const a = rint(prng, 2, k * m - 1), b = k * m - a;      // 保证 (a+b) 被 k 整除，且 a,b ≥ 1
+      const q = rint(prng, 2, 3);
+      const deck = [ deckCard('mul', numAtom(k)), deckCard('add', numAtom(-q * b)) ];
+      if(q - 1 > 1) deck.splice(1, 0, deckCard('div', numAtom(q - 1)));
+      return {
+        eq1: { left: linear(1, q, 0), right: numAtom(a + q * b) },
+        eq2: { left: FRAC(ADD(X(), Y()), numAtom(k)), right: numAtom(m) },
+        answer: { x: a, y: b },
+        deck,
+        hint: `方程②是 (x+y)/${k} = ${m}：先「乘以 ${k}」去分母得 x+y = ${a + b}，再「⊖ 反转相减」消去 x，得 ${q - 1}y = ${(q - 1) * b}，回代求 x。`,
+        parSteps: 20, hintPulse: 'deck',
+      };
+    }
+    if(st === 1){
+      const p = rint(prng, 2, 3), n = rint(prng, 1, 2), a = rint(prng, 3, 6), b = rint(prng, 2, 5);
+      const q = p * (a - n) - b;                               // q 可为任意整数
+      return {
+        eq1: { left: ADD(MUL(numAtom(p), PAR(ADD(X(), numAtom(-n)))), YN()), right: numAtom(q) },
+        eq2: { left: linear(1, 1, 0), right: numAtom(a + b) },
+        answer: { x: a, y: b },
+        deck: [ deckCard('add', numAtom(p * n)), deckCard('div', numAtom(p + 1)), deckCard('add', numAtom(-a)) ],
+        hint: `方程①是 ${p}(x−${n}) − y = ${q}：展开括号，再「⊕ 叠加相加」与方程②消去 y，加 ${p * n}、除以 ${p + 1}，回代求 y。`,
+        parSteps: 22, hintPulse: 'addEq',
+      };
+    }
+    const k = rint(prng, 2, 3), m = rint(prng, 3, 4);
+    const a = rint(prng, 2, k * m - 1), b = k * m - a;          // (a+b) 被 k 整除
+    const p = rint(prng, 2, 3), n = rint(prng, 1, Math.min(2, a - 1));
+    const q = p * (a - n) - b;
+    return {
+      eq1: { left: FRAC(ADD(X(), Y()), numAtom(k)), right: numAtom(m) },
+      eq2: { left: ADD(MUL(numAtom(p), PAR(ADD(X(), numAtom(-n)))), YN()), right: numAtom(q) },
+      answer: { x: a, y: b },
+      deck: [ deckCard('mul', numAtom(k)), deckCard('add', numAtom(p * n)), deckCard('div', numAtom(p + 1)), deckCard('add', numAtom(-a)) ],
+      hint: `综合：先「乘以 ${k}」去分母，方程②展开括号，再「⊕ 叠加相加」消 y，加 ${p * n}、除以 ${p + 1} 得 x，回代求 y。`,
+      parSteps: 24, hintPulse: 'deck',
+    };
+  }
+];
+
 /* ============================ 回放（验证可解性） ============================ */
 function toItems(n){ return n.type === 'AddGroup' ? n.items.slice() : [n]; }
 function fromItems(items){
@@ -1909,19 +2270,67 @@ function replay(eq, moves){
 }
 
 /* ============================ 状态 ============================ */
-let eq = null, currentLevel = null, currentId = 1, skin = 'monster';
-let steps = 0, balancing = null, history = [], dragState = null;
+let eq = null, SYS = null, currentLevel = null, currentId = 1, skin = 'monster';
+let steps = 0, balancing = null, history = [], dragState = null, won = false;
 let unlocked = parseInt(localStorage.getItem('dragonbox12.unlocked') || '1', 10);
 let stars = {};
 try { stars = JSON.parse(localStorage.getItem('dragonbox12.stars') || '{}'); } catch(e){ stars = {}; }
 const $ = id => document.getElementById(id);
 
-function snapshot(){ return { left: deepClone(eq.left), right: deepClone(eq.right), balancing: deepClone(balancing) }; }
+/* 当前激活方程（单方程模式返回 eq，方程组模式返回激活的天平） */
+function curEq(){
+  if(currentLevel && currentLevel.mode === 'system') return SYS['eq' + SYS.activeEq];
+  return eq;
+}
+function setCurEq(e){
+  if(currentLevel && currentLevel.mode === 'system') SYS['eq' + SYS.activeEq] = e;
+  else eq = e;
+}
+function eqByNum(n){
+  if(currentLevel && currentLevel.mode === 'system') return SYS['eq' + (n || SYS.activeEq)];
+  return eq;
+}
+function setEqByNum(n, e){
+  if(currentLevel && currentLevel.mode === 'system') SYS['eq' + (n || SYS.activeEq)] = e;
+  else eq = e;
+}
+/* 检测某条方程是否已孤立出正未知数（左侧或右侧是单独的正龙盒） */
+function isolatedInfo(e){
+  for(const side of ['left','right']){
+    const n = e[side];
+    if(n && n.type === 'Atom' && n.isTarget && n.sign === 1 && !n.special){
+      return { var: n.targetVar || 'x', expr: e[side === 'left' ? 'right' : 'left'], exprSide: side === 'left' ? 'right' : 'left' };
+    }
+  }
+  return null;
+}
+function updateActiveHighlight(){
+  if(currentLevel && currentLevel.mode === 'system'){
+    $('sysEq1').classList.toggle('active', SYS.activeEq === 1);
+    $('sysEq2').classList.toggle('active', SYS.activeEq === 2);
+  }
+}
+
+function snapshot(){
+  return {
+    single: !(currentLevel && currentLevel.mode === 'system'),
+    eq: deepClone(eq),
+    sys: (currentLevel && currentLevel.mode === 'system')
+      ? { activeEq:SYS.activeEq, eq1:deepClone(SYS.eq1), eq2:deepClone(SYS.eq2), solved:deepClone(SYS.solved), solution:deepClone(SYS.solution) }
+      : null,
+    balancing: deepClone(balancing),
+  };
+}
 function pushHistory(){ history.push(snapshot()); if(history.length > 120) history.shift(); }
 function undo(){
   if(!history.length) return;
   const s = history.pop();
-  eq = { left:s.left, right:s.right };
+  if(s.single){
+    eq = { left:s.eq.left, right:s.eq.right };
+  } else {
+    SYS.activeEq = s.sys.activeEq; SYS.eq1 = s.sys.eq1; SYS.eq2 = s.sys.eq2;
+    SYS.solved = s.sys.solved; SYS.solution = s.sys.solution;
+  }
   balancing = s.balancing;
   steps = Math.max(0, steps - 1);
   render();
@@ -1935,11 +2344,49 @@ function renderDeck(){
     const neg = leadingSign(c.node) < 0;
     const disabled = balancing && balancing.key !== c.key;
     const active = balancing && !disabled;
-    const cls = ['deck-card', (c.op === 'add' && neg) ? 'night' : 'day', disabled ? 'disabled' : '', active ? 'active-card' : ''].filter(Boolean).join(' ');
-    const opLabel = c.op === 'mul' ? '×' : c.op === 'div' ? '÷' : '';
-    const badge = (c.op === 'add') ? `<span class="sign-badge ${neg ? 'minus' : ''}">${neg ? '−' : '+'}</span>` : '';
-    return `<div class="${cls}" data-kind="deck" data-deck-op="${c.op}" data-deck-key="${c.key}">${opLabel ? `<span class="op-label">${opLabel}</span>` : ''}${deckNodeHTML(c.node)}${badge}</div>`;
+    const cls = ['deck-card', 'day', disabled ? 'disabled' : '', active ? 'active-card' : ''].filter(Boolean).join(' ');
+    // 统一用「前缀符号」表达运算与正负（＋／－／×／÷），不再用背景色区分正负
+    const sign = c.op === 'mul' ? '×' : c.op === 'div' ? '÷' : (neg ? '−' : '+');
+    const signCls = (c.op === 'add') ? (neg ? 'minus' : 'plus') : '';
+    return `<div class="${cls}" data-kind="deck" data-deck-op="${c.op}" data-deck-key="${c.key}"><span class="op-label ${signCls}">${sign}</span>${deckNodeHTML(c.node)}</div>`;
   }).join('');
+}
+
+function renderSystem(){
+  $('stage').style.display = 'none';
+  $('sysWrap').hidden = false;
+  $('eq1Left').innerHTML = nodeHTML(SYS.eq1.left);
+  $('eq1Right').innerHTML = nodeHTML(SYS.eq1.right);
+  $('eq2Left').innerHTML = nodeHTML(SYS.eq2.left);
+  $('eq2Right').innerHTML = nodeHTML(SYS.eq2.right);
+  // 已解出徽章：孤立变量且另一侧为纯数值
+  const s1 = isolatedInfo(SYS.eq1), s2 = isolatedInfo(SYS.eq2);
+  const s1Num = !!(s1 && evaluateNumeric(s1.expr) !== null);
+  const s2Num = !!(s2 && evaluateNumeric(s2.expr) !== null);
+  $('solved1').hidden = !s1Num;
+  $('solved2').hidden = !s2Num;
+  // 代入拖拽手柄：任一方程孤立出未知数时，在表达式侧挂「整体代入」手柄
+  attachHandle(1, s1);
+  attachHandle(2, s2);
+  // 天平待配平高亮（作用于激活方程）
+  ['eq1Left','eq1Right','eq2Left','eq2Right'].forEach(id => $(id).classList.remove('pending-balance'));
+  if(balancing){
+    const sideId = (SYS.activeEq === 1 ? 'eq1' : 'eq2') + (balancing.side === 'left' ? 'Left' : 'Right');
+    $(sideId).classList.add('pending-balance');
+  }
+  updateActiveHighlight();
+  renderDeck();
+}
+
+function attachHandle(eqNum, info){
+  if(!info) return;
+  const sideId = (eqNum === 1 ? 'eq1' : 'eq2') + (info.exprSide === 'left' ? 'Left' : 'Right');
+  const exprHTML = nodeHTML(info.expr);
+  const body = `<span class="expr-wrap" data-kind="expr" data-expr-src="${eqNum}" data-var="${info.var}">
+    <button class="handle-btn" data-kind="expr" data-expr-src="${eqNum}" data-var="${info.var}" type="button">🖐 整体代入</button>
+    <span class="expr-body">${exprHTML}</span>
+  </span>`;
+  $(sideId).innerHTML = body;
 }
 
 function render(){
@@ -1961,6 +2408,12 @@ function render(){
     $('hintText').textContent = L.hint;
   }
 
+  if(L.mode === 'system'){
+    renderSystem();
+    return;
+  }
+  $('stage').style.display = 'flex';
+  $('sysWrap').hidden = true;
   $('leftSide').innerHTML = nodeHTML(eq.left);
   $('rightSide').innerHTML = nodeHTML(eq.right);
   $('leftSide').classList.toggle('pending-balance', !!(balancing && balancing.side === 'left'));
@@ -1972,8 +2425,14 @@ function loadLevel(id){
   currentId = id;
   currentLevel = generateLevel(id);
   skin = currentLevel.skin;
-  steps = 0; balancing = null; history = [];
-  eq = { left: deepClone(currentLevel.left), right: deepClone(currentLevel.right) };
+  steps = 0; balancing = null; history = []; won = false;
+  if(currentLevel.mode === 'system'){
+    SYS = { activeEq:1, eq1:deepClone(currentLevel.eq1), eq2:deepClone(currentLevel.eq2), solved:{x:false,y:false}, solution:null, pendingMerge:null };
+    eq = { left:deepClone(currentLevel.eq1.left), right:deepClone(currentLevel.eq1.right) };
+  } else {
+    SYS = null;
+    eq = { left:deepClone(currentLevel.left), right:deepClone(currentLevel.right) };
+  }
   $('overlay').hidden = true;
   $('mapOverlay').hidden = true;
   render();
@@ -2007,6 +2466,24 @@ function playInvalid(){ tone(140, 0.18, 'sawtooth', 0.06); tone(110, 0.2, 'sawto
 function playVictory(){ [523,659,784,1046].forEach((f,i)=> tone(f, 0.5, 'triangle', 0.13, i*0.14)); tone(1318, 0.8, 'sine', 0.1, 0.56); }
 
 /* ============================ 胜利 ============================ */
+function finalizeVictory(answerHTML){
+  if(won) return;   // 已通关：避免重复触发胜利动画与存档
+  won = true;
+  const starCount = steps <= currentLevel.parSteps ? 3 : (steps <= Math.round(currentLevel.parSteps * 1.6) ? 2 : 1);
+  $('starsRow').innerHTML = [1,2,3].map(i => `<span class="st ${i <= starCount ? 'on' : ''}">★</span>`).join('');
+  const prev = stars[currentId] || 0;
+  if(starCount > prev) stars[currentId] = starCount;
+  localStorage.setItem('dragonbox12.stars', JSON.stringify(stars));
+
+  $('answer').innerHTML = answerHTML;
+  $('nextBtn').style.display = currentId < 425 ? 'inline-block' : 'none';
+  $('overlay').hidden = false;
+  playVictory();
+  spawnConfetti();
+  flyDragon();
+  unlocked = Math.max(unlocked, Math.min(425, currentId + 2));
+  localStorage.setItem('dragonbox12.unlocked', String(unlocked));
+}
 function victory(side){
   const other = side === 'left' ? eq.right : eq.left;
   const val = evaluateNumeric(other);
@@ -2016,21 +2493,16 @@ function victory(side){
   const ans = val !== null
     ? `<span class="ans-num">${val}</span>`
     : `<span class="ans-node">${nodeHTML(other).replace(/data-kind="atom"/g, '')}</span>`;
-  $('answer').innerHTML = `${target}<span class="ans-eq">=</span>${ans}`;
-
-  const starCount = steps <= currentLevel.parSteps ? 3 : (steps <= Math.round(currentLevel.parSteps * 1.6) ? 2 : 1);
-  $('starsRow').innerHTML = [1,2,3].map(i => `<span class="st ${i <= starCount ? 'on' : ''}">★</span>`).join('');
-  const prev = stars[currentId] || 0;
-  if(starCount > prev) stars[currentId] = starCount;
-  localStorage.setItem('dragonbox12.stars', JSON.stringify(stars));
-
-  $('nextBtn').style.display = currentId < 350 ? 'inline-block' : 'none';
-  $('overlay').hidden = false;
-  playVictory();
-  spawnConfetti();
-  flyDragon();
-  unlocked = Math.max(unlocked, Math.min(350, currentId + 2));
-  localStorage.setItem('dragonbox12.unlocked', String(unlocked));
+  finalizeVictory(`${target}<span class="ans-eq">=</span>${ans}`);
+}
+function victorySystem(sol){
+  const xDragon = skin === 'monster' ? `<span class="ans-dragon">${ICONS.dragon}</span>` : `<span class="ans-x">x</span>`;
+  const yDragon = skin === 'monster' ? `<span class="ans-dragon">${ICONS.dragonY}</span>` : `<span class="ans-x">y</span>`;
+  finalizeVictory(
+    `${xDragon}<span class="ans-eq">=</span><span class="ans-num">${sol.x}</span>` +
+    `<span class="ans-eq" style="margin-left:12px">,</span>` +
+    `${yDragon}<span class="ans-eq">=</span><span class="ans-num">${sol.y}</span>`
+  );
 }
 function spawnConfetti(){
   const colors = ['#ffd166','#f94144','#4ea8de','#80ffdb','#b388eb','#ff9e00'];
@@ -2053,10 +2525,82 @@ function flyDragon(){
   setTimeout(()=> d.remove(), 3300);
 }
 
+/* ============================ Phase 5 · 方程组操作 ============================ */
+/* 递归替换方程中所有指定未知数（玩法 A 代入消元 / 玩法 C 快捷回代） */
+function replaceTargetVar(node, varName, repl, parent, key){
+  if(!node) return node;
+  if(node.type === 'Atom' && node.isTarget && (node.targetVar || 'x') === varName){
+    const r = freshClone(repl);
+    // 仅当“和”出现在乘法语境下才需括号（如 3·(x+1)），防止系数分配错误；
+    // 常数/单项式/MulGroup/Fraction 本身就是因子，无需括号。
+    if(parent && parent.type === 'MulGroup' && r.type === 'AddGroup'){
+      return PAR(normalizeAST(r));
+    }
+    return r;
+  }
+  switch(node.type){
+    case 'AddGroup': node.items = node.items.map(c => replaceTargetVar(c, varName, repl, node, 'items')); break;
+    case 'MulGroup': node.factors = node.factors.map(c => replaceTargetVar(c, varName, repl, node, 'factors')); break;
+    case 'Fraction': node.numerator = replaceTargetVar(node.numerator, varName, repl, node, 'numerator'); node.denominator = replaceTargetVar(node.denominator, varName, repl, node, 'denominator'); break;
+    case 'ParenGroup': node.inner = replaceTargetVar(node.inner, varName, repl, node, 'inner'); break;
+  }
+  return node;
+}
+function performSubstitution(srcEq, targetEq, varName){
+  const src = SYS['eq' + srcEq];
+  const info = isolatedInfo(src);
+  if(!info || info.var !== varName){ playInvalid(); return false; }
+  const target = deepClone(SYS['eq' + targetEq]);
+  target.left = normalizeAST(replaceTargetVar(target.left, varName, info.expr, null, null));
+  target.right = normalizeAST(replaceTargetVar(target.right, varName, info.expr, null, null));
+  SYS['eq' + targetEq] = target;
+  SYS.activeEq = targetEq;
+  playMerge();
+  return true;
+}
+/* ⊕ 叠加相加：eq1 + eq2 覆写到 eq2（保留 eq1 用于回代） */
+function addEquations(){
+  if(balancing || !SYS || SYS.pendingMerge){ playInvalid(); return; }
+  pushHistory(); steps++;
+  const merged = {
+    left: normalizeAST(ADD(SYS.eq1.left, SYS.eq2.left)),
+    right: normalizeAST(ADD(SYS.eq1.right, SYS.eq2.right)),
+  };
+  SYS.eq2 = merged;
+  SYS.activeEq = 2;
+  playMerge();
+  render();
+  checkWin();
+}
+/* ⊖ 反转相减：eq1 − eq2 = eq1 + (−eq2)。三步视觉演出：先全员变号 → 停顿 0.4s → 合并 */
+function subEquations(){
+  if(balancing || !SYS || SYS.pendingMerge){ playInvalid(); return; }
+  pushHistory(); steps++;
+  SYS.eq2 = { left: negateNode(SYS.eq2.left), right: negateNode(SYS.eq2.right) };
+  SYS.pendingMerge = '+';
+  render();
+  const box = $('sysEq2');
+  box.classList.remove('flipping');
+  void box.offsetWidth;                       // 重新触发动画
+  box.classList.add('flipping');
+  playCancel();
+  setTimeout(()=>{
+    const merged = {
+      left: normalizeAST(ADD(SYS.eq1.left, SYS.eq2.left)),
+      right: normalizeAST(ADD(SYS.eq1.right, SYS.eq2.right)),
+    };
+    SYS.eq2 = merged;
+    SYS.activeEq = 2;
+    SYS.pendingMerge = null;
+    render();
+    checkWin();
+  }, 400);
+}
+
 /* ============================ 水晶 / 约分 点击 ============================ */
 function removeCrystal(id){
   if(balancing) return;
-  const c = deepClone(eq);
+  const c = deepClone(curEq());
   const f = findFrameEq(c, id);
   if(!f || !f.node.special) return;
   pushHistory(); steps++;
@@ -2072,21 +2616,21 @@ function removeCrystal(id){
   }
   c.left = normalizeAST(c.left);
   c.right = normalizeAST(c.right);
-  eq = c;
+  setCurEq(c);
   playMerge();
   render();
   checkWin();
 }
 function reduceFractionClick(fracId){
   if(balancing) return;
-  const c = deepClone(eq);
+  const c = deepClone(curEq());
   const f = findFrameEq(c, fracId);
   if(!f || f.node.type !== 'Fraction' || !reducible(f.node)) return;
   pushHistory(); steps++;
   reduceFractionNode(f.node);
   c.left = normalizeAST(c.left);
   c.right = normalizeAST(c.right);
-  eq = c;
+  setCurEq(c);
   playCrystal();
   render();
   checkWin();
@@ -2097,21 +2641,39 @@ function validateHover(payload, el){
   if(payload.kind === 'deck'){
     const sideEl = el.closest('[data-side]');
     if(!sideEl) return null;
+    if(currentLevel.mode === 'system' && +sideEl.dataset.eq !== SYS.activeEq) return null;   // 牌堆只作用于激活天平
     const side = sideEl.dataset.side;
     const valid = !balancing || (balancing.side === side && balancing.key === payload.key);
     return { el: sideEl, side, valid };
   }
+  if(payload.kind === 'expr'){
+    const card = el.closest('.card[data-kind="atom"][data-target="1"]');
+    if(!card) return null;
+    if(card.dataset.symbol !== payload.var) return null;
+    const targetEqEl = card.closest('[data-eq]');
+    const targetEq = targetEqEl ? +targetEqEl.dataset.eq : 0;
+    if(targetEq === payload.srcEq) return null;                     // 不能代入同一条方程
+    return { el: card, kind:'expr', valid:true, srcEq: payload.srcEq, targetEq, var: payload.var };
+  }
   if(payload.kind === 'atom'){
     const paren = el.closest('[data-paren-id]');
     if(paren){
-      const pa = analyzeDrop(eq, payload.id, paren.dataset.parenId);
-      if(pa && pa.action === 'distribute') return { el: paren, id: paren.dataset.parenId, valid: true };
+      if(currentLevel.mode === 'system' && payload.eq !== undefined){
+        const peq = paren.closest('[data-eq]');
+        if(!peq || +peq.dataset.eq !== payload.eq) return null;     // 禁止跨方程拖拽
+      }
+      const pa = analyzeDrop(eqByNum(payload.eq), payload.id, paren.dataset.parenId);
+      if(pa && pa.action === 'distribute') return { el: paren, id: paren.dataset.parenId, valid: true, eq: payload.eq };
     }
     const card = el.closest('.card[data-kind="atom"]');
     if(!card || card.dataset.id === payload.id) return null;
-    const a = analyzeDrop(eq, payload.id, card.dataset.id);
+    if(currentLevel.mode === 'system' && payload.eq !== undefined){
+      const ceq = card.closest('[data-eq]');
+      if(!ceq || +ceq.dataset.eq !== payload.eq) return null;       // 禁止跨方程拖拽
+    }
+    const a = analyzeDrop(eqByNum(payload.eq), payload.id, card.dataset.id);
     if(!a) return null;
-    return { el: card, id: card.dataset.id, valid: true };
+    return { el: card, id: card.dataset.id, valid: true, eq: payload.eq };
   }
   return null;
 }
@@ -2132,6 +2694,7 @@ function startDrag(payload, el, e){
   playPick();
 }
 function onPointerDown(e){
+  if(won) return;   // 通关后冻结棋盘，仅保留撤销回看 / 重置 / 下一关
   if(e.button !== undefined && e.button !== 0) return;
   const el = e.target.closest('[data-kind]');
   if(!el) return;
@@ -2139,7 +2702,10 @@ function onPointerDown(e){
   if(el.dataset.kind === 'atom'){
     if(balancing){ playInvalid(); return; }
     if(el.dataset.special === 'zero' || el.dataset.special === 'one') return;
-    startDrag({ kind:'atom', id: el.dataset.id }, el, e);
+    const eqEl = el.closest('[data-eq]');
+    const eqNum = eqEl ? +eqEl.dataset.eq : undefined;
+    if(currentLevel.mode === 'system' && eqNum && eqNum !== SYS.activeEq){ SYS.activeEq = eqNum; updateActiveHighlight(); }
+    startDrag({ kind:'atom', id: el.dataset.id, eq: eqNum }, el, e);
   } else if(el.dataset.kind === 'deck'){
     if(balancing){
       if(balancing.key !== el.dataset.deckKey){ playInvalid(); return; }
@@ -2148,6 +2714,11 @@ function onPointerDown(e){
     const card = currentLevel.deck.find(c => c.key === el.dataset.deckKey);
     if(!card) return;
     startDrag({ kind:'deck', op, node: card.node, key: card.key }, el, e);
+  } else if(el.dataset.kind === 'expr'){
+    if(balancing){ playInvalid(); return; }
+    const eqNum = +el.dataset.exprSrc;
+    if(currentLevel.mode === 'system' && eqNum !== SYS.activeEq){ SYS.activeEq = eqNum; updateActiveHighlight(); }
+    startDrag({ kind:'expr', srcEq: eqNum, var: el.dataset.var }, el, e);
   }
   if(e.cancelable) e.preventDefault();
 }
@@ -2192,10 +2763,18 @@ function onPointerUp(e){
   } else if(ghost){ ghost.remove(); }
 }
 function handleTap(e){
+  if(won) return;   // 通关后冻结棋盘：禁止点击漩涡卡/约分等
+  if(currentLevel.mode === 'system'){
+    const eqEl = e.target.closest('[data-eq]');
+    if(eqEl){
+      const n = +eqEl.dataset.eq;
+      if(n !== SYS.activeEq){ SYS.activeEq = n; updateActiveHighlight(); }
+    }
+  }
   const frac = e.target.closest('.fraction[data-frac-id]');
   if(frac){
     const id = frac.dataset.fracId;
-    const f = findFrameEq(eq, id);
+    const f = findFrameEq(curEq(), id);
     if(f && f.node.type === 'Fraction' && reducible(f.node)){ reduceFractionClick(id); return; }
   }
   const el = e.target.closest('.card[data-kind="atom"][data-special]');
@@ -2205,14 +2784,21 @@ function handleTap(e){
 }
 function performDrop(payload, target){
   if(payload.kind === 'deck'){ performDeckDrop(payload, target.side); return; }
+  if(payload.kind === 'expr'){
+    pushHistory(); steps++;
+    if(performSubstitution(payload.srcEq, target.targetEq, payload.var)){
+      render(); checkWin();
+    } else { history.pop(); steps--; }
+    return;
+  }
   pushHistory(); steps++;
-  const c = deepClone(eq);
+  const c = deepClone(eqByNum(payload.eq));
   const a = analyzeDrop(c, payload.id, target.id);
   if(!a){ history.pop(); steps--; playInvalid(); return; }
   applyAnalysis(c, a);
   c.left = normalizeAST(c.left);
   c.right = normalizeAST(c.right);
-  eq = c;
+  setEqByNum(payload.eq, c);
   render();
   checkWin();
 }
@@ -2230,13 +2816,15 @@ function renderMap(){
       return `<button class="${cls}" data-id="${id}" ${locked ? 'disabled' : ''}>${id}<span class="lv-stars">${starStr}</span></button>`;
     }).join('');
     const collapsed = ci !== currentLevel.chapterIndex;
-    return `<div class="chapter ${collapsed ? 'collapsed' : ''}" data-ch="${ci}">
+    const phaseDivider = ci === 20
+      ? `<div class="phase-divider">🐉 Phase 5 · 双子龙盒（二元方程组 351–425）</div>` : '';
+    return `${phaseDivider}<div class="chapter ${collapsed ? 'collapsed' : ''}" data-ch="${ci}">
       <div class="chapter-head"><span class="ch-idx">${ci+1}</span>
         <div><div class="ch-name">${ch.name}</div><div class="ch-tag">${ch.tag}</div></div>
         <span class="ch-range">${ch.start}–${ch.end}</span><span class="ch-caret">▾</span></div>
       <div class="chapter-body">${body}</div></div>`;
   }).join('');
-  $('mapUnlockAll').checked = unlocked >= 350;
+  $('mapUnlockAll').checked = unlocked >= 425;
 }
 function openMap(){
   renderMap();
@@ -2249,7 +2837,11 @@ function pulseHint(){
   const target = L.hintPulse;
   let els = [];
   if(target === 'deck') els = Array.from(document.querySelectorAll('.deck-card'));
+  else if(target === 'expr') els = Array.from(document.querySelectorAll('.expr-wrap .handle-btn'));
+  else if(target === 'addEq') els = [ $('addEqBtn') ];
+  else if(target === 'subEq') els = [ $('subEqBtn') ];
   else els = Array.from(document.querySelectorAll(`[data-side="${target}"] .card[data-kind="atom"]`));
+  els = els.filter(Boolean);
   els.forEach(el => el.classList.remove('hint-pulse'));
   requestAnimationFrame(()=> requestAnimationFrame(()=> {
     els.forEach(el => el.classList.add('hint-pulse'));
@@ -2269,6 +2861,8 @@ $('againBtn').addEventListener('click', ()=> loadLevel(currentId));
 $('mapBtn').addEventListener('click', openMap);
 $('mapClose').addEventListener('click', ()=> $('mapOverlay').hidden = true);
 $('hintPulseBtn').addEventListener('click', pulseHint);
+$('addEqBtn').addEventListener('click', addEquations);
+$('subEqBtn').addEventListener('click', subEquations);
 $('mapList').addEventListener('click', e=>{
   const b = e.target.closest('.map-lvl');
   if(!b || b.disabled) return;
@@ -2279,20 +2873,20 @@ $('mapList').addEventListener('click', e=>{
   if(head){ head.parentElement.classList.toggle('collapsed'); }
 });
 $('unlockAll').addEventListener('click', ()=>{
-  unlocked = 350;
-  localStorage.setItem('dragonbox12.unlocked', '350');
+  unlocked = 425;
+  localStorage.setItem('dragonbox12.unlocked', '425');
   renderMap();
 });
 $('mapUnlockAll').addEventListener('change', e=>{
   if(e.target.checked){
-    unlocked = 350;
-    localStorage.setItem('dragonbox12.unlocked', '350');
+    unlocked = 425;
+    localStorage.setItem('dragonbox12.unlocked', '425');
   }
   renderMap();
 });
 
 let savedCurrent = parseInt(localStorage.getItem('dragonbox12.current') || '1', 10);
-if(!(savedCurrent >= 1 && savedCurrent <= 350)) savedCurrent = 1;
+if(!(savedCurrent >= 1 && savedCurrent <= 425)) savedCurrent = 1;
 loadLevel(savedCurrent);
 window.addEventListener('beforeunload', ()=> localStorage.setItem('dragonbox12.current', String(currentId)));
 </script>

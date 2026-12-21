@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="给二年级小朋友的元素周期表探索乐园：118种元素、动画玻尔原子模型、温度物态滑块、小小科学家挑战游戏。">
+<title>元素王国大冒险 · 儿童互动元素周期表</title>
+<style>
+  :root{
+    --ink:#1f2937; --sub:#64748b; --line:#e5e7eb;
+    --r:18px;
+    --gold:#f5b301;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0; min-height:100vh; color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB","Comic Sans MS",system-ui,-apple-system,sans-serif;
+    background:#eef4ff;
+    background-image:radial-gradient(1000px 500px at 10% -8%, #dbeafe 0%, transparent 60%),
+                     radial-gradient(900px 460px at 94% 6%, #ede9fe 0%, transparent 60%),
+                     radial-gradient(1000px 520px at 50% 110%, #dcfce7 0%, transparent 60%);
+    background-attachment:fixed;
+    padding:0 0 40px;
+  }
+  button{font-family:inherit;}
+  .wrap{max-width:1180px; margin:0 auto; padding:0 14px;}
+
+  /* ===== 顶部 ===== */
+  .hero{text-align:center; padding:22px 4px 8px;}
+  .hero h1{
+    margin:0 0 8px; font-size:clamp(26px,5.2vw,40px); letter-spacing:1px; line-height:1.2;
+  }
+  .hero h1 .em{
+    background:linear-gradient(100deg,#2563eb,#7c3aed 40%,#16a34a 75%,#f59e0b);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .hero p{margin:0 auto; max-width:660px; color:var(--sub); font-size:15px; line-height:1.7;}
+
+  /* ===== 工具栏 ===== */
+  .toolbar{
+    position:sticky; top:8px; z-index:40;
+    background:rgba(255,255,255,.92); backdrop-filter:blur(8px);
+    border:1px solid var(--line); border-radius:20px;
+    padding:12px 14px; margin:16px 0 18px;
+    box-shadow:0 8px 24px rgba(15,23,42,.08);
+  }
+  .tb-row{display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; justify-content:center;}
+  .tb-label{font-weight:800; font-size:13px; color:var(--sub); white-space:nowrap;}
+  .legend{display:flex; flex-wrap:wrap; gap:6px; justify-content:center;}
+  .chip{
+    display:inline-flex; align-items:center; gap:5px; cursor:pointer; user-select:none;
+    border:2px solid transparent; border-radius:999px; padding:5px 10px; font-size:12.5px; font-weight:700;
+    background:#fff; color:#374151; box-shadow:0 2px 6px rgba(15,23,42,.08);
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .chip:hover{transform:translateY(-1px); box-shadow:0 4px 10px rgba(15,23,42,.14);}
+  .chip .dot{width:11px; height:11px; border-radius:50%; display:inline-block; flex:none;}
+  .chip.on{box-shadow:0 0 0 2px var(--accent, #000);}
+  .slider-row{width:100%; display:flex; align-items:center; gap:10px; justify-content:center; flex-wrap:wrap;}
+  .slider-row input[type=range]{width:min(360px,72vw); accent-color:#2563eb; cursor:pointer;}
+  .temp-read{
+    min-width:150px; text-align:center; font-weight:800; font-size:14px;
+    background:#eef2ff; border:1px solid #c7d2fe; border-radius:12px; padding:6px 10px;
+  }
+  .temp-read b{color:#2563eb; font-size:16px;}
+  .game-btn{
+    border:0; cursor:pointer; border-radius:999px; padding:9px 16px; font-size:14px; font-weight:800; color:#fff;
+    background:linear-gradient(100deg,#f59e0b,#ef4444); box-shadow:0 4px 12px rgba(239,68,68,.35);
+    transition:transform .12s ease;
+  }
+  .game-btn:active{transform:scale(.96);}
+
+  /* ===== 周期表网格 ===== */
+  #gridWrap{overflow-x:auto; border-radius:20px; background:rgba(255,255,255,.5); padding:12px; border:1px solid var(--line);}
+  #grid{
+    display:grid; grid-template-columns:repeat(18, 58px); grid-auto-rows:58px; gap:3px;
+    min-width:1096px; margin:0 auto; width:max-content;
+  }
+  .cell{
+    position:relative; border-radius:11px; cursor:pointer; overflow:hidden;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+    background:#fff; border:1.5px solid #eef0f4; color:#1f2937;
+    transition:transform .12s ease, box-shadow .12s ease, opacity .25s ease, filter .25s ease;
+  }
+  .cell:hover{transform:translateY(-2px); box-shadow:0 6px 14px rgba(15,23,42,.18); z-index:2;}
+  .cell .num{position:absolute; left:4px; top:2px; font-size:9px; font-weight:800; color:#9aa4b2;}
+  .cell .sym{font-size:18px; font-weight:900; line-height:1; letter-spacing:-.5px;}
+  .cell .cn{font-size:12px; font-weight:800; line-height:1;}
+  .cell .py{font-size:8px; color:#94a3b8; line-height:1;}
+  .cell .icon{font-size:11px; line-height:1;}
+  .cell .star{position:absolute; right:3px; top:2px; font-size:9px;}
+  .cell .state{position:absolute; right:3px; bottom:2px; font-size:10px; line-height:1;}
+  .cell.unlock{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold) inset;}
+  .cell.locked{opacity:.72;}
+  .cell.st-solid{background:#fbfdff;}
+  .cell.st-liquid{background:#d9f1ff;}
+  .cell.st-gas{background:#f1e9ff;}
+  .cell.st-unknown{background:#f3f4f6;}
+  .cell.dim{opacity:.28; filter:grayscale(.9) saturate(.4);}
+  .cell.hot{opacity:1; filter:none; box-shadow:0 0 0 2px var(--accent,#2563eb); z-index:3;}
+  .marker{
+    grid-column:auto; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    font-size:9.5px; font-weight:800; color:#8b5cf6; background:#f3e8ff; border:1.5px dashed #c4b5fd;
+    border-radius:11px; text-align:center; line-height:1.2;
+  }
+  .rowlabel{
+    grid-column:1 / -1; display:flex; align-items:center; justify-content:center; gap:6px;
+    font-size:13px; font-weight:800; color:#6d28d9; letter-spacing:1px;
+  }
+
+  /* ===== 弹窗 ===== */
+  .overlay{
+    position:fixed; inset:0; z-index:100; display:none; align-items:flex-start; justify-content:center;
+    background:rgba(15,23,42,.5); padding:20px 12px; overflow-y:auto;
+  }
+  .overlay.show{display:flex;}
+  .modal{
+    width:100%; max-width:700px; background:#fff; border-radius:24px; padding:18px;
+    box-shadow:0 24px 60px rgba(15,23,42,.35); position:relative; animation:pop .25s ease;
+  }
+  @keyframes pop{from{transform:scale(.92); opacity:0;} to{transform:scale(1); opacity:1;}}
+  .m-close{
+    position:absolute; top:12px; right:12px; width:38px; height:38px; border-radius:50%;
+    border:0; background:#f1f5f9; color:#475569; font-size:18px; font-weight:800; cursor:pointer;
+  }
+  .m-nav{display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:14px;}
+  .m-nav button{
+    border:0; border-radius:12px; padding:10px 14px; font-size:13px; font-weight:800; cursor:pointer;
+    background:#eef2ff; color:#4f46e5; box-shadow:0 2px 8px rgba(15,23,42,.08);
+  }
+  .m-nav button:active{transform:scale(.96);}
+  .idcard{display:flex; gap:14px; align-items:center; flex-wrap:wrap; padding-right:40px;}
+  .big-sym{
+    flex:none; width:96px; height:96px; border-radius:22px; display:flex; align-items:center; justify-content:center;
+    font-size:44px; font-weight:900; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.15);
+  }
+  .idinfo{flex:1; min-width:200px;}
+  .idinfo .nm{font-size:24px; font-weight:900; line-height:1.2;}
+  .idinfo .py{color:#94a3b8; font-size:14px; margin:2px 0;}
+  .idinfo .en{color:#64748b; font-size:14px; font-style:italic;}
+  .idinfo .meta{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;}
+  .tag{
+    font-size:12px; font-weight:800; border-radius:999px; padding:4px 10px; background:#f1f5f9; color:#475569;
+  }
+  .speak-btn{
+    border:0; cursor:pointer; border-radius:999px; padding:8px 14px; font-size:13px; font-weight:800;
+    background:#10b981; color:#fff; box-shadow:0 3px 10px rgba(16,185,129,.35);
+  }
+  .speak-btn.speaking{background:#f59e0b;}
+  .m-section{
+    margin-top:16px; background:#f8fafc; border:1px solid var(--line); border-radius:18px; padding:14px;
+  }
+  .m-section h3{margin:0 0 10px; font-size:16px; display:flex; align-items:center; gap:6px;}
+  .bohr-box{display:flex; gap:12px; align-items:center; flex-wrap:wrap;}
+  .bohr-box svg{flex:none;}
+  .shell-chips{flex:1; min-width:180px; display:flex; flex-direction:column; gap:6px;}
+  .shell-chips .sc{font-size:13px; font-weight:700; color:#475569;}
+  .kid-sentence{
+    margin-top:10px; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:12px; padding:10px 12px;
+    font-size:14px; line-height:1.7; color:#065f46;
+  }
+  .props{display:flex; flex-wrap:wrap; gap:10px;}
+  .prop{
+    flex:1; min-width:120px; background:#fff; border:1px solid var(--line); border-radius:14px; padding:10px 12px; text-align:center;
+  }
+  .prop .k{font-size:12px; color:var(--sub); font-weight:700;}
+  .prop .v{font-size:20px; font-weight:900; margin-top:2px;}
+  .scale-wrap{margin-top:12px;}
+  .scale-label{font-size:12px; color:var(--sub); font-weight:700; margin-bottom:6px;}
+  .scale{position:relative; height:26px; background:#e2e8f0; border-radius:999px; overflow:hidden;}
+  .scale .band{position:absolute; top:0; bottom:0;}
+  .scale .mark{position:absolute; top:-4px; bottom:-4px; width:3px; background:#334155; border-radius:2px;}
+  .scale .mark b{position:absolute; top:100%; left:50%; transform:translateX(-50%); font-size:10px; color:#334155; white-space:nowrap; margin-top:3px;}
+  .scale-legend{display:flex; gap:12px; flex-wrap:wrap; margin-top:20px; font-size:12px; color:var(--sub); font-weight:700;}
+  .persona{display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px;}
+  .persona .p-badge{
+    border-radius:999px; padding:8px 14px; font-size:14px; font-weight:900; color:#fff;
+    background:linear-gradient(100deg,#f472b6,#a855f7);
+  }
+  .persona .p-desc{flex:1; min-width:220px; font-size:14px; line-height:1.7; color:#475569;}
+  .theater{border-radius:14px; overflow:hidden; border:1px solid var(--line);}
+  .stage{height:120px; display:flex; align-items:center; justify-content:center; gap:10px; font-size:34px; position:relative;}
+  .stage .t-reac{animation:bob 2s ease-in-out infinite;}
+  .stage .t-prod{animation:pulse 1.6s ease-in-out infinite;}
+  .particles{position:absolute; inset:0; pointer-events:none;}
+  .particles span{position:absolute; bottom:8px; left:50%; width:8px; height:8px; border-radius:50%; opacity:0;}
+  .t-body{padding:10px 12px; background:#fff;}
+  .t-body .t-title{font-weight:900; font-size:14px; color:#334155;}
+  .t-body .t-desc{font-size:13.5px; color:#64748b; line-height:1.7; margin-top:4px;}
+  .stage-flame{background:linear-gradient(180deg,#fef3c7,#fdba74);}
+  .stage-boom{background:linear-gradient(180deg,#fee2e2,#fda4af);}
+  .stage-balloon{background:linear-gradient(180deg,#e0f2fe,#bae6fd);}
+  .stage-glow{background:linear-gradient(180deg,#ede9fe,#c4b5fd);}
+  .stage-bubble{background:linear-gradient(180deg,#dbeafe,#93c5fd);}
+  .stage-battery{background:linear-gradient(180deg,#dcfce7,#86efac);}
+  .stage-chip{background:linear-gradient(180deg,#e2e8f0,#cbd5e1);}
+  .stage-freeze{background:linear-gradient(180deg,#ecfeff,#a5f3fc);}
+  .stage-spark{background:linear-gradient(180deg,#fef9c3,#fde047);}
+  .stage-grow{background:linear-gradient(180deg,#dcfce7,#4ade80);}
+  .stage-float{background:linear-gradient(180deg,#f0fdf4,#bbf7d0);}
+  @keyframes bob{0%,100%{transform:translateY(0);} 50%{transform:translateY(-8px);}}
+  @keyframes pulse{0%,100%{transform:scale(1);} 50%{transform:scale(1.25);}}
+  @keyframes rise{0%{transform:translateY(0) scale(1); opacity:0;} 15%{opacity:1;} 100%{transform:translateY(-96px) scale(.4); opacity:0;}}
+  .life-list{display:flex; flex-wrap:wrap; gap:10px;}
+  .life-card{flex:1; min-width:150px; background:#fff; border:1px solid var(--line); border-radius:14px; padding:10px; text-align:center;}
+  .life-card .e{font-size:26px;}
+  .life-card .t{font-size:13px; font-weight:800; color:#334155; margin-top:4px;}
+  .fun{margin-top:12px; background:#fffbeb; border:1px solid #fde68a; border-radius:14px; padding:12px; font-size:14px; line-height:1.7; color:#92400e;}
+  .fun b{color:#b45309;}
+
+  /* ===== 挑战面板 ===== */
+  .ch-tabs{display:flex; gap:8px; margin-bottom:14px;}
+  .ch-tabs button{
+    flex:1; border:0; border-radius:12px; padding:10px; font-size:14px; font-weight:800; cursor:pointer;
+    background:#f1f5f9; color:#475569;
+  }
+  .ch-tabs button.on{background:#4f46e5; color:#fff;}
+  .puzzle-grid{display:grid; grid-template-columns:repeat(5,1fr); gap:8px; max-width:520px; margin:0 auto;}
+  .p-cell{
+    aspect-ratio:1; border-radius:12px; border:1.5px solid var(--line); background:#fff;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; cursor:pointer;
+  }
+  .p-cell .ps{font-size:18px;}
+  .p-cell .pn{font-size:10px; color:#94a3b8;}
+  .p-cell.blank{border:2px dashed #94a3b8; background:#f8fafc; color:#cbd5e1;}
+  .p-cell.blank.pick{box-shadow:0 0 0 3px #4f46e5; border-color:#4f46e5;}
+  .p-cell.filled{background:#ecfdf5; border-color:#34d399;}
+  .bank{display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin:16px 0;}
+  .bank .chip2{
+    width:56px; height:56px; border-radius:14px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    font-size:20px; font-weight:900; cursor:pointer; background:linear-gradient(160deg,#fff,#eef2ff);
+    border:2px solid #c7d2fe; box-shadow:0 3px 8px rgba(15,23,42,.1);
+  }
+  .bank .chip2.used{opacity:.25; pointer-events:none;}
+  .bank .chip2.picked{box-shadow:0 0 0 3px #4f46e5; border-color:#4f46e5;}
+  .bank .chip2 .pn{font-size:9px; color:#94a3b8;}
+  .ch-actions{display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:14px;}
+  .ch-actions button{
+    border:0; border-radius:12px; padding:10px 16px; font-size:14px; font-weight:800; cursor:pointer;
+    background:#4f46e5; color:#fff;
+  }
+  .ch-actions button.alt{background:#f1f5f9; color:#475569;}
+  .msg{text-align:center; font-size:15px; font-weight:800; min-height:24px; margin-top:10px;}
+  .msg.ok{color:#059669;} .msg.no{color:#dc2626;}
+
+  /* 猜猜我是谁 悬浮条 */
+  .quizbar{
+    position:fixed; left:50%; transform:translateX(-50%); bottom:14px; z-index:80; width:min(620px, 94vw);
+    background:#fff; border:2px solid #a5b4fc; border-radius:20px; padding:14px; box-shadow:0 18px 44px rgba(15,23,42,.3);
+  }
+  .quizbar h3{margin:0 0 6px; font-size:16px; color:#4338ca;}
+  .quiz-clues{display:flex; flex-direction:column; gap:5px; margin-bottom:10px;}
+  .quiz-clues .qc{font-size:14px; color:#334155; background:#eef2ff; border-radius:10px; padding:7px 10px;}
+  .quiz-clues .qc b{color:#4f46e5;}
+  .quizbar .q-actions{display:flex; gap:8px;}
+  .quizbar .q-actions button{
+    flex:1; border:0; border-radius:10px; padding:9px; font-size:13px; font-weight:800; cursor:pointer;
+  }
+  .q-actions .q-new{background:#4f46e5; color:#fff;}
+  .q-actions .q-quit{background:#f1f5f9; color:#475569;}
+
+  .hint-toast{
+    position:fixed; left:50%; transform:translateX(-50%); bottom:90px; z-index:90;
+    background:#111827; color:#fff; padding:10px 18px; border-radius:999px; font-size:14px; font-weight:700;
+    opacity:0; transition:opacity .2s ease; pointer-events:none;
+  }
+  .hint-toast.show{opacity:1;}
+
+  @media (max-width:560px){
+    #grid{min-width:1096px;}
+    .big-sym{width:76px; height:76px; font-size:34px;}
+    .modal{padding:14px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>元素王国 <span class="em">大冒险</span> 🧪</h1>
+    <p>点亮前 20 颗元素星星，认识它们的脾气、看看它们住在哪一层轨道、猜猜它们在生活里藏在哪里！</p>
+  </div>
+
+  <div class="toolbar" id="toolbar">
+    <div class="tb-row">
+      <span class="tb-label">👨‍🔬 元素家族聚光灯：</span>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="tb-row" style="margin-top:10px;">
+      <div class="slider-row">
+        <span class="tb-label">🌡️ 环境温度：</span>
+        <input type="range" id="tempSlider" min="-260" max="4000" value="25" step="1">
+        <span class="temp-read">现在 <b id="tempVal">25℃</b>（常温）</span>
+      </div>
+      <button class="game-btn" id="gameBtn">🎮 小小科学家挑战</button>
+    </div>
+  </div>
+
+  <div id="gridWrap">
+    <div id="grid"></div>
+  </div>
+</div>
+
+<!-- 详情弹窗 -->
+<div class="overlay" id="overlay">
+  <div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+</div>
+
+<!-- 挑战面板 -->
+<div class="overlay" id="chOverlay">
+  <div class="modal" id="chModal">
+    <button class="m-close" id="chClose">✕</button>
+    <h2 style="margin:0 0 4px;">🎮 小小科学家挑战</h2>
+    <p style="margin:0 0 8px; color:var(--sub); font-size:13.5px;">动动小脑袋，把元素朋友都找出来吧！</p>
+    <div class="ch-tabs">
+      <button id="tabPuzzle" class="on">🧩 周期表拼图</button>
+      <button id="tabQuiz">🔍 猜猜我是谁</button>
+    </div>
+    <div id="chBody"></div>
+  </div>
+</div>
+
+<!-- 猜猜我是谁 悬浮提示 -->
+<div class="quizbar" id="quizbar" style="display:none;">
+  <h3>🔍 猜猜我是谁？</h3>
+  <div class="quiz-clues" id="quizClues"></div>
+  <div class="q-actions">
+    <button class="q-new" id="quizNew">🔀 换一个</button>
+    <button class="q-quit" id="quizQuit">✕ 退出</button>
+  </div>
+</div>
+<div class="hint-toast" id="hintToast"></div>
+
+<script>
+"use strict";
+
+/* =====================================================================
+   数据：118 号元素
+   字段顺序：[n, 符号, 中文, 拼音, 英文, 质量数, 原子量显示, 分类, 电子层, 熔点℃, 沸点℃, 常温状态, 周期, 族, 图标]
+   ===================================================================== */
+const RAW = [
+[1,"H","氢","qīng","Hydrogen",1,"1.008","nonmetal",[1],-259.16,-252.87,"gas",1,1,"🚀"],
+[2,"He","氦","hài","Helium",4,"4.003","noble",[2],-272.2,-268.93,"gas",1,18,"🎈"],
+[3,"Li","锂","lǐ","Lithium",7,"6.94","alkali",[2,1],180.5,1342,"solid",2,1,"🔋"],
+[4,"Be","铍","pí","Beryllium",9,"9.012","alkaline",[2,2],1287,2470,"solid",2,2,"💎"],
+[5,"B","硼","péng","Boron",11,"10.81","metalloid",[2,3],2076,3927,"solid",2,13,"🧼"],
+[6,"C","碳","tàn","Carbon",12,"12.01","nonmetal",[2,4],3550,4827,"solid",2,14,"✏️"],
+[7,"N","氮","dàn","Nitrogen",14,"14.01","nonmetal",[2,5],-210.1,-195.79,"gas",2,15,"🌱"],
+[8,"O","氧","yǎng","Oxygen",16,"16.00","nonmetal",[2,6],-218.79,-182.96,"gas",2,16,"🌿"],
+[9,"F","氟","fú","Fluorine",19,"19.00","halogen",[2,7],-219.62,-188.12,"gas",2,17,"🦷"],
+[10,"Ne","氖","nǎi","Neon",20,"20.18","noble",[2,8],-248.59,-246.08,"gas",2,18,"🌈"],
+[11,"Na","钠","nà","Sodium",23,"22.99","alkali",[2,8,1],97.79,883,"solid",3,1,"🧂"],
+[12,"Mg","镁","měi","Magnesium",24,"24.31","alkaline",[2,8,2],650,1090,"solid",3,2,"🎆"],
+[13,"Al","铝","lǚ","Aluminium",27,"26.98","post",[2,8,3],660.32,2470,"solid",3,13,"🥫"],
+[14,"Si","硅","guī","Silicon",28,"28.09","metalloid",[2,8,4],1414,3265,"solid",3,14,"💻"],
+[15,"P","磷","lín","Phosphorus",31,"30.97","nonmetal",[2,8,5],44.15,280.5,"solid",3,15,"🔥"],
+[16,"S","硫","liú","Sulfur",32,"32.06","nonmetal",[2,8,6],115.21,444.6,"solid",3,16,"🌋"],
+[17,"Cl","氯","lǜ","Chlorine",35,"35.45","halogen",[2,8,7],-101.5,-34.04,"gas",3,17,"🏊"],
+[18,"Ar","氩","yà","Argon",40,"39.95","noble",[2,8,8],-189.35,-185.85,"gas",3,18,"💡"],
+[19,"K","钾","jiǎ","Potassium",39,"39.10","alkali",[2,8,8,1],63.5,759,"solid",4,1,"🍌"],
+[20,"Ca","钙","gài","Calcium",40,"40.08","alkaline",[2,8,8,2],842,1484,"solid",4,2,"🦴"],
+[21,"Sc","钪","kàng","Scandium",45,"44.96","transition",[2,8,9,2],1541,2836,"solid",4,3,"✈️"],
+[22,"Ti","钛","tài","Titanium",48,"47.87","transition",[2,8,10,2],1668,3287,"solid",4,4,"🚀"],
+[23,"V","钒","fán","Vanadium",51,"50.94","transition",[2,8,11,2],1910,3407,"solid",4,5,"🔧"],
+[24,"Cr","铬","gè","Chromium",52,"52.00","transition",[2,8,13,1],1907,2671,"solid",4,6,"✨"],
+[25,"Mn","锰","měng","Manganese",55,"54.94","transition",[2,8,13,2],1246,2061,"solid",4,7,"🔋"],
+[26,"Fe","铁","tiě","Iron",56,"55.85","transition",[2,8,14,2],1538,2861,"solid",4,8,"🧲"],
+[27,"Co","钴","gǔ","Cobalt",59,"58.93","transition",[2,8,15,2],1495,2927,"solid",4,9,"🎨"],
+[28,"Ni","镍","niè","Nickel",59,"58.69","transition",[2,8,16,2],1455,2913,"solid",4,10,"🪙"],
+[29,"Cu","铜","tóng","Copper",64,"63.55","transition",[2,8,18,1],1084.62,2562,"solid",4,11,"🔌"],
+[30,"Zn","锌","xīn","Zinc",65,"65.38","transition",[2,8,18,2],419.53,907,"solid",4,12,"🛡️"],
+[31,"Ga","镓","jiā","Gallium",70,"69.72","post",[2,8,18,3],29.76,2204,"solid",4,13,"🌡️"],
+[32,"Ge","锗","zhě","Germanium",73,"72.63","metalloid",[2,8,18,4],938.25,2833,"solid",4,14,"🔭"],
+[33,"As","砷","shēn","Arsenic",75,"74.92","metalloid",[2,8,18,5],817,615,"solid",4,15,"⚠️"],
+[34,"Se","硒","xī","Selenium",79,"78.97","nonmetal",[2,8,18,6],221,685,"solid",4,16,"🧬"],
+[35,"Br","溴","xiù","Bromine",80,"79.90","halogen",[2,8,18,7],-7.3,59,"liquid",4,17,"📷"],
+[36,"Kr","氪","kè","Krypton",84,"83.80","noble",[2,8,18,8],-157.37,-153.42,"gas",4,18,"💡"],
+[37,"Rb","铷","rú","Rubidium",85,"85.47","alkali",[2,8,18,8,1],39.3,688,"solid",5,1,"🎆"],
+[38,"Sr","锶","sī","Strontium",88,"87.62","alkaline",[2,8,18,8,2],777,1377,"solid",5,2,"🎆"],
+[39,"Y","钇","yǐ","Yttrium",89,"88.91","transition",[2,8,18,9,2],1526,2930,"solid",5,3,"📺"],
+[40,"Zr","锆","gào","Zirconium",91,"91.22","transition",[2,8,18,10,2],1855,4409,"solid",5,4,"💎"],
+[41,"Nb","铌","ní","Niobium",93,"92.91","transition",[2,8,18,12,1],2477,4744,"solid",5,5,"🔬"],
+[42,"Mo","钼","mù","Molybdenum",96,"95.95","transition",[2,8,18,13,1],2623,4639,"solid",5,6,"🔩"],
+[43,"Tc","锝","dé","Technetium",98,"[98]","transition",[2,8,18,13,2],2157,4265,"solid",5,7,"🏥"],
+[44,"Ru","钌","liǎo","Ruthenium",101,"101.07","transition",[2,8,18,15,1],2334,4150,"solid",5,8,"🖊️"],
+[45,"Rh","铑","lǎo","Rhodium",103,"102.91","transition",[2,8,18,16,1],1964,3695,"solid",5,9,"🚗"],
+[46,"Pd","钯","bǎ","Palladium",106,"106.42","transition",[2,8,18,18],1554.9,2963,"solid",5,10,"🚗"],
+[47,"Ag","银","yín","Silver",108,"107.87","transition",[2,8,18,18,1],961.78,2162,"solid",5,11,"🥈"],
+[48,"Cd","镉","gé","Cadmium",112,"112.41","transition",[2,8,18,18,2],321.07,767,"solid",5,12,"🔋"],
+[49,"In","铟","yīn","Indium",115,"114.82","post",[2,8,18,18,3],156.6,2072,"solid",5,13,"📱"],
+[50,"Sn","锡","xī","Tin",119,"118.71","post",[2,8,18,18,4],231.93,2602,"solid",5,14,"🥫"],
+[51,"Sb","锑","tī","Antimony",122,"121.76","metalloid",[2,8,18,18,5],630.63,1587,"solid",5,15,"🔥"],
+[52,"Te","碲","dì","Tellurium",128,"127.60","metalloid",[2,8,18,18,6],449.51,988,"solid",5,16,"💿"],
+[53,"I","碘","diǎn","Iodine",127,"126.90","halogen",[2,8,18,18,7],113.7,184.3,"solid",5,17,"🧂"],
+[54,"Xe","氙","xiān","Xenon",131,"131.29","noble",[2,8,18,18,8],-111.75,-108.09,"gas",5,18,"💡"],
+[55,"Cs","铯","sè","Caesium",133,"132.91","alkali",[2,8,18,18,8,1],28.44,671,"solid",6,1,"⏰"],
+[56,"Ba","钡","bèi","Barium",137,"137.33","alkaline",[2,8,18,18,8,2],727,1897,"solid",6,2,"🎇"],
+[57,"La","镧","lán","Lanthanum",139,"138.91","lan",[2,8,18,18,9,2],920,3464,"solid",6,3,"🔋"],
+[58,"Ce","铈","shì","Cerium",140,"140.12","lan",[2,8,18,19,9,2],795,3443,"solid",6,3,"🔥"],
+[59,"Pr","镨","pǔ","Praseodymium",141,"140.91","lan",[2,8,18,21,8,2],935,3130,"solid",6,3,"🔦"],
+[60,"Nd","钕","nǚ","Neodymium",144,"144.24","lan",[2,8,18,22,8,2],1024,3074,"solid",6,3,"🧲"],
+[61,"Pm","钷","pǒ","Promethium",145,"[145]","lan",[2,8,18,23,8,2],1042,3000,"solid",6,3,"🚦"],
+[62,"Sm","钐","shān","Samarium",150,"150.36","lan",[2,8,18,24,8,2],1072,1900,"solid",6,3,"🧲"],
+[63,"Eu","铕","yǒu","Europium",152,"151.96","lan",[2,8,18,25,8,2],826,1529,"solid",6,3,"📺"],
+[64,"Gd","钆","gá","Gadolinium",157,"157.25","lan",[2,8,18,25,9,2],1312,3000,"solid",6,3,"🏥"],
+[65,"Tb","铽","tè","Terbium",159,"158.93","lan",[2,8,18,27,8,2],1356,3123,"solid",6,3,"🖥️"],
+[66,"Dy","镝","dī","Dysprosium",163,"162.50","lan",[2,8,18,28,8,2],1407,2562,"solid",6,3,"🧲"],
+[67,"Ho","钬","huǒ","Holmium",165,"164.93","lan",[2,8,18,29,8,2],1461,2600,"solid",6,3,"🧲"],
+[68,"Er","铒","ěr","Erbium",167,"167.26","lan",[2,8,18,30,8,2],1529,2868,"solid",6,3,"💡"],
+[69,"Tm","铥","diū","Thulium",169,"168.93","lan",[2,8,18,31,8,2],1545,1950,"solid",6,3,"🏥"],
+[70,"Yb","镱","yì","Ytterbium",173,"173.05","lan",[2,8,18,32,8,2],824,1196,"solid",6,3,"🔬"],
+[71,"Lu","镥","lǔ","Lutetium",175,"174.97","lan",[2,8,18,32,9,2],1652,3402,"solid",6,3,"🔬"],
+[72,"Hf","铪","hā","Hafnium",178,"178.49","transition",[2,8,18,32,10,2],2233,4603,"solid",6,4,"💻"],
+[73,"Ta","钽","tǎn","Tantalum",181,"180.95","transition",[2,8,18,32,11,2],3017,5458,"solid",6,5,"📱"],
+[74,"W","钨","wū","Tungsten",184,"183.84","transition",[2,8,18,32,12,2],3422,5555,"solid",6,6,"💡"],
+[75,"Re","铼","lái","Rhenium",186,"186.21","transition",[2,8,18,32,13,2],3186,5596,"solid",6,7,"✈️"],
+[76,"Os","锇","é","Osmium",190,"190.23","transition",[2,8,18,32,14,2],3033,5012,"solid",6,8,"🖊️"],
+[77,"Ir","铱","yī","Iridium",192,"192.22","transition",[2,8,18,32,15,2],2446,4130,"solid",6,9,"🖊️"],
+[78,"Pt","铂","bó","Platinum",195,"195.08","transition",[2,8,18,32,17,1],1768.3,3825,"solid",6,10,"💍"],
+[79,"Au","金","jīn","Gold",197,"196.97","transition",[2,8,18,32,18,1],1064.18,2856,"solid",6,11,"👑"],
+[80,"Hg","汞","gǒng","Mercury",201,"200.59","transition",[2,8,18,32,18,2],-38.83,356.73,"liquid",6,12,"🌡️"],
+[81,"Tl","铊","tā","Thallium",204,"204.38","post",[2,8,18,32,18,3],304,1473,"solid",6,13,"⚠️"],
+[82,"Pb","铅","qiān","Lead",207,"207.2","post",[2,8,18,32,18,4],327.46,1749,"solid",6,14,"🔋"],
+[83,"Bi","铋","bì","Bismuth",209,"208.98","post",[2,8,18,32,18,5],271.5,1564,"solid",6,15,"💊"],
+[84,"Po","钋","pō","Polonium",209,"[209]","post",[2,8,18,32,18,6],254,962,"solid",6,16,"⚛️"],
+[85,"At","砹","ài","Astatine",210,"[210]","halogen",[2,8,18,32,18,7],302,337,"solid",6,17,"⚛️"],
+[86,"Rn","氡","dōng","Radon",222,"[222]","noble",[2,8,18,32,18,8],-71,-61.7,"gas",6,18,"⚛️"],
+[87,"Fr","钫","fāng","Francium",223,"[223]","alkali",[2,8,18,32,18,8,1],27,677,"solid",7,1,"⚛️"],
+[88,"Ra","镭","léi","Radium",226,"[226]","alkaline",[2,8,18,32,18,8,2],700,1737,"solid",7,2,"⚛️"],
+[89,"Ac","锕","ā","Actinium",227,"[227]","act",[2,8,18,32,18,9,2],1050,3200,"solid",7,3,"⚛️"],
+[90,"Th","钍","tǔ","Thorium",232,"232.04","act",[2,8,18,32,18,10,2],1750,4820,"solid",7,3,"⚛️"],
+[91,"Pa","镤","pú","Protactinium",231,"231.04","act",[2,8,18,32,20,9,2],1572,4027,"solid",7,3,"⚛️"],
+[92,"U","铀","yóu","Uranium",238,"238.03","act",[2,8,18,32,21,9,2],1132.2,4131,"solid",7,3,"⚛️"],
+[93,"Np","镎","ná","Neptunium",237,"[237]","act",[2,8,18,32,22,9,2],640,3900,"solid",7,3,"⚛️"],
+[94,"Pu","钚","bù","Plutonium",244,"[244]","act",[2,8,18,32,24,8,2],639.4,3230,"solid",7,3,"⚛️"],
+[95,"Am","镅","méi","Americium",243,"[243]","act",[2,8,18,32,25,8,2],1176,2607,"solid",7,3,"🚨"],
+[96,"Cm","锔","jú","Curium",247,"[247]","act",[2,8,18,32,25,9,2],1340,3110,"solid",7,3,"⚛️"],
+[97,"Bk","锫","péi","Berkelium",247,"[247]","act",[2,8,18,32,27,8,2],986,2627,"solid",7,3,"⚛️"],
+[98,"Cf","锎","kāi","Californium",251,"[251]","act",[2,8,18,32,28,8,2],900,1470,"solid",7,3,"⚛️"],
+[99,"Es","锿","āi","Einsteinium",252,"[252]","act",[2,8,18,32,29,8,2],860,996,"solid",7,3,"⚛️"],
+[100,"Fm","镄","fèi","Fermium",257,"[257]","act",[2,8,18,32,30,8,2],1527,null,"solid",7,3,"⚛️"],
+[101,"Md","钔","mén","Mendelevium",258,"[258]","act",[2,8,18,32,31,8,2],827,null,"solid",7,3,"⚛️"],
+[102,"No","锘","nuò","Nobelium",259,"[259]","act",[2,8,18,32,32,8,2],827,null,"solid",7,3,"⚛️"],
+[103,"Lr","铹","láo","Lawrencium",266,"[266]","act",[2,8,18,32,32,8,3],1627,null,"solid",7,3,"⚛️"],
+[104,"Rf","𬬻","lú","Rutherfordium",267,"[267]","transition",[2,8,18,32,32,10,2],null,null,"unknown",7,4,"🧪"],
+[105,"Db","𬭊","dù","Dubnium",268,"[268]","transition",[2,8,18,32,32,11,2],null,null,"unknown",7,5,"🧪"],
+[106,"Sg","𬭳","xǐ","Seaborgium",269,"[269]","transition",[2,8,18,32,32,12,2],null,null,"unknown",7,6,"🧪"],
+[107,"Bh","𬭛","bō","Bohrium",270,"[270]","transition",[2,8,18,32,32,13,2],null,null,"unknown",7,7,"🧪"],
+[108,"Hs","𬭶","hēi","Hassium",277,"[277]","transition",[2,8,18,32,32,14,2],null,null,"unknown",7,8,"🧪"],
+[109,"Mt","鿏","mài","Meitnerium",278,"[278]","transition",[2,8,18,32,32,15,2],null,null,"unknown",7,9,"🧪"],
+[110,"Ds","𫟼","dá","Darmstadtium",281,"[281]","transition",[2,8,18,32,32,16,2],null,null,"unknown",7,10,"🧪"],
+[111,"Rg","𬬭","lún","Roentgenium",282,"[282]","transition",[2,8,18,32,32,17,2],null,null,"unknown",7,11,"🧪"],
+[112,"Cn","鿔","gē","Copernicium",285,"[285]","transition",[2,8,18,32,32,18,2],null,null,"unknown",7,12,"🧪"],
+[113,"Nh","鿭","nǐ","Nihonium",286,"[286]","post",[2,8,18,32,32,18,3],null,null,"unknown",7,13,"🧪"],
+[114,"Fl","𫓧","fū","Flerovium",289,"[289]","post",[2,8,18,32,32,18,4],null,null,"unknown",7,14,"🧪"],
+[115,"Mc","镆","mò","Moscovium",290,"[290]","post",[2,8,18,32,32,18,5],null,null,"unknown",7,15,"🧪"],
+[116,"Lv","𫟷","lì","Livermorium",293,"[293]","post",[2,8,18,32,32,18,6],null,null,"unknown",7,16,"🧪"],
+[117,"Ts","鿬","tián","Tennessine",294,"[294]","halogen",[2,8,18,32,32,18,7],null,null,"unknown",7,17,"🧪"],
+[118,"Og","鿫","ào","Oganesson",294,"[294]","noble",[2,8,18,32,32,18,8],null,null,"unknown",7,18,"🧪"]
+];
+
+const CAT = {
+  alkali:     {cn:"碱金属",   bg:"#ffe0ea", accent:"#e63946", emoji:"⚡"},
+  alkaline:   {cn:"碱土金属", bg:"#fff3d6", accent:"#fb8500", emoji:"🔥"},
+  transition: {cn:"过渡金属", bg:"#d8f3ff", accent:"#219ebc", emoji:"🔩"},
+  post:       {cn:"贫金属",   bg:"#e0f7e0", accent:"#3f9142", emoji:"🥫"},
+  metalloid:  {cn:"类金属",   bg:"#f0f7cf", accent:"#7a9e1f", emoji:"💎"},
+  nonmetal:   {cn:"非金属",   bg:"#d7f5d7", accent:"#2d9e2d", emoji:"🌿"},
+  halogen:    {cn:"卤素",     bg:"#d0f4fb", accent:"#00a6c0", emoji:"🧪"},
+  noble:      {cn:"稀有气体", bg:"#e9e0ff", accent:"#7b2cbf", emoji:"🎈"},
+  lan:        {cn:"镧系元素", bg:"#ffe0ef", accent:"#d81b60", emoji:"🌸"},
+  act:        {cn:"锕系元素", bg:"#ffd9d9", accent:"#c1121f", emoji:"☢️"}
+};
+
+const GROUP_NAME = {
+  1:"第1族·碱金属", 2:"第2族·碱土金属", 3:"第3族", 4:"第4族", 5:"第5族", 6:"第6族",
+  7:"第7族", 8:"第8族", 9:"第9族", 10:"第10族", 11:"第11族", 12:"第12族",
+  13:"第13族·硼族", 14:"第14族·碳族", 15:"第15族·氮族", 16:"第16族·氧族",
+  17:"第17族·卤素", 18:"第18族·稀有气体"
+};
+
+const ELEMENTS = RAW.map(r => ({
+  n:r[0], s:r[1], cn:r[2], py:r[3], en:r[4], massNo:r[5], mass:r[6], cat:r[7],
+  sh:r[8], mp:r[9], bp:r[10], st:r[11], per:r[12], grp:r[13], emoji:r[14]
+}));
+
+/* =====================================================================
+   前 20 号元素 · 深度定制内容
+   ===================================================================== */
+const RICH = {
+  H:{ personality:"宇宙里最早诞生的小不点，最爱交朋友，几乎跟谁都玩得来。", tag:"活泼小先锋",
+      life:[{e:"🚀",t:"火箭燃料"},{e:"💧",t:"水的一部分"},{e:"☀️",t:"太阳能量"}],
+      fun:"宇宙里最多的元素就是氢！太阳每秒钟都在把氢变成氦，发出光和热。",
+      kid:"氢是最小的原子，只有 1 个电子住在第 1 层，轻得可以当火箭的燃料飞上天！",
+      exp:{type:"flame", emoji:"💨", prod:"💥", title:"氢气遇火爆鸣", desc:"把氢气和空气装进小瓶子里，用火柴一点——「砰！」的一声响，这就是氢气的爆鸣实验。"},
+      clues:["我是宇宙里最多的元素，也是最轻的一个。","太阳每天都在燃烧我，发出光和热。","我和氧手拉手，就变成了水。"] },
+  He:{ personality:"高冷贵族，电子住满了，谁都不爱搭理。", tag:"高冷孤僻",
+      life:[{e:"🎈",t:"气球升空"},{e:"🗣️",t:"吸氦变声"},{e:"🌡️",t:"超低温冷却"}],
+      fun:"氦是第一个「先在太阳上发现、后来才在地球上找到」的元素，靠看太阳光发现的！",
+      kid:"氦只有 1 层轨道，2 个电子刚好把它住满，所以它特别稳定，是个不爱交朋友的高冷派。",
+      exp:{type:"balloon", emoji:"🎈", prod:"⬆️", title:"氦气球飞上天", desc:"氦气比空气轻很多，装进气球里，气球就会一直往上飘，飘到云朵里去。"},
+      clues:["我是一种很轻的气体，能让气球飞上天。","我特别高冷，谁都不爱搭理。","我是先从太阳光里被发现的。"] },
+  Li:{ personality:"最轻的金属，软得像橡皮泥，反应有点害羞但很给力。", tag:"轻盈小电池",
+      life:[{e:"🔋",t:"手机电池"},{e:"🚗",t:"电动车"},{e:"💊",t:"稳定情绪"}],
+      fun:"你的手机、平板里都装着锂。它是最轻的金属，软到可以用小刀切开。",
+      kid:"锂有 2 层轨道，最外层只有 1 个电子，它很想把这颗电子送出去，所以特别适合给电池「发电」。",
+      exp:{type:"battery", emoji:"🔋", prod:"⚡", title:"锂让玩具跑起来", desc:"手机和电动玩具里的锂电池，就是靠锂离子跑来跑去，把电「存」起来再放出来。"},
+      clues:["我是最轻的金属，软得能切开。","你手机、平板里都装着我。","我的符号是 Li，排在第三位。"] },
+  Be:{ personality:"又轻又硬，像个小钢炮，但有点小脾气（有毒，别乱碰）。", tag:"硬朗航天员",
+      life:[{e:"🚀",t:"航天材料"},{e:"💎",t:"祖母绿宝石"},{e:"🔬",t:"X光窗口"}],
+      fun:"美丽的祖母绿（绿宝石）里，就藏着铍；它让宝石绿得那么好看。",
+      kid:"铍又轻又硬，最适合造飞船和望远镜；不过它有点小脾气，小朋友们看看就好，别去碰。",
+      exp:{type:"glow", emoji:"💎", prod:"✨", title:"祖母绿的秘密", desc:"祖母绿漂亮的绿色，有一部分功劳来自铍元素，它藏在宝石的晶体里闪闪发光。"},
+      clues:["我又轻又硬，用来造飞船。","美丽的祖母绿里藏着我。","我有点小脾气，不能随便碰。"] },
+  B:{ personality:"温和的中间人，既像金属又不像金属，什么都掺一脚。", tag:"温和调和派",
+      life:[{e:"🧼",t:"硼砂清洁"},{e:"🧪",t:"耐热玻璃"},{e:"🥦",t:"植物肥料"}],
+      fun:"硼砂能让玻璃更耐热，还能做「史莱姆」弹力玩具的原料哦。",
+      kid:"硼是个「中间人」，它既是非金属又能帮金属，性格特别温和，什么材料里都能帮上忙。",
+      exp:{type:"bubble", emoji:"🧼", prod:"🫧", title:"硼砂变史莱姆", desc:"硼砂加水加胶水搅一搅，就能变成又弹又黏的史莱姆，这是硼在帮忙「搭桥」。"},
+      clues:["我能让玻璃更耐热。","做史莱姆玩具会用到我。","我既像金属又不像金属，是个中间人。"] },
+  C:{ personality:"百变天王，能变成钻石也能变成铅笔芯，是生命的骨架。", tag:"百变生命之源",
+      life:[{e:"✏️",t:"铅笔芯"},{e:"💎",t:"钻石"},{e:"🧬",t:"所有生物"}],
+      fun:"你身体里每一个细胞都有碳。钻石和铅笔芯，其实是同一种元素变出来的！",
+      kid:"碳是生命的「骨架」，它既能变成最软的铅笔芯，也能变成最硬的钻石，是个百变天王。",
+      exp:{type:"flame", emoji:"🪵", prod:"🔥", title:"木炭在氧气中发白光", desc:"把烧红的木炭放进纯氧气里，它会发出耀眼的白光、越烧越旺——这就是碳在燃烧。"},
+      clues:["铅笔芯和钻石都是我变的。","所有生物的身体里都有我。","我是生命的骨架，排在第六位。"] },
+  N:{ personality:"安静的大气管理员，空气里近五分之四都是它。", tag:"安静占位王",
+      life:[{e:"🌬️",t:"空气成分"},{e:"🌱",t:"氮肥"},{e:"🍦",t:"液氮冰淇淋"}],
+      fun:"你每吸一口空气，有接近 80% 是氮气；液态氮冷到 −196℃，能瞬间把鲜花冻脆！",
+      kid:"氮安安静静地占满空气的很大一部分，它的液体特别冷，是做「会冒烟的冰淇淋」的魔法。",
+      exp:{type:"freeze", emoji:"❄️", prod:"🧊", title:"液氮瞬间冷冻", desc:"把鲜花、橡皮球放进液氮里，几秒钟就冻得又硬又脆，一敲就碎——因为液氮有 −196℃！"},
+      clues:["空气里接近五分之四都是我。","液体的我能瞬间把花冻脆。","化肥里有很多我，让植物长大。"] },
+  O:{ personality:"万能的助燃小英雄，没有它谁也活不了。", tag:"生命助燃者",
+      life:[{e:"🫁",t:"呼吸"},{e:"🔥",t:"助燃"},{e:"💧",t:"水的组成"}],
+      fun:"空气里约 21% 是氧气。火星那么红，是因为它表面的铁「生了锈」！",
+      kid:"氧气是生命的「助燃剂」，我们呼吸靠它，火烧得旺也靠它；没有氧气，谁都活不了。",
+      exp:{type:"flame", emoji:"🕯️", prod:"✨", title:"氧气让火烧得更旺", desc:"蜡烛在普通空气里安静燃烧，放进纯氧气里却会「呼」地一下发出刺眼白光。"},
+      clues:["没有我，谁都没法呼吸。","我让火越烧越旺。","空气里大约五分之一是我。"] },
+  F:{ personality:"最凶猛的抢夺者，见谁抢谁电子，几乎没人打得过它。", tag:"霸道抢电子",
+      life:[{e:"🦷",t:"牙膏防蛀"},{e:"❄️",t:"制冷剂"},{e:"🍳",t:"不粘锅涂层"}],
+      fun:"氟是最活泼的非金属，几乎能跟所有元素反应；牙膏里加一点氟，就能帮你保护牙齿。",
+      kid:"氟是「抢电子冠军」，正因为太能反应，科学家让它变成牙膏里的氟化物，来保护你的小牙齿。",
+      exp:{type:"bubble", emoji:"🦷", prod:"✨", title:"氟保护牙齿", desc:"刷牙时，氟化物会在牙齿表面形成一层保护膜，把蛀牙细菌挡在外面。"},
+      clues:["我是最凶的非金属，见谁抢谁。","牙膏里加了我来保护牙齿。","不粘锅的涂层里有我。"] },
+  Ne:{ personality:"爱发光的夜店小王子，一通上电就亮橙红色。", tag:"发光小明星",
+      life:[{e:"🌈",t:"霓虹灯"},{e:"🪧",t:"广告牌"},{e:"🔦",t:"激光"}],
+      fun:"「霓虹灯」这个名字，就来自氖（Neon）；通电后它会发出漂亮的橙红色光。",
+      kid:"氖最外层 8 个电子住满了，很稳定；但它一通上电，就会欢快地发出橙红色的光。",
+      exp:{type:"glow", emoji:"💡", prod:"🌈", title:"霓虹灯亮了", desc:"给装有氖气的玻璃管通上电，它会立刻亮起橙红色的光，这就是城市夜景里的霓虹灯。"},
+      clues:["通电后我会发出漂亮的橙红光。","霓虹灯的名字就来自我。","我是个高冷的稀有气体。"] },
+  Na:{ personality:"暴脾气，遇水就爆炸蹦跳，但和氯在一起就变成温柔的盐。", tag:"遇水暴脾气",
+      life:[{e:"🧂",t:"食盐"},{e:"🧁",t:"小苏打"},{e:"💡",t:"路灯钠灯"}],
+      fun:"钠软得可以用小刀切开，扔进水里会像小船一样游动、冒火花，特别刺激。",
+      kid:"钠有 3 层轨道，最外层只有 1 个电子，它特别想把这颗电子送出去！所以一碰水就兴奋得冒火花。",
+      exp:{type:"boom", emoji:"🧪", prod:"💥", title:"钠在水里游动", desc:"（危险，只能看视频哦）一小块钠丢进水里，会「嘶嘶」地喷出氢气、冒出火花，像小船一样游动。"},
+      clues:["我软得能用小刀切开。","把我扔进水里，我会冒火花蹦跳。","我和氯待在一起，就变成你吃的盐。"] },
+  Mg:{ personality:"燃烧时发出耀眼白光，是烟花里的小太阳。", tag:"耀眼小太阳",
+      life:[{e:"🎆",t:"烟花"},{e:"📸",t:"闪光灯"},{e:"🌿",t:"叶绿素"}],
+      fun:"植物叶绿素中间那颗「心脏」就是镁，没有镁，植物就变不绿了。",
+      kid:"镁有 3 层轨道，最外层 2 个电子；它燃烧时发出的白光，能照亮整片夜空。",
+      exp:{type:"flame", emoji:"🎇", prod:"✨", title:"镁条燃烧发白光", desc:"点燃镁条，它会发出刺眼的白光，像一颗小太阳，老式相机的闪光灯就是用它做的。"},
+      clues:["燃烧时我发出耀眼的白光。","烟花里的小太阳就是我。","植物变绿离不开我，叶绿素里有我。"] },
+  Al:{ personality:"轻巧又能干的百搭金属，到处都是它的身影。", tag:"轻巧万能工",
+      life:[{e:"🥫",t:"易拉罐"},{e:"✈️",t:"飞机"},{e:"🧻",t:"铝箔纸"}],
+      fun:"铝曾经比金子还贵，因为以前很难提炼；现在它又轻又耐用，到处都是。",
+      kid:"铝又轻又结实，易拉罐、飞机、铝箔纸都是它；它最外层 3 个电子，性格大方好合作。",
+      exp:{type:"float", emoji:"🥫", prod:"✈️", title:"铝为什么能做飞机", desc:"铝特别轻却很结实，所以飞机用它做「身子」，载着大家飞得又高又稳。"},
+      clues:["易拉罐和飞机都是用我造的。","我又轻又耐用，到处都有我。","很久以前我比金子还贵。"] },
+  Si:{ personality:"数码世界的大管家，芯片里都是它。", tag:"芯片大脑",
+      life:[{e:"💻",t:"芯片"},{e:"🪟",t:"玻璃"},{e:"🏖️",t:"沙子"}],
+      fun:"沙子的主要成分就是硅的化合物，你手机里的芯片，就是用沙子炼出来的！",
+      kid:"硅是「芯片大脑」的原料，手机、电脑里的小芯片，都是从不起眼的沙子里提炼出来的。",
+      exp:{type:"chip", emoji:"🏖️", prod:"💻", title:"沙子变芯片", desc:"工人把沙子里的硅提纯、做成晶圆，再刻上电路，就变成能让手机「思考」的芯片。"},
+      clues:["手机芯片是用我炼出来的。","沙子里主要就是我。","我是数码世界的大管家。"] },
+  P:{ personality:"夜里会发光的幽灵，火柴里藏着它。", tag:"夜光小幽灵",
+      life:[{e:"🧨",t:"火柴"},{e:"🌱",t:"化肥"},{e:"🦴",t:"骨头牙齿"}],
+      fun:"白磷在空气里会自己发出冷光（磷光）；火柴盒的侧面就涂着磷。",
+      kid:"磷能在黑暗里发出幽幽的光，像个小幽灵；你的骨头和牙齿里，也藏着不少磷。",
+      exp:{type:"spark", emoji:"🔥", prod:"💥", title:"火柴为什么能擦着", desc:"火柴盒侧面涂着磷，用力一划摩擦生热，磷先点着，再引燃火柴头——火苗就出现了。"},
+      clues:["火柴盒侧面就有我。","夜里我会发出冷冷的光。","你的骨头和牙齿里也有我。"] },
+  S:{ personality:"黄黄的火山小捣蛋，一股臭鸡蛋味。", tag:"臭鸡蛋大王",
+      life:[{e:"🧨",t:"火药"},{e:"🌋",t:"火山"},{e:"🛞",t:"轮胎橡胶"}],
+      fun:"火山口常常堆着黄色硫磺，那熟悉的臭鸡蛋味，就是硫的化合物。",
+      kid:"硫是黄色的，闻起来像臭鸡蛋；火山口那些黄黄的东西，很多就是它。",
+      exp:{type:"flame", emoji:"🌋", prod:"🔥", title:"硫磺燃烧蓝火焰", desc:"点燃硫磺，它会安静地烧出漂亮的蓝色火焰，还冒出一股呛人的气味。"},
+      clues:["我有股臭鸡蛋味。","火山口常常能看见黄色的我。","火药里也藏着我。"] },
+  Cl:{ personality:"爱干净的游泳池守卫，能杀细菌但有点呛。", tag:"游泳池守卫",
+      life:[{e:"🏊",t:"游泳池消毒"},{e:"🧂",t:"食盐"},{e:"🧺",t:"漂白剂"}],
+      fun:"游泳池那股特别的味道，其实是氯在保护你、帮你杀掉水里的细菌。",
+      kid:"氯最外层 7 个电子，还差 1 个就住满，所以特别想「抢」一个电子——这股劲头正好用来消毒杀菌。",
+      exp:{type:"bubble", emoji:"🏊", prod:"🫧", title:"氯守护游泳池", desc:"泳池水里加一点氯，它会把看不见的细菌统统消灭，让水变干净，好让大家放心游泳。"},
+      clues:["游泳池里那股味道就是我。","我帮你杀掉水里的细菌。","食盐里也有我的一半。"] },
+  Ar:{ personality:"沉稳的大灯泡保镖，保护灯丝不被烧坏。", tag:"灯泡保镖",
+      life:[{e:"💡",t:"白炽灯泡"},{e:"🔧",t:"焊接保护"},{e:"🔬",t:"惰性气体储存"}],
+      fun:"白炽灯泡里常充着氩气，防止灯丝被氧化烧断，让灯泡更耐用。",
+      kid:"氩最外层 8 个电子，稳稳当当不惹事，所以被请进灯泡里，当灯丝的「保镖」。",
+      exp:{type:"glow", emoji:"💡", prod:"✨", title:"灯泡里的保镖", desc:"灯泡里充满氩气，把空气中的氧气挡在外面，灯丝就不会被烧坏，灯泡能亮得更久。"},
+      clues:["我躲在灯泡里保护灯丝。","我是个安安静静的稀有气体。","焊接时也用我来隔离空气。"] },
+  K:{ personality:"和钠是兄弟，遇水也暴脾气，但香蕉里就藏着它。", tag:"香蕉大力士",
+      life:[{e:"🍌",t:"香蕉"},{e:"🌱",t:"钾肥"},{e:"⚡",t:"神经信号"}],
+      fun:"香蕉富含钾，吃香蕉能帮身体传递神经信号、让肌肉更有力气。",
+      kid:"钾有 4 层轨道，最外层 1 个电子；它遇水比钠还兴奋，但在香蕉里却安安静静地帮你长力气。",
+      exp:{type:"boom", emoji:"🍌", prod:"💥", title:"钾遇水更猛烈", desc:"（只能看视频哦）钾丢进水里，反应比钠还剧烈，会喷出紫色火焰、砰砰响。"},
+      clues:["香蕉里有很多我。","我和钠是兄弟，遇水也暴脾气。","我能帮你的神经传递信号。"] },
+  Ca:{ personality:"骨骼建造师，把身体盖得又硬又结实。", tag:"骨骼建造师",
+      life:[{e:"🦴",t:"骨头"},{e:"🦷",t:"牙齿"},{e:"🐚",t:"贝壳鸡蛋壳"}],
+      fun:"你身体里最多的金属元素就是钙，99% 都住在骨头和牙齿里。",
+      kid:"钙是「骨骼建筑师」，它把钙质一块块垒进骨头和牙齿，让你的身体又硬又结实。",
+      exp:{type:"grow", emoji:"🦴", prod:"💪", title:"贝壳遇酸冒泡泡", desc:"把贝壳或鸡蛋壳放进醋里，会「咕噜咕噜」冒气泡——那是里面的碳酸钙在和酸反应。"},
+      clues:["你身体里最多的金属就是我。","我让你的骨头和牙齿又硬又结实。","贝壳、鸡蛋壳里都有我。"] }
+};
+
+// 把前 20 号的深度定制内容合并进元素对象（供详情弹窗、语音、猜谜使用）
+Object.keys(RICH).forEach(function(s){
+  const el = ELEMENTS.find(function(e){ return e.s === s; });
+  if(el) el.rich = RICH[s];
+});
+
+/* =====================================================================
+   工具函数
+   ===================================================================== */
+function catInfo(cat){ return CAT[cat] || CAT.transition; }
+function stateName(st){ return {solid:"固态",liquid:"液态",gas:"气态",unknown:"未知"}[st] || st; }
+function stateEmoji(st){ return {solid:"🧊",liquid:"💧",gas:"☁️",unknown:"❓"}[st] || "❓"; }
+function groupLabel(el){
+  if(el.cat === "lan") return "第6周期 · 镧系元素";
+  if(el.cat === "act") return "第7周期 · 锕系元素";
+  return "第" + el.per + "周期 · " + (GROUP_NAME[el.grp] || "");
+}
+function fmtTemp(v){
+  if(v === null || v === undefined) return "未知";
+  const s = Math.round(v * 10) / 10;
+  return (s > 0 ? "+" : "") + s + "℃";
+}
+function stateAt(el, T){
+  if(el.bp === null || el.mp === null) return "unknown";
+  if(T >= el.bp) return "gas";
+  if(T >= el.mp) return "liquid";
+  return "solid";
+}
+function kidSentence(el){
+  if(el.rich && el.rich.kid) return el.rich.kid;
+  const sh = el.sh, layers = sh.length, last = sh[sh.length - 1];
+  let s = el.cn + "有 " + layers + " 层电子轨道，最外层有 " + last + " 个电子。";
+  if(layers === 1 && last === 2) s += " 它的最外层刚好住满，非常稳定。";
+  else if(last === 8) s += " 最外层刚好住满，它很稳定、不爱交朋友。";
+  else if(last === 1) s += " 它特别想把最外面这 1 个电子送出去！";
+  else if(last === 2) s += " 它比较愿意把最外层 2 个电子送出去。";
+  else if(last === 7) s += " 它还差 1 个电子就住满，特别想抢一个回来！";
+  else if(last === 6) s += " 它想再凑 2 个电子把最外层住满。";
+  else s += " 它最外层的电子不多也不少，性格比较温和。";
+  return s;
+}
+function elPosition(el){
+  if(el.cat === "lan") return {row:9, col:3 + (el.n - 57)};
+  if(el.cat === "act") return {row:11, col:3 + (el.n - 89)};
+  return {row:el.per, col:el.grp};
+}
+
+/* =====================================================================
+   全局状态
+   ===================================================================== */
+let curTemp = 25;
+let spotlight = null;      // 高亮的分类
+let curModal = null;       // 当前详情弹窗元素序号
+let rafId = null;          // 玻尔模型动画句柄
+let quiz = null;           // 猜猜我是谁状态
+let puzzle = null;         // 拼图状态
+
+/* =====================================================================
+   渲染：工具栏图例
+   ===================================================================== */
+function renderLegend(){
+  const box = document.getElementById("legend");
+  box.innerHTML = Object.keys(CAT).map(k => {
+    const c = CAT[k];
+    return `<span class="chip" data-cat="${k}" style="--accent:${c.accent}">
+      <span class="dot" style="background:${c.accent}"></span>${c.cn}</span>`;
+  }).join("");
+  // 更新高亮态（点击事件只在 bindEvents 里绑定一次）
+  box.querySelectorAll(".chip").forEach(ch => {
+    if(spotlight && ch.getAttribute("data-cat") === spotlight) ch.classList.add("on");
+  });
+}
+
+function applySpotlight(){
+  document.querySelectorAll("#grid .cell[data-n]").forEach(cell => {
+    const el = ELEMENTS[+cell.getAttribute("data-n") - 1];
+    if(!spotlight){ cell.classList.remove("dim","hot"); return; }
+    if(el.cat === spotlight){ cell.classList.add("hot"); cell.classList.remove("dim"); }
+    else { cell.classList.add("dim"); cell.classList.remove("hot"); }
+  });
+}
+
+/* =====================================================================
+   渲染：周期表网格
+   ===================================================================== */
+function renderGrid(){
+  const grid = document.getElementById("grid");
+  let html = "";
+  // 周期 1-7 的主表 + 镧系/锕系行
+  ELEMENTS.forEach(el => {
+    const pos = elPosition(el);
+    if(el.cat === "lan" || el.cat === "act"){
+      // 由下方独立行渲染
+    } else {
+      html += cellHTML(el, pos);
+    }
+  });
+  // 主表周期 6/7 第 3 族的占位标记
+  html += `<div class="marker" style="grid-row:6;grid-column:3;">镧系<br>57-71</div>`;
+  html += `<div class="marker" style="grid-row:7;grid-column:3;">锕系<br>89-103</div>`;
+  // 镧系行标签 + 15 个元素
+  html += `<div class="rowlabel" style="grid-row:8;">🌸 镧系元素（57–71）</div>`;
+  ELEMENTS.filter(e => e.cat === "lan").forEach(el => {
+    html += cellHTML(el, elPosition(el));
+  });
+  // 锕系行标签 + 15 个元素
+  html += `<div class="rowlabel" style="grid-row:10;">☢️ 锕系元素（89–103）</div>`;
+  ELEMENTS.filter(e => e.cat === "act").forEach(el => {
+    html += cellHTML(el, elPosition(el));
+  });
+  grid.innerHTML = html;
+  applyTempToGrid();
+  applySpotlight();
+}
+
+function cellHTML(el, pos){
+  const c = catInfo(el.cat);
+  const unlocked = el.n <= 20;
+  const cls = [
+    "cell",
+    unlocked ? "unlock" : "locked",
+    "st-" + stateAt(el, curTemp)
+  ].join(" ");
+  const star = unlocked ? `<span class="star">⭐</span>` : "";
+  return `<div class="${cls}" data-n="${el.n}" style="grid-row:${pos.row};grid-column:${pos.col};background:${c.bg};border-color:${c.accent}55;color:${c.accent}">
+    <span class="num">${el.n}</span>${star}
+    <span class="sym" style="color:${c.accent}">${el.s}</span>
+    <span class="cn">${el.cn}</span>
+    <span class="py">${el.py}</span>
+    <span class="icon">${el.emoji}</span>
+    <span class="state">${stateEmoji(stateAt(el, curTemp))}</span>
+  </div>`;
+}
+
+function applyTempToGrid(){
+  const val = document.getElementById("tempVal");
+  const desc = curTemp >= 100 ? "（好热🔥）" : curTemp <= 0 ? "（好冷❄️）" : "（常温）";
+  val.textContent = curTemp + "℃ " + desc;
+  document.querySelectorAll("#grid .cell[data-n]").forEach(cell => {
+    const el = ELEMENTS[+cell.getAttribute("data-n") - 1];
+    const st = stateAt(el, curTemp);
+    cell.classList.remove("st-solid","st-liquid","st-gas","st-unknown");
+    cell.classList.add("st-" + st);
+    const badge = cell.querySelector(".state");
+    if(badge) badge.textContent = stateEmoji(st);
+  });
+}
+
+/* =====================================================================
+   详情弹窗
+   ===================================================================== */
+function openModal(n){
+  curModal = n;
+  const el = ELEMENTS[n - 1];
+  document.getElementById("modal").innerHTML = modalHTML(el);
+  document.getElementById("overlay").classList.add("show");
+  document.body.style.overflow = "hidden";
+  startBohrAnimation();
+}
+
+function closeModal(){
+  document.getElementById("overlay").classList.remove("show");
+  document.body.style.overflow = "";
+  cancelAnimationFrame(rafId);
+  curModal = null;
+}
+
+function navModal(dir){
+  if(curModal === null) return;
+  let n = curModal + dir;
+  if(n < 1) n = 118;
+  if(n > 118) n = 1;
+  cancelAnimationFrame(rafId);
+  openModal(n);
+}
+
+function modalHTML(el){
+  const c = catInfo(el.cat);
+  const rich = el.rich || null;
+  return `
+    <button class="m-close" id="mClose">✕</button>
+    <div class="idcard">
+      <div class="big-sym" style="background:linear-gradient(150deg,${c.accent},${c.bg})">${el.s}</div>
+      <div class="idinfo">
+        <div class="nm">${el.cn} <span style="font-size:16px;color:#94a3b8;font-weight:700;">${el.s}</span></div>
+        <div class="py">${el.py} · ${el.en}</div>
+        <div class="en" style="font-style:normal;">原子序数 ${el.n} · ${groupLabel(el)}</div>
+        <div class="meta">
+          <span class="tag">${c.emoji} ${c.cn}</span>
+          <span class="tag">${stateEmoji(el.st)} 常温${stateName(el.st)}</span>
+        </div>
+        <button class="speak-btn" id="speakBtn" style="margin-top:8px;">🔊 读给我听</button>
+      </div>
+    </div>
+
+    <div class="m-section">
+      <h3>⚛️ 玻尔原子模型</h3>
+      <div class="bohr-box">
+        ${bohrSVG(el)}
+        <div class="shell-chips">
+          <div style="font-size:13px;font-weight:800;color:#475569;">电子层排布：</div>
+          ${el.sh.map((cnt,i)=>`<div class="sc">第 ${i+1} 层：<b style="color:#2563eb">${cnt}</b> 个电子</div>`).join("")}
+        </div>
+      </div>
+      <div class="kid-sentence">💡 ${kidSentence(el)}</div>
+    </div>
+
+    <div class="m-section">
+      <h3>📊 物理性质</h3>
+      <div class="props">
+        <div class="prop"><div class="k">常温状态</div><div class="v">${stateEmoji(el.st)} ${stateName(el.st)}</div></div>
+        <div class="prop"><div class="k">相对原子质量</div><div class="v" style="font-size:16px;">${el.mass}</div></div>
+        <div class="prop"><div class="k">熔点</div><div class="v" style="font-size:16px;">${fmtTemp(el.mp)}</div></div>
+        <div class="prop"><div class="k">沸点</div><div class="v" style="font-size:16px;">${fmtTemp(el.bp)}</div></div>
+      </div>
+      ${tempScaleHTML(el)}
+    </div>
+
+    <div class="m-section">
+      <h3>🧑‍🔬 化学性质 · ${rich ? "拟人化性格" : "一句话解读"}</h3>
+      ${rich ? `
+        <div class="persona">
+          <span class="p-badge">${rich.tag}</span>
+          <div class="p-desc">${rich.personality}</div>
+        </div>
+        <div class="theater">${theaterHTML(rich.exp)}</div>
+      ` : `<div class="kid-sentence" style="margin-top:0;">🧪 ${genericNote(el)}</div>`}
+    </div>
+
+    <div class="m-section">
+      <h3>🌍 生活中的它 & 趣味冷知识</h3>
+      ${rich ? `
+        <div class="life-list">
+          ${rich.life.map(l=>`<div class="life-card"><div class="e">${l.e}</div><div class="t">${l.t}</div></div>`).join("")}
+        </div>
+        <div class="fun"><b>❄️ 冷知识：</b>${rich.fun}</div>
+      ` : `
+        <div class="life-card" style="text-align:left;"><div class="t" style="line-height:1.7;font-weight:600;">${el.en}（${el.cn}）是第 ${el.n} 号元素，属于${c.cn}。它是 ${el.sh.length} 层电子的原子，相对原子质量约 ${el.mass}。${el.n} > 20 的元素大多是科学家在实验室里发现或合成的，很多带有放射性，平时不容易见到。</div></div>
+        <div class="fun"><b>❄️ 小知识：</b>${el.emoji} ${el.cn}的化学符号「${el.s}」来自它的英文名 ${el.en} 的缩写。</div>
+      `}
+    </div>
+
+    <div class="m-nav">
+      <button id="prevBtn">← 上一个</button>
+      <span style="font-size:13px;color:#94a3b8;font-weight:700;">${el.n} / 118</span>
+      <button id="nextBtn">下一个 →</button>
+    </div>
+  `;
+}
+
+function genericNote(el){
+  const sh = el.sh, last = sh[sh.length - 1];
+  if((sh.length === 1 && last === 2) || last === 8){
+    return "它的最外层电子住满了，属于比较稳定的元素，不太爱跟别人反应。";
+  }
+  if(last === 1 || last === 2) return "它最外层电子很少，倾向于把电子送出去，比较活泼（若是金属，可能遇水反应）。";
+  if(last === 7) return "它最外层差 1 个电子就住满，倾向抢电子，是很活泼的非金属。";
+  return "它的最外层电子不多也不少，化学性质比较温和。";
+}
+
+/* =====================================================================
+   玻尔模型 SVG + 动画
+   ===================================================================== */
+function bohrSVG(el){
+  const shells = el.sh;
+  const cx = 200, cy = 200;
+  const protons = el.n;
+  const neutrons = Math.max(0, el.massNo - el.n);
+  let html = `<svg viewBox="0 0 400 400" style="width:280px;height:280px;max-width:100%;">`;
+  shells.forEach((cnt, i) => {
+    const r = 32 + i * 27;
+    html += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#cbd5e1" stroke-width="2"/>`;
+  });
+  // 原子核
+  html += `<circle cx="${cx}" cy="${cy}" r="20" fill="#f97316" stroke="#c2410c" stroke-width="3"/>`;
+  html += `<text x="${cx}" y="${cy-3}" text-anchor="middle" fill="#fff" font-size="14" font-weight="800">${protons}p+</text>`;
+  html += `<text x="${cx}" y="${cy+14}" text-anchor="middle" fill="#fff" font-size="12" font-weight="700">${neutrons}n</text>`;
+  // 电子
+  shells.forEach((cnt, i) => {
+    const r = 32 + i * 27;
+    const dot = cnt > 18 ? 3.5 : (cnt > 12 ? 4.5 : 5.5);
+    let g = `<g class="shell shell-${i}">`;
+    for(let j = 0; j < cnt; j++){
+      const ang = (j / cnt) * Math.PI * 2;
+      const ex = cx + r * Math.cos(ang);
+      const ey = cy + r * Math.sin(ang);
+      g += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="${dot}" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1"/>`;
+    }
+    g += `</g>`;
+    html += g;
+  });
+  html += `</svg>`;
+  return html;
+}
+
+function startBohrAnimation(){
+  const shellEls = document.querySelectorAll("#modal .shell");
+  function frame(t){
+    shellEls.forEach((g, i) => {
+      const speed = 70 - i * 8;   // 内层转得快
+      const deg = (t / 1000) * speed;
+      g.setAttribute("transform", `rotate(${deg} 200 200)`);
+    });
+    rafId = requestAnimationFrame(frame);
+  }
+  rafId = requestAnimationFrame(frame);
+}
+
+/* =====================================================================
+   温度标尺
+   ===================================================================== */
+function tempScaleHTML(el){
+  if(el.mp === null && el.bp === null){
+    return `<div class="scale-wrap"><div class="scale-label">🌡️ 该元素的熔沸点尚未测出（预测中），无法显示标尺。</div></div>`;
+  }
+  const lo = -300;
+  const hi = Math.max(2000, (el.bp ?? el.mp) + 500);
+  const pct = v => ((v - lo) / (hi - lo) * 100).toFixed(2);
+  let marks = "";
+  const mk = (v, label, color) => {
+    if(v === null) return;
+    const p = pct(v);
+    if(p < 0 || p > 100) return;
+    marks += `<div class="mark" style="left:${p}%;background:${color};"><b>${label}</b></div>`;
+  };
+  // 三条色带：固态/液态/气态
+  const mpP = el.mp === null ? null : pct(el.mp);
+  const bpP = el.bp === null ? null : pct(el.bp);
+  let bands = "";
+  if(mpP !== null && bpP !== null){
+    bands = `<div class="band" style="left:0;width:${mpP}%;background:#bfdbfe;"></div>
+             <div class="band" style="left:${mpP}%;width:${(bpP-mpP)}%;background:#a5f3fc;"></div>
+             <div class="band" style="left:${bpP}%;width:${(100-bpP)}%;background:#ddd6fe;"></div>`;
+  } else if(el.mp !== null && el.bp === null){
+    bands = `<div class="band" style="left:0;width:${mpP}%;background:#bfdbfe;"></div>
+             <div class="band" style="left:${mpP}%;width:${(100-mpP)}%;background:#a5f3fc;"></div>`;
+  }
+  mk(el.mp, `熔点${fmtTemp(el.mp)}`, "#334155");
+  mk(el.bp, `沸点${fmtTemp(el.bp)}`, "#334155");
+  mk(0, "水结冰 0℃", "#0ea5e9");
+  mk(100, "水沸腾 100℃", "#ef4444");
+  return `
+    <div class="scale-wrap">
+      <div class="scale-label">🌡️ 温度标尺（从 ${lo}℃ 到 ${hi}℃）——看看它在多少度融化、多少度沸腾：</div>
+      <div class="scale">${bands}${marks}</div>
+      <div class="scale-legend">
+        <span>🧊 固态区</span><span>💧 液态区</span><span>☁️ 气态区</span>
+        <span style="color:#0ea5e9;">🔵 水结冰 0℃</span><span style="color:#ef4444;">🔴 水沸腾 100℃</span>
+      </div>
+    </div>`;
+}
+
+/* =====================================================================
+   实验小剧场
+   ===================================================================== */
+function theaterHTML(exp){
+  const type = exp.type || "pulse";
+  const emoji = exp.emoji || "🧪";
+  const prod = exp.prod || "✨";
+  let particles = "";
+  for(let i = 0; i < 6; i++){
+    const delay = (i * 0.35).toFixed(2);
+    const left = (20 + i * 12).toFixed(0);
+    particles += `<span style="left:${left}%;animation-delay:${delay}s;background:${type==='bubble' ? '#38bdf8' : type==='freeze' ? '#ffffff' : '#f59e0b'};"></span>`;
+  }
+  return `
+    <div class="stage stage-${type}">
+      <span class="t-reac">${emoji}</span>
+      <span style="font-weight:900;color:#475569;">→</span>
+      <span class="t-prod">${prod}</span>
+      <div class="particles">${particles}</div>
+    </div>
+    <div class="t-body">
+      <div class="t-title">🎬 ${exp.title}</div>
+      <div class="t-desc">${exp.desc}</div>
+    </div>`;
+}
+
+/* =====================================================================
+   语音朗读
+   ===================================================================== */
+function speak(el){
+  if(!("speechSynthesis" in window)){ toast("浏览器不支持语音朗读哦"); return; }
+  const text = `${el.cn}，元素符号 ${el.s}，原子序数 ${el.n}。${el.rich ? el.rich.fun : ""}${kidSentence(el)}`;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "zh-CN";
+  const btn = document.getElementById("speakBtn");
+  if(btn) btn.classList.add("speaking");
+  u.onend = () => { if(btn) btn.classList.remove("speaking"); };
+  u.onerror = () => { if(btn) btn.classList.remove("speaking"); };
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+/* =====================================================================
+   提示气泡
+   ===================================================================== */
+let toastTimer = null;
+function toast(msg){
+  const t = document.getElementById("hintToast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+/* =====================================================================
+   挑战：周期表拼图
+   ===================================================================== */
+function startPuzzle(){
+  // 从前 20 号随机挖 4 个
+  const pool = [];
+  for(let i = 1; i <= 20; i++) pool.push(i);
+  // 洗牌
+  for(let i = pool.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const blanked = pool.slice(0, 4).sort((a,b)=>a-b);
+  const symbols = blanked.map(n => ELEMENTS[n-1].s);
+  // 洗牌符号
+  for(let i = symbols.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [symbols[i], symbols[j]] = [symbols[j], symbols[i]];
+  }
+  puzzle = { blanked, symbols, placed:{}, picked:null, done:false };
+  renderPuzzle();
+}
+
+function renderPuzzle(){
+  const box = document.getElementById("chBody");
+  let cells = "";
+  for(let n = 1; n <= 20; n++){
+    const el = ELEMENTS[n - 1];
+    const isBlank = puzzle.blanked.includes(n);
+    if(isBlank){
+      const placed = puzzle.placed[n];
+      if(placed){
+        cells += `<div class="p-cell filled" data-pos="${n}"><span class="ps">${placed}</span><span class="pn">${n}号</span></div>`;
+      } else {
+        cells += `<div class="p-cell blank ${puzzle.picked ? 'pick' : ''}" data-pos="${n}"><span class="ps">?</span><span class="pn">${n}号</span></div>`;
+      }
+    } else {
+      cells += `<div class="p-cell" style="cursor:default;background:#f8fafc;"><span class="ps" style="color:#475569;">${el.s}</span><span class="pn">${el.cn}</span></div>`;
+    }
+  }
+  const bank = puzzle.symbols.map(s => {
+    const used = Object.values(puzzle.placed).includes(s);
+    const picked = puzzle.picked === s;
+    return `<div class="chip2 ${used ? 'used' : ''} ${picked ? 'picked' : ''}" data-sym="${s}">
+      <span>${s}</span><span class="pn">${ELEMENTS.find(e=>e.s===s).cn}</span>
+    </div>`;
+  }).join("");
+  box.innerHTML = `
+    <p style="text-align:center;color:var(--sub);font-size:13.5px;margin:0 0 12px;">有 4 个元素藏起来了，点下面的符号，再点空格子把它们填回去！</p>
+    <div class="puzzle-grid">${cells}</div>
+    <div class="bank">${bank}</div>
+    <div class="ch-actions">
+      <button id="puzzleCheck">✅ 检查答案</button>
+      <button class="alt" id="puzzleReset">🔀 重新挖空</button>
+    </div>
+    <div class="msg" id="puzzleMsg"></div>
+  `;
+
+  box.querySelectorAll(".chip2").forEach(ch => {
+    ch.addEventListener("click", () => {
+      const s = ch.getAttribute("data-sym");
+      if(Object.values(puzzle.placed).includes(s)) return;
+      puzzle.picked = (puzzle.picked === s) ? null : s;
+      renderPuzzle();
+    });
+  });
+  box.querySelectorAll(".p-cell[data-pos]").forEach(cell => {
+    cell.addEventListener("click", () => {
+      const n = +cell.getAttribute("data-pos");
+      if(puzzle.placed[n]){
+        // 点已填的格子 → 取回
+        const s = puzzle.placed[n];
+        delete puzzle.placed[n];
+        puzzle.picked = s;
+        renderPuzzle();
+      } else if(puzzle.picked){
+        puzzle.placed[n] = puzzle.picked;
+        puzzle.picked = null;
+        renderPuzzle();
+      }
+    });
+  });
+  document.getElementById("puzzleCheck").addEventListener("click", checkPuzzle);
+  document.getElementById("puzzleReset").addEventListener("click", startPuzzle);
+}
+
+function checkPuzzle(){
+  const msg = document.getElementById("puzzleMsg");
+  let ok = true;
+  puzzle.blanked.forEach(n => {
+    if(puzzle.placed[n] !== ELEMENTS[n-1].s) ok = false;
+  });
+  if(Object.keys(puzzle.placed).length < 4){ ok = false; msg.textContent = "还有空格没填满哦～"; msg.className = "msg no"; return; }
+  if(ok){ msg.textContent = "🎉 太棒了！全部填对啦！"; msg.className = "msg ok"; }
+  else { msg.textContent = "😅 有几个放错位置了，再试试吧！"; msg.className = "msg no"; }
+}
+
+/* =====================================================================
+   挑战：猜猜我是谁
+   ===================================================================== */
+function startQuiz(){
+  const n = 1 + Math.floor(Math.random() * 20);
+  const el = ELEMENTS[n - 1];
+  quiz = { n, wrong: 0 };
+  document.getElementById("chOverlay").classList.remove("show");
+  document.body.style.overflow = "";
+  showQuizBar();
+}
+
+function showQuizBar(){
+  const el = ELEMENTS[quiz.n - 1];
+  const clues = el.rich.clues;
+  document.getElementById("quizClues").innerHTML = clues.map((c,i)=>
+    `<div class="qc"><b>线索 ${i+1}：</b>${c}</div>`).join("");
+  document.getElementById("quizbar").style.display = "block";
+}
+
+function endQuiz(){
+  quiz = null;
+  document.getElementById("quizbar").style.display = "none";
+}
+
+function checkQuizAnswer(n){
+  if(!quiz) return false;
+  if(n === quiz.n){
+    toast("🎉 答对啦！就是「" + ELEMENTS[n-1].cn + "」！");
+    const el = ELEMENTS[n-1];
+    setTimeout(() => openModal(n), 450);
+    const score = 3 - Math.min(2, quiz.wrong);
+    setTimeout(() => toast(`太厉害了！`), 1200);
+    quiz = null;
+    document.getElementById("quizbar").style.display = "none";
+    return true;
+  } else {
+    quiz.wrong++;
+    const hint = quiz.wrong >= 2 ? `（提示：它排在 ${quiz.n} 号）` : "";
+    toast("🤔 不是它哦，再找找～" + hint);
+    return true; // 已拦截点击，不打开详情
+  }
+}
+
+/* =====================================================================
+   事件绑定
+   ===================================================================== */
+function bindEvents(){
+  // 图例点击（事件委托，只绑定一次）
+  document.getElementById("legend").addEventListener("click", e => {
+    const chip = e.target.closest(".chip"); if(!chip) return;
+    const cat = chip.getAttribute("data-cat");
+    spotlight = (spotlight === cat) ? null : cat;
+    renderLegend();
+    applySpotlight();
+  });
+
+  // 温度滑块
+  const slider = document.getElementById("tempSlider");
+  slider.addEventListener("input", () => {
+    curTemp = +slider.value;
+    applyTempToGrid();
+  });
+
+  // 网格点击（事件委托）
+  document.getElementById("grid").addEventListener("click", e => {
+    const cell = e.target.closest(".cell[data-n]");
+    if(!cell) return;
+    const n = +cell.getAttribute("data-n");
+    if(quiz){ checkQuizAnswer(n); return; }
+    openModal(n);
+  });
+
+  // 详情弹窗
+  document.getElementById("overlay").addEventListener("click", e => {
+    if(e.target.id === "overlay") closeModal();
+  });
+  document.getElementById("modal").addEventListener("click", e => {
+    if(e.target.id === "mClose") closeModal();
+    else if(e.target.id === "prevBtn") navModal(-1);
+    else if(e.target.id === "nextBtn") navModal(1);
+    else if(e.target.id === "speakBtn") speak(ELEMENTS[curModal - 1]);
+  });
+
+  // 键盘导航
+  document.addEventListener("keydown", e => {
+    if(!document.getElementById("overlay").classList.contains("show")) return;
+    if(e.key === "Escape") closeModal();
+    else if(e.key === "ArrowLeft") navModal(-1);
+    else if(e.key === "ArrowRight") navModal(1);
+  });
+
+  // 挑战面板
+  document.getElementById("gameBtn").addEventListener("click", () => {
+    document.getElementById("chOverlay").classList.add("show");
+    document.body.style.overflow = "hidden";
+    setChallengeTab("puzzle");
+  });
+  document.getElementById("chClose").addEventListener("click", () => {
+    document.getElementById("chOverlay").classList.remove("show");
+    document.body.style.overflow = "";
+  });
+  document.getElementById("chOverlay").addEventListener("click", e => {
+    if(e.target.id === "chOverlay"){
+      document.getElementById("chOverlay").classList.remove("show");
+      document.body.style.overflow = "";
+    }
+  });
+  document.getElementById("tabPuzzle").addEventListener("click", () => setChallengeTab("puzzle"));
+  document.getElementById("tabQuiz").addEventListener("click", () => setChallengeTab("quiz"));
+
+  // 猜猜我是谁悬浮条
+  document.getElementById("quizNew").addEventListener("click", () => { quiz = null; startQuiz(); });
+  document.getElementById("quizQuit").addEventListener("click", endQuiz);
+}
+
+function setChallengeTab(tab){
+  document.getElementById("tabPuzzle").classList.toggle("on", tab === "puzzle");
+  document.getElementById("tabQuiz").classList.toggle("on", tab === "quiz");
+  if(tab === "puzzle"){
+    startPuzzle();
+  } else {
+    document.getElementById("chBody").innerHTML = `
+      <div style="text-align:center;padding:20px 0;">
+        <div style="font-size:44px;">🔍</div>
+        <p style="color:var(--sub);font-size:15px;line-height:1.7;margin:12px 0;">
+          我会给你 <b>3 条线索</b>，你要根据线索，在下面的大周期表上<br>
+          <b>点出</b>我说的那个元素（前 20 号里的一位朋友）。
+        </p>
+        <button class="game-btn" id="quizStart" style="font-size:16px;padding:12px 22px;">🚀 开始挑战</button>
+      </div>`;
+    document.getElementById("quizStart").addEventListener("click", startQuiz);
+  }
+}
+
+/* =====================================================================
+   初始化
+   ===================================================================== */
+function init(){
+  renderLegend();
+  renderGrid();
+  bindEvents();
+}
+init();
+</script>
+</body>
+</html>

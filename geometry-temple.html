@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>几何圣殿 · 欧几里得证明引擎</title>
+<style>
+  :root{
+    --bg1:#0f172a; --bg2:#1e293b; --slate:#334155; --ink:#e2e8f0;
+    --parchment:#e7d9b8; --dim:#64748b; --gold:#fbbf24; --cyan:#22d3ee;
+    --magenta:#f472b6; --violet:#a78bfa; --emerald:#34d399; --orange:#fb923c;
+    --danger:#f87171;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; height:100%; }
+  body{
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background:radial-gradient(1200px 700px at 50% -10%, #1e293b 0%, #0f172a 55%, #0b1220 100%);
+    color:var(--ink); min-height:100%; overflow-x:hidden;
+    user-select:none; -webkit-user-select:none;
+  }
+  #app{ max-width:960px; margin:0 auto; padding:10px 12px 40px; }
+  header{
+    display:flex; flex-wrap:wrap; align-items:center; gap:10px;
+    padding:12px 14px; border:1px solid #3b4a63; border-radius:14px;
+    background:linear-gradient(180deg,#24344e,#16233a);
+    box-shadow:0 6px 24px rgba(0,0,0,.4);
+  }
+  .title{ display:flex; flex-direction:column; gap:2px; margin-right:auto; }
+  .title h1{ margin:0; font-size:18px; letter-spacing:2px; color:var(--gold);
+    text-shadow:0 0 12px rgba(251,191,36,.5); }
+  .title small{ color:var(--dim); font-size:11px; letter-spacing:1px; }
+  .btn{
+    appearance:none; border:1px solid #4b5a75; background:#1c2a40; color:var(--ink);
+    padding:8px 12px; border-radius:10px; cursor:pointer; font-size:13px; letter-spacing:1px;
+    transition:transform .08s ease, background .15s ease, border-color .15s ease;
+  }
+  .btn:hover{ background:#2b3d5c; border-color:#7c8db0; }
+  .btn:active{ transform:scale(.95); }
+  .btn.gold{ background:linear-gradient(180deg,#fbbf24,#d97706); color:#1f2937; border-color:#fcd34d; font-weight:600; }
+  .btn.gold:hover{ filter:brightness(1.08); }
+  .btn.danger:hover{ background:#5c2438; border-color:#f87171; }
+  .lv{ display:flex; flex-wrap:wrap; gap:6px; }
+  .lv .btn{ min-width:38px; padding:7px 10px; text-align:center; }
+  .lv .btn.on{ background:linear-gradient(180deg,#22d3ee,#0891b2); color:#04222a; border-color:#67e8f9; font-weight:700; }
+  .lv .btn.done{ border-color:#34d399; color:#6ee7b7; }
+  .lv .btn.lock{ opacity:.4; cursor:not-allowed; }
+
+  #slots{
+    display:flex; flex-wrap:wrap; gap:8px; margin:12px 0;
+  }
+  .slot{
+    display:flex; align-items:center; gap:7px;
+    padding:7px 11px; border-radius:10px; border:1px solid #3b4a63;
+    background:#141f33; font-size:12px; letter-spacing:.5px;
+    transition:all .25s ease; color:var(--dim);
+  }
+  .slot .dot{ width:10px; height:10px; border-radius:50%; background:#334155; flex:none;
+    box-shadow:none; transition:all .25s ease; }
+  .slot.lit{ color:#0f172a; border-color:#fcd34d; background:linear-gradient(180deg,#fde68a,#fbbf24);
+    box-shadow:0 0 16px rgba(251,191,36,.55); font-weight:600; }
+  .slot.lit .dot{ background:#b45309; box-shadow:0 0 8px #fde68a; }
+
+  #boardWrap{ position:relative; border:1px solid #3b4a63; border-radius:16px; overflow:hidden;
+    background:radial-gradient(700px 460px at 50% 40%, #20304b 0%, #12203a 60%, #0d1830 100%);
+    box-shadow:inset 0 0 60px rgba(0,0,0,.55), 0 10px 30px rgba(0,0,0,.45);
+    touch-action:none;
+  }
+  svg#board{ display:block; width:100%; height:auto; touch-action:none; cursor:crosshair; }
+  .glow{ filter:drop-shadow(0 0 4px rgba(251,191,36,.45)); }
+  .glow-cyan{ filter:drop-shadow(0 0 4px rgba(34,211,238,.5)); }
+  .element{ cursor:pointer; }
+  .point-handle{ cursor:grab; }
+  .point-handle:active{ cursor:grabbing; }
+
+  footer{
+    margin-top:12px; padding:12px 14px; border:1px solid #3b4a63; border-radius:14px;
+    background:linear-gradient(180deg,#1a2a44,#111f36); font-size:13px; line-height:1.55;
+  }
+  footer .ld{ color:var(--parchment); margin-bottom:6px; }
+  footer .hint{ color:#93c5fd; min-height:20px; }
+  footer .legend{ color:var(--dim); font-size:11px; margin-top:8px; border-top:1px dashed #334155; padding-top:8px; }
+  footer .legend b{ color:#cbd5e1; }
+
+  #toast{
+    position:fixed; left:50%; top:16px; transform:translateX(-50%) translateY(-20px);
+    background:#0f172a; color:var(--gold); border:1px solid #b45309; padding:10px 16px;
+    border-radius:12px; font-size:14px; letter-spacing:1px; opacity:0; pointer-events:none;
+    transition:all .25s ease; z-index:60; box-shadow:0 6px 20px rgba(0,0,0,.5); max-width:88vw;
+  }
+  #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+
+  #win{
+    position:fixed; left:50%; bottom:14px; transform:translateX(-50%);
+    display:none; z-index:70; width:min(92vw,560px); pointer-events:none;
+  }
+  #win.show{ display:block; }
+  #win .card{
+    position:relative;
+    background:linear-gradient(180deg,#24344e,#111f36); border:1px solid #fcd34d;
+    border-radius:16px; padding:16px 18px; text-align:left; pointer-events:auto;
+    box-shadow:0 10px 34px rgba(0,0,0,.55), 0 0 26px rgba(251,191,36,.25); animation:pop .35s ease;
+  }
+  @keyframes pop{ from{ transform:scale(.92) translateY(8px); opacity:0; } to{ transform:scale(1) translateY(0); opacity:1; } }
+  #win h2{ margin:0 0 6px; color:var(--gold); letter-spacing:2px; font-size:18px; text-shadow:0 0 14px rgba(251,191,36,.6); }
+  #win p{ color:var(--parchment); margin:0 0 14px; font-size:13px; line-height:1.6; }
+  #win .actions{ display:flex; gap:8px; flex-wrap:wrap; }
+  #win .close{ position:absolute; top:6px; right:8px; background:none; border:none; color:#94a3b8; font-size:18px; cursor:pointer; padding:2px 6px; line-height:1; }
+  #win .close:hover{ color:#fbbf24; }
+  .fx-arc{ pointer-events:none; }
+
+  @media (max-width:560px){
+    header{ padding:10px; }
+    .title h1{ font-size:15px; }
+    .btn{ padding:7px 9px; font-size:12px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="title">
+      <h1>◆ 几何圣殿</h1>
+      <small>欧几里得证明引擎 · 拖线连接元素触发公理</small>
+    </div>
+    <button class="btn" id="btnHint" title="提示下一步">💡 提示</button>
+    <button class="btn" id="btnReset">↺ 重置</button>
+    <button class="btn" id="btnSound">🔊 音效</button>
+  </header>
+
+  <div class="lv" id="lv" style="margin:12px 0 4px;"></div>
+
+  <div id="slots"></div>
+
+  <div id="boardWrap">
+    <svg id="board" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+          <feGaussianBlur stdDeviation="3.2" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="glowStrong" x="-80%" y="-80%" width="260%" height="260%">
+          <feGaussianBlur stdDeviation="6" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <radialGradient id="bgGrad" cx="50%" cy="42%" r="70%">
+          <stop offset="0%" stop-color="#233550"/>
+          <stop offset="60%" stop-color="#14213b"/>
+          <stop offset="100%" stop-color="#0c1728"/>
+        </radialGradient>
+      </defs>
+      <rect x="0" y="0" width="800" height="500" fill="url(#bgGrad)"/>
+      <g id="layerCircles"></g>
+      <g id="layerSegments"></g>
+      <g id="layerAngles"></g>
+      <g id="layerPoints"></g>
+      <g id="layerFx"></g>
+      <g id="layerDrag"></g>
+    </svg>
+  </div>
+
+  <footer>
+    <div class="ld" id="levelDesc"></div>
+    <div class="hint" id="hintText">按住元素，拖出能量线连接到另一个元素上松手，即可触发对应的欧几里得公理。</div>
+    <div class="legend">
+      <b>5 大公理：</b>①圆的半径秘密(圆心→圆周点)　②等边对等角(连两条等长边)　③等角对等边(连两个等角)　
+      ④对顶角与直角传递(连对顶角/平角相邻角)　⑤平行线判定与性质(连内错角/同位角)
+    </div>
+  </footer>
+</div>
+
+<div id="toast"></div>
+
+<div id="win">
+  <div class="card">
+    <button class="close" id="btnWinClose" title="关闭面板">✕</button>
+    <h2>✦ 证明完成 ✦</h2>
+    <p id="winText"></p>
+    <div class="actions">
+      <button class="btn gold" id="btnNext">下一关 →</button>
+      <button class="btn" id="btnAgain">再挑战一次</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   几何圣殿 · 欧几里得证明引擎
+   单一数据源：内存几何约束图 (points/segments/angles/circles)
+   玩家拖线连接元素 -> 匹配 5 大公理 -> 更新约束图 -> 重新渲染 SVG
+   ===================================================================== */
+
+/* ---------------------------- 基础工具 ---------------------------- */
+const SVG_NS = "http://www.w3.org/2000/svg";
+const ARC_R = 36;            // 角弧半径
+const PALETTE = ["#fbbf24","#22d3ee","#f472b6","#a78bfa","#34d399","#fb923c"];
+
+function uid(prefix){ return prefix + "_" + Math.random().toString(36).slice(2,8); }
+function el(tag, attrs, parent){
+  const n = document.createElementNS(SVG_NS, tag);
+  for(const k in attrs) n.setAttribute(k, attrs[k]);
+  if(parent) parent.appendChild(n);
+  return n;
+}
+function $(id){ return document.getElementById(id); }
+
+/* ---------------------------- 音效系统 (Web Audio API) ---------------------------- */
+const AudioSys = {
+  ctx:null, enabled:true, master:null,
+  init(){
+    if(this.ctx) return;
+    try{
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.55;
+      this.master.connect(this.ctx.destination);
+    }catch(e){ this.ctx = null; }
+  },
+  now(){ return this.ctx ? this.ctx.currentTime : 0; },
+  tone(freq, dur, type, vol, when, slideTo){
+    if(!this.ctx) return;
+    const t0 = this.now() + (when||0);
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, t0);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20,slideTo), t0+dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol||0.2, t0+0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+    o.connect(g); g.connect(this.master);
+    o.start(t0); o.stop(t0+dur+0.05);
+  },
+  noise(dur, vol, when){
+    if(!this.ctx) return;
+    const t0 = this.now() + (when||0);
+    const len = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for(let i=0;i<len;i++) d[i] = (Math.random()*2-1) * (1 - i/len);
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const g = this.ctx.createGain(); g.gain.value = vol||0.15;
+    const f = this.ctx.createBiquadFilter(); f.type="bandpass"; f.frequency.value=1800; f.Q.value=0.8;
+    src.connect(f); f.connect(g); g.connect(this.master);
+    src.start(t0);
+  },
+  // 清脆石板共鸣音 (拖动起点)
+  stone(){ this.tone(620,0.09,"triangle",0.18,0,300); this.noise(0.05,0.06,0); },
+  // 符文激活和弦
+  rune(){
+    this.tone(523.25,0.35,"sine",0.16,0);        // C5
+    this.tone(783.99,0.35,"sine",0.12,0.015);    // G5
+    this.tone(1046.5,0.45,"triangle",0.10,0.03); // C6
+    this.noise(0.12,0.05,0);
+  },
+  // 失败弹回闷响
+  error(){ this.tone(150,0.22,"sawtooth",0.12,0,90); this.tone(90,0.25,"square",0.08,0.02,60); },
+  // 闭包推导轻声
+  chime(){ this.tone(880,0.3,"sine",0.10,0); this.tone(1320,0.3,"sine",0.07,0.06); },
+  // 通关
+  win(){
+    const seq=[523.25,659.25,783.99,1046.5];
+    seq.forEach((f,i)=> this.tone(f,0.4,"triangle",0.16,i*0.14));
+    this.tone(1568,0.9,"sine",0.12,seq.length*0.14);
+    this.noise(0.4,0.06,seq.length*0.14);
+  }
+};
+
+/* ---------------------------- 几何辅助 ---------------------------- */
+function dist(ax,ay,bx,by){ return Math.hypot(bx-ax, by-ay); }
+function cross(ax,ay,bx,by,cx,cy){ return (bx-ax)*(cy-ay) - (by-ay)*(cx-ax); }
+function collinear(a,b,c){ return Math.abs(cross(a.x,a.y,b.x,b.y,c.x,c.y)) < 0.6; }
+function between(a,b,c){
+  if(!collinear(a,b,c)) return false;
+  return (Math.min(a.x,c.x)-0.6 <= b.x && b.x <= Math.max(a.x,c.x)+0.6) &&
+         (Math.min(a.y,c.y)-0.6 <= b.y && b.y <= Math.max(a.y,c.y)+0.6);
+}
+// v 介于 x,y 之间 => x,v,y 共线且 v 在中间（对顶角判定用）
+function oppositeRays(v,x,y){ return between(x,v,y); }
+function midPt(p1,p2){ return {x:(p1.x+p2.x)/2, y:(p1.y+p2.y)/2}; }
+function segAngle(p1,p2){ return Math.atan2(p2.y-p1.y, p2.x-p1.x); }
+
+/* ---------------------------- 约束图访问器 ---------------------------- */
+function findSeg(st, a, b){
+  for(const s of Object.values(st.segments))
+    if((s.p1===a && s.p2===b) || (s.p1===b && s.p2===a)) return s;
+  return null;
+}
+function findAngle(st, vertex, p1, p2){
+  for(const a of Object.values(st.angles))
+    if(a.vertex===vertex && ((a.p1===p1&&a.p2===p2)||(a.p1===p2&&a.p2===p1))) return a;
+  return null;
+}
+function lineContaining(a, b){
+  const lines = LEVEL.lines || {};
+  for(const id in lines){
+    const pts = lines[id];
+    if(pts.includes(a) && pts.includes(b)) return {id:id, points:pts};
+  }
+  return null;
+}
+function segmentsOnLine(line, st){
+  if(!line) return [];
+  return Object.values(st.segments).filter(s =>
+    line.points.includes(s.p1) && line.points.includes(s.p2));
+}
+
+// 角显示名：去掉内部前缀 "ang"，如 angB -> B、angOAB -> OAB
+function angName(a){ return (a.id || a).replace(/^ang/, ""); }
+
+/* ---------------------------- 组相等/合并 ---------------------------- */
+let _groupCounter = 0;
+function genGroup(kind){ return kind + "_" + (++_groupCounter); }
+
+function mergeLen(st, a, b){
+  const already = a.lenGroup && b.lenGroup && a.lenGroup === b.lenGroup;
+  const g = a.lenGroup || b.lenGroup || genGroup("len");
+  for(const s of Object.values(st.segments))
+    if(s.lenGroup === a.lenGroup || s.lenGroup === b.lenGroup) s.lenGroup = g;
+  a.lenGroup = g; b.lenGroup = g;
+  return !already;
+}
+function mergeAng(st, a, b){
+  const already = a.active && b.active && a.angGroup && a.angGroup === b.angGroup;
+  const g = a.angGroup || b.angGroup || genGroup("ang");
+  for(const x of Object.values(st.angles))
+    if(x.angGroup === a.angGroup || x.angGroup === b.angGroup) x.angGroup = g;
+  a.angGroup = g; b.angGroup = g; a.active = true; b.active = true;
+  return !already;
+}
+function mergePar(st, a, b){
+  const already = a.parallelGroup && b.parallelGroup && a.parallelGroup === b.parallelGroup;
+  const g = a.parallelGroup || b.parallelGroup || genGroup("par");
+  for(const s of Object.values(st.segments))
+    if(s.parallelGroup === a.parallelGroup || s.parallelGroup === b.parallelGroup) s.parallelGroup = g;
+  a.parallelGroup = g; b.parallelGroup = g;
+  return !already;
+}
+
+/* ---------------------------- 三角形枚举 ---------------------------- */
+function getTriangles(st){
+  const ids = Object.keys(st.points);
+  const tris = [];
+  for(let i=0;i<ids.length;i++)
+    for(let j=i+1;j<ids.length;j++)
+      for(let k=j+1;k<ids.length;k++){
+        const a=ids[i],b=ids[j],c=ids[k];
+        if(findSeg(st,a,b) && findSeg(st,b,c) && findSeg(st,a,c)) tris.push([a,b,c]);
+      }
+  return tris;
+}
+
+/* =====================================================================
+   关卡目标判定辅助 (供 goal.slots[].check 使用)
+   ===================================================================== */
+function segActive(st,id){ return !st.segments[id].dashed; }
+function sameLen(st,a,b){ const g1=st.segments[a].lenGroup, g2=st.segments[b].lenGroup; return !!(g1&&g2&&g1===g2); }
+function samePar(st,a,b){ const g1=st.segments[a].parallelGroup, g2=st.segments[b].parallelGroup; return !!(g1&&g2&&g1===g2); }
+function sameAng(st,a,b){ const g1=st.angles[a].angGroup, g2=st.angles[b].angGroup; return !!(g1&&g2&&g1===g2); }
+function angIs(st,id){ return st.angles[id].active; }
+function angRight(st,id){ return st.angles[id].active && st.angles[id].isRight; }
+
+/* =====================================================================
+   8 个渐进式验证关卡数据
+   ===================================================================== */
+const LEVELS = [
+/* ---- 第 1 关：等边对等角 ---- */
+{
+  id:1, title:"等边对等角", short:"△ABC 中 AB = AC，连两腰证明底角相等",
+  points:{
+    A:{id:"A",x:400,y:120},
+    B:{id:"B",x:250,y:360},
+    C:{id:"C",x:550,y:360}
+  },
+  segments:{
+    AB:{id:"AB",p1:"A",p2:"B",lenGroup:"g1",parallelGroup:null,dashed:false},
+    AC:{id:"AC",p1:"A",p2:"C",lenGroup:"g1",parallelGroup:null,dashed:false},
+    BC:{id:"BC",p1:"B",p2:"C",lenGroup:null,parallelGroup:null,dashed:false}
+  },
+  angles:{
+    angB:{id:"angB",vertex:"B",p1:"A",p2:"C",angGroup:null,isRight:false,active:false},
+    angC:{id:"angC",vertex:"C",p1:"A",p2:"B",angGroup:null,isRight:false,active:false}
+  },
+  circles:{}, lines:{},
+  goal:{
+    title:"证明 ∠B = ∠C",
+    slots:[
+      {id:"g1", label:"AB = AC（已知·等长符文）", check:(st)=> sameLen(st,"AB","AC")},
+      {id:"g2", label:"∠B = ∠C（等边对等角）", check:(st)=> angIs(st,"angB") && angIs(st,"angC") && sameAng(st,"angB","angC")}
+    ]
+  }
+},
+
+/* ---- 第 2 关：圆心隐藏条件 ---- */
+{
+  id:2, title:"圆的半径秘密", short:"从圆心连出两条半径，再利用等腰三角形证明 ∠OAB = ∠OBA",
+  points:{
+    O:{id:"O",x:400,y:250,isCircleCenter:true},
+    A:{id:"A",x:310,y:130,onCircle:"c1"},
+    B:{id:"B",x:490,y:130,onCircle:"c1"}
+  },
+  segments:{
+    AB:{id:"AB",p1:"A",p2:"B",lenGroup:null,parallelGroup:null,dashed:false},
+    OA:{id:"OA",p1:"O",p2:"A",lenGroup:null,parallelGroup:null,dashed:true},
+    OB:{id:"OB",p1:"O",p2:"B",lenGroup:null,parallelGroup:null,dashed:true}
+  },
+  angles:{
+    angOAB:{id:"angOAB",vertex:"A",p1:"O",p2:"B",angGroup:null,isRight:false,active:false},
+    angOBA:{id:"angOBA",vertex:"B",p1:"O",p2:"A",angGroup:null,isRight:false,active:false}
+  },
+  circles:{ c1:{id:"c1",center:"O",radius:150} }, lines:{},
+  goal:{
+    title:"证明 ∠OAB = ∠OBA",
+    slots:[
+      {id:"r1", label:"连出半径 OA", check:(st)=> segActive(st,"OA")},
+      {id:"r2", label:"连出半径 OB", check:(st)=> segActive(st,"OB")},
+      {id:"g2", label:"∠OAB = ∠OBA（等腰三角形）", check:(st)=> angIs(st,"angOAB") && angIs(st,"angOBA") && sameAng(st,"angOAB","angOBA")}
+    ]
+  }
+},
+
+/* ---- 第 3 关：两步因果链 角→边→角 ---- */
+{
+  id:3, title:"因果链：角→边→角", short:"已知 ∠A=∠ABD 且 AD=CD，先推 BD=AD，再推 ∠DBC=∠C",
+  points:{
+    D:{id:"D",x:400,y:250},
+    A:{id:"A",x:250,y:120},
+    B:{id:"B",x:250,y:380},
+    C:{id:"C",x:550,y:380}
+  },
+  segments:{
+    AB:{id:"AB",p1:"A",p2:"B",lenGroup:null,parallelGroup:null,dashed:false},
+    AD:{id:"AD",p1:"A",p2:"D",lenGroup:"g1",parallelGroup:null,dashed:false},
+    CD:{id:"CD",p1:"C",p2:"D",lenGroup:"g1",parallelGroup:null,dashed:false},
+    BC:{id:"BC",p1:"B",p2:"C",lenGroup:null,parallelGroup:null,dashed:false},
+    BD:{id:"BD",p1:"B",p2:"D",lenGroup:null,parallelGroup:null,dashed:false}
+  },
+  angles:{
+    angDAB:{id:"angDAB",vertex:"A",p1:"D",p2:"B",angGroup:"a1",isRight:false,active:true},
+    angABD:{id:"angABD",vertex:"B",p1:"A",p2:"D",angGroup:"a1",isRight:false,active:true},
+    angDBC:{id:"angDBC",vertex:"B",p1:"D",p2:"C",angGroup:null,isRight:false,active:false},
+    angBCD:{id:"angBCD",vertex:"C",p1:"B",p2:"D",angGroup:null,isRight:false,active:false}
+  },
+  circles:{}, lines:{},
+  goal:{
+    title:"证明 ∠DBC = ∠C",
+    slots:[
+      {id:"s1", label:"BD = AD（等角对等边）", check:(st)=> sameLen(st,"BD","AD")},
+      {id:"s2", label:"BD = CD（等边传递）", check:(st)=> sameLen(st,"BD","CD")},
+      {id:"s3", label:"∠DBC = ∠C（等边对等角）", check:(st)=> angIs(st,"angDBC") && angIs(st,"angBCD") && sameAng(st,"angDBC","angBCD")}
+    ]
+  }
+},
+
+/* ---- 第 4 关：对顶角与直角传递 ---- */
+{
+  id:4, title:"对顶角与直角", short:"已知 ∠AOB 为直角，用平角互补与对顶角点亮其余 3 个直角",
+  points:{
+    O:{id:"O",x:400,y:250},
+    A:{id:"A",x:400,y:120},
+    C:{id:"C",x:400,y:380},
+    B:{id:"B",x:280,y:250},
+    D:{id:"D",x:520,y:250}
+  },
+  segments:{
+    AC:{id:"AC",p1:"A",p2:"C",lenGroup:null,parallelGroup:null,dashed:false},
+    BD:{id:"BD",p1:"B",p2:"D",lenGroup:null,parallelGroup:null,dashed:false}
+  },
+  angles:{
+    angAOB:{id:"angAOB",vertex:"O",p1:"A",p2:"B",angGroup:null,isRight:true,active:true},
+    angCOB:{id:"angCOB",vertex:"O",p1:"C",p2:"B",angGroup:null,isRight:false,active:false},
+    angCOD:{id:"angCOD",vertex:"O",p1:"C",p2:"D",angGroup:null,isRight:false,active:false},
+    angDOA:{id:"angDOA",vertex:"O",p1:"D",p2:"A",angGroup:null,isRight:false,active:false}
+  },
+  circles:{}, lines:{},
+  goal:{
+    title:"证明 4 个角皆为直角",
+    slots:[
+      {id:"r1", label:"∠AOB = 90°（已知 ∟）", check:(st)=> angRight(st,"angAOB")},
+      {id:"r2", label:"∠COD = 90°（对顶角）", check:(st)=> angRight(st,"angCOD")},
+      {id:"r3", label:"∠COB = 90°（平角互补）", check:(st)=> angRight(st,"angCOB")},
+      {id:"r4", label:"∠DOA = 90°（平角互补）", check:(st)=> angRight(st,"angDOA")}
+    ]
+  }
+},
+
+/* ---- 第 5 关：平行线判定 ---- */
+{
+  id:5, title:"平行线判定", short:"已知一组内错角相等，连接两角证明 L1 ∥ L2",
+  points:{
+    A:{id:"A",x:180,y:160}, B:{id:"B",x:620,y:160},
+    C:{id:"C",x:180,y:340}, D:{id:"D",x:620,y:340},
+    E:{id:"E",x:240,y:100}, F:{id:"F",x:560,y:400},
+    X1:{id:"X1",x:304,y:160}, X2:{id:"X2",x:496,y:340}
+  },
+  segments:{
+    AB:{id:"AB",p1:"A",p2:"B",lenGroup:null,parallelGroup:null,dashed:false},
+    CD:{id:"CD",p1:"C",p2:"D",lenGroup:null,parallelGroup:null,dashed:false},
+    EF:{id:"EF",p1:"E",p2:"F",lenGroup:null,parallelGroup:null,dashed:false}
+  },
+  angles:{
+    angAX1F:{id:"angAX1F",vertex:"X1",p1:"A",p2:"F",angGroup:"a1",isRight:false,active:true},
+    angDX2E:{id:"angDX2E",vertex:"X2",p1:"D",p2:"E",angGroup:"a1",isRight:false,active:true}
+  },
+  circles:{},
+  lines:{
+    L1:["A","X1","B"],
+    L2:["C","X2","D"],
+    T:["E","X1","X2","F"]
+  },
+  goal:{
+    title:"证明 L1 ∥ L2",
+    slots:[
+      {id:"a1", label:"内错角相等（已知·同色）", check:(st)=> angIs(st,"angAX1F") && angIs(st,"angDX2E") && sameAng(st,"angAX1F","angDX2E")},
+      {id:"p1", label:"L1 ∥ L2（平行线判定）", check:(st)=> samePar(st,"AB","CD")}
+    ]
+  }
+},
+
+/* ---- 第 6 关：平行线性质传递 ---- */
+{
+  id:6, title:"平行线性质传递", short:"已知 L1 ∥ BC，把角属性传递到底角，再证两腰相等",
+  points:{
+    A:{id:"A",x:400,y:120},
+    B:{id:"B",x:240,y:380},
+    C:{id:"C",x:560,y:380},
+    P:{id:"P",x:170,y:120},
+    Q:{id:"Q",x:630,y:120}
+  },
+  segments:{
+    PQ:{id:"PQ",p1:"P",p2:"Q",lenGroup:null,parallelGroup:"par1",dashed:false},
+    BC:{id:"BC",p1:"B",p2:"C",lenGroup:null,parallelGroup:"par1",dashed:false},
+    AB:{id:"AB",p1:"A",p2:"B",lenGroup:null,parallelGroup:null,dashed:false},
+    AC:{id:"AC",p1:"A",p2:"C",lenGroup:null,parallelGroup:null,dashed:false}
+  },
+  angles:{
+    angPAB:{id:"angPAB",vertex:"A",p1:"P",p2:"B",angGroup:"a1",isRight:false,active:true},
+    angQAC:{id:"angQAC",vertex:"A",p1:"Q",p2:"C",angGroup:"a1",isRight:false,active:true},
+    angABC:{id:"angABC",vertex:"B",p1:"A",p2:"C",angGroup:null,isRight:false,active:false},
+    angACB:{id:"angACB",vertex:"C",p1:"A",p2:"B",angGroup:null,isRight:false,active:false}
+  },
+  circles:{},
+  lines:{
+    L1:["P","A","Q"],
+    L2:["B","C"],
+    AB:["A","B"],
+    AC:["A","C"]
+  },
+  goal:{
+    title:"证明 AB = AC",
+    slots:[
+      {id:"p1", label:"L1 ∥ BC（已知·平行箭头）", check:(st)=> samePar(st,"PQ","BC")},
+      {id:"t1", label:"∠ABC = ∠PAB（平行线性质）", check:(st)=> angIs(st,"angABC") && sameAng(st,"angABC","angPAB")},
+      {id:"t2", label:"∠ACB = ∠QAC（平行线性质）", check:(st)=> angIs(st,"angACB") && sameAng(st,"angACB","angQAC")},
+      {id:"t3", label:"AB = AC（等角对等边）", check:(st)=> sameLen(st,"AB","AC")}
+    ]
+  }
+},
+
+/* ---- 第 7 关：等边三角形合成 ---- */
+{
+  id:7, title:"等边三角形合成", short:"已知 AB=BC 且 ∠B=∠C，两次推导集齐三条边全等",
+  points:{
+    A:{id:"A",x:400,y:130},
+    B:{id:"B",x:250,y:370},
+    C:{id:"C",x:550,y:370}
+  },
+  segments:{
+    AB:{id:"AB",p1:"A",p2:"B",lenGroup:"g1",parallelGroup:null,dashed:false},
+    BC:{id:"BC",p1:"B",p2:"C",lenGroup:"g1",parallelGroup:null,dashed:false},
+    AC:{id:"AC",p1:"A",p2:"C",lenGroup:null,parallelGroup:null,dashed:false}
+  },
+  angles:{
+    angA:{id:"angA",vertex:"A",p1:"B",p2:"C",angGroup:null,isRight:false,active:false},
+    angB:{id:"angB",vertex:"B",p1:"A",p2:"C",angGroup:"a1",isRight:false,active:true},
+    angC:{id:"angC",vertex:"C",p1:"A",p2:"B",angGroup:"a1",isRight:false,active:true}
+  },
+  circles:{}, lines:{},
+  goal:{
+    title:"证明 AB = BC = AC",
+    slots:[
+      {id:"s1", label:"AB = BC（已知）", check:(st)=> sameLen(st,"AB","BC")},
+      {id:"s2", label:"∠A = ∠C（等边对等角）", check:(st)=> angIs(st,"angA") && sameAng(st,"angA","angC")},
+      {id:"s3", label:"AB = AC（等角对等边·三边全等）", check:(st)=> sameLen(st,"AB","AC")}
+    ]
+  }
+},
+
+/* ---- 第 8 关：Boss 关 · 直径与平行四边形 ---- */
+{
+  id:8, title:"Boss · 直径与平行四边形", short:"连 4 条半径→等腰三角形→内错角→证明两组对边平行",
+  points:{
+    O:{id:"O",x:400,y:250,isCircleCenter:true},
+    A:{id:"A",x:400,y:100,onCircle:"c1"},
+    B:{id:"B",x:550,y:250,onCircle:"c1"},
+    C:{id:"C",x:400,y:400,onCircle:"c1"},
+    D:{id:"D",x:250,y:250,onCircle:"c1"}
+  },
+  segments:{
+    OA:{id:"OA",p1:"O",p2:"A",lenGroup:null,parallelGroup:null,dashed:true},
+    OB:{id:"OB",p1:"O",p2:"B",lenGroup:null,parallelGroup:null,dashed:true},
+    OC:{id:"OC",p1:"O",p2:"C",lenGroup:null,parallelGroup:null,dashed:true},
+    OD:{id:"OD",p1:"O",p2:"D",lenGroup:null,parallelGroup:null,dashed:true},
+    AB:{id:"AB",p1:"A",p2:"B",lenGroup:null,parallelGroup:null,dashed:false},
+    BC:{id:"BC",p1:"B",p2:"C",lenGroup:null,parallelGroup:null,dashed:false},
+    CD:{id:"CD",p1:"C",p2:"D",lenGroup:null,parallelGroup:null,dashed:false},
+    DA:{id:"DA",p1:"D",p2:"A",lenGroup:null,parallelGroup:null,dashed:false},
+    AC:{id:"AC",p1:"A",p2:"C",lenGroup:null,parallelGroup:null,dashed:false},
+    BD:{id:"BD",p1:"B",p2:"D",lenGroup:null,parallelGroup:null,dashed:false}
+  },
+  angles:{
+    angOAB:{id:"angOAB",vertex:"A",p1:"O",p2:"B",angGroup:null,isRight:false,active:false},
+    angOBA:{id:"angOBA",vertex:"B",p1:"O",p2:"A",angGroup:null,isRight:false,active:false},
+    angOBC:{id:"angOBC",vertex:"B",p1:"O",p2:"C",angGroup:null,isRight:false,active:false},
+    angOCB:{id:"angOCB",vertex:"C",p1:"O",p2:"B",angGroup:null,isRight:false,active:false},
+    angOCD:{id:"angOCD",vertex:"C",p1:"O",p2:"D",angGroup:null,isRight:false,active:false},
+    angODC:{id:"angODC",vertex:"D",p1:"O",p2:"C",angGroup:null,isRight:false,active:false},
+    angODA:{id:"angODA",vertex:"D",p1:"O",p2:"A",angGroup:null,isRight:false,active:false},
+    angOAD:{id:"angOAD",vertex:"A",p1:"O",p2:"D",angGroup:null,isRight:false,active:false},
+    angAOB:{id:"angAOB",vertex:"O",p1:"A",p2:"B",angGroup:null,isRight:false,active:false},
+    angBOC:{id:"angBOC",vertex:"O",p1:"B",p2:"C",angGroup:null,isRight:false,active:false},
+    angCOD:{id:"angCOD",vertex:"O",p1:"C",p2:"D",angGroup:null,isRight:false,active:false},
+    angDOA:{id:"angDOA",vertex:"O",p1:"D",p2:"A",angGroup:null,isRight:false,active:false}
+  },
+  circles:{ c1:{id:"c1",center:"O",radius:150} },
+  lines:{
+    AC:["A","O","C"],
+    BD:["B","O","D"],
+    AB:["A","B"],
+    BC:["B","C"],
+    CD:["C","D"],
+    DA:["D","A"]
+  },
+  goal:{
+    title:"证明四边形 ABCD 为平行四边形",
+    slots:[
+      {id:"r1", label:"连出 4 条半径 OA=OB=OC=OD", check:(st)=> segActive(st,"OA")&&segActive(st,"OB")&&segActive(st,"OC")&&segActive(st,"OD")},
+      {id:"p1", label:"AB ∥ CD（对边平行）", check:(st)=> samePar(st,"AB","CD")},
+      {id:"p2", label:"AD ∥ BC（对边平行）", check:(st)=> samePar(st,"DA","BC")}
+    ]
+  }
+}
+];
+
+/* =====================================================================
+   运行时状态
+   ===================================================================== */
+let levelIndex = 0;
+let LEVEL = LEVELS[0];
+let state = null;
+let won = false;
+let drag = null;
+let hintMark = null;   // 当前提示高亮
+
+function initState(lv){
+  return {
+    points: JSON.parse(JSON.stringify(lv.points)),
+    segments: JSON.parse(JSON.stringify(lv.segments)),
+    angles: JSON.parse(JSON.stringify(lv.angles)),
+    circles: JSON.parse(JSON.stringify(lv.circles))
+  };
+}
+
+// 每关起始引导语（对应字母标签与符号，帮助理解“连什么”）
+const INTROS = [
+  "① 拖动带「|」等长符文的边 AB，连接到同样带「|」的边 AC，即可证明两底角 ∠B = ∠C。",
+  "② 先按住圆心 O 拖到圆周点 A、B 连出两条半径，再把半径 OA 与 OB 相连（等腰三角形）。",
+  "③ 先连接两个同色角 ∠DAB 与 ∠ABD（等角对等边），再连接等边 BD 与 CD（等边对等角）。",
+  "④ 从直角 ∟ 拖出能量线，依次连接到另外三个角（对顶角 / 平角互补）。",
+  "⑤ 连接两个同色内错角，证明两直线平行。",
+  "⑥ 先用平行线性质把顶角属性传到底角，再连接两个等角证明两腰相等。",
+  "⑦ 先连接等边 AB 与 BC（等边对等角），再连接 ∠A 与 ∠B（等角对等边）。",
+  "⑧ 先连出 4 条半径，再逐对利用等腰三角形 + 对顶角推出内错角相等，证明对边平行。"
+];
+
+/* =====================================================================
+   5 大公理推导引擎  matchAndApply(st, src, tgt)
+   src/tgt: {type:'point'|'segment'|'angle', id}
+   返回 { ruleId, name, cause, effects:[{type,id}], message } 或 null
+   ===================================================================== */
+function copyAngleProps(st, from, to){
+  to.active = true;
+  if(from.isRight) to.isRight = true;
+  if(from.angGroup) mergeAng(st, from, to);
+}
+
+function matchAndApply(st, src, tgt){
+  if(!src || !tgt) return null;
+  if(src.type===tgt.type && src.id===tgt.id) return null;
+
+  /* ---------- 规则 1：圆的半径秘密 (point -> point) ---------- */
+  if(src.type==="point" && tgt.type==="point"){
+    const p1 = st.points[src.id], p2 = st.points[tgt.id];
+    const s = findSeg(st, src.id, tgt.id);
+    if(!s || !s.dashed) return null;
+    let centerId=null, circleId=null;
+    if(p1.isCircleCenter && p2.onCircle){ centerId=src.id; circleId=p2.onCircle; }
+    else if(p2.isCircleCenter && p1.onCircle){ centerId=tgt.id; circleId=p1.onCircle; }
+    if(!circleId) return null;
+    s.dashed = false;
+    s.lenGroup = "radius_" + circleId;
+    return {
+      ruleId:1, name:"圆的半径秘密",
+      cause:[src, tgt],
+      effects:[{type:"segment", id:s.id}],
+      message:"半径 "+s.id+" 被点亮，所有半径共享等长符文"
+    };
+  }
+
+  /* ---------- 规则 2：等边对等角 (segment -> segment) ---------- */
+  if(src.type==="segment" && tgt.type==="segment"){
+    const s1 = st.segments[src.id], s2 = st.segments[tgt.id];
+    if(s1.dashed || s2.dashed) return null;
+    if(!s1.lenGroup || !s2.lenGroup || s1.lenGroup!==s2.lenGroup) return null;
+    // 找公共顶点
+    let shared=null, q1=null, q2=null;
+    if(s1.p1===s2.p1){ shared=s1.p1; q1=s1.p2; q2=s2.p2; }
+    else if(s1.p1===s2.p2){ shared=s1.p1; q1=s1.p2; q2=s2.p1; }
+    else if(s1.p2===s2.p1){ shared=s1.p2; q1=s1.p1; q2=s2.p2; }
+    else if(s1.p2===s2.p2){ shared=s1.p2; q1=s1.p1; q2=s2.p1; }
+    if(!shared) return null;
+    const base = findSeg(st, q1, q2);
+    if(!base) return null;  // 不是三角形
+    const a1 = findAngle(st, q1, shared, q2);   // ∠(shared, q1, q2)
+    const a2 = findAngle(st, q2, shared, q1);   // ∠(shared, q2, q1)
+    if(!a1 || !a2) return null;
+    const eff = [];
+    if(!a1.active) eff.push({type:"angle", id:a1.id});
+    if(!a2.active) eff.push({type:"angle", id:a2.id});
+    mergeAng(st, a1, a2);
+    return {
+      ruleId:2, name:"等边对等角",
+      cause:[src, tgt], effects:eff,
+      message:"等腰三角形底角相等：∠"+angName(a1)+" = ∠"+angName(a2)
+    };
+  }
+
+  /* ---------- 角度相关规则 ---------- */
+  if(src.type==="angle" && tgt.type==="angle"){
+    const a1 = st.angles[src.id], a2 = st.angles[tgt.id];
+
+    /* ---- 规则 3：等角对等边 ---- */
+    const set1 = [a1.vertex, a1.p1, a1.p2].sort().join(",");
+    const set2 = [a2.vertex, a2.p1, a2.p2].sort().join(",");
+    if(set1===set2 && a1.active && a2.active && a1.angGroup && a1.angGroup===a2.angGroup){
+      const o1 = findSeg(st, a1.p1, a1.p2);
+      const o2 = findSeg(st, a2.p1, a2.p2);
+      if(o1 && o2 && o1!==o2){
+        const eff = [];
+        if(!o1.lenGroup || !o2.lenGroup || o1.lenGroup!==o2.lenGroup)
+          eff.push({type:"segment", id:o1.id},{type:"segment", id:o2.id});
+        mergeLen(st, o1, o2);
+        return {
+          ruleId:3, name:"等角对等边",
+          cause:[src, tgt], effects:eff,
+          message:"等角对等边：所对两边获得相同等长符文"
+        };
+      }
+    }
+
+    /* ---- 规则 4：对顶角与直角传递 ---- */
+    if(a1.vertex===a2.vertex){
+      const v = st.points[a1.vertex];
+      const isVertical =
+        (oppositeRays(v, st.points[a1.p1], st.points[a2.p1]) && oppositeRays(v, st.points[a1.p2], st.points[a2.p2])) ||
+        (oppositeRays(v, st.points[a1.p1], st.points[a2.p2]) && oppositeRays(v, st.points[a1.p2], st.points[a2.p1]));
+      if(isVertical){
+        const known1 = a1.active && (a1.angGroup || a1.isRight);
+        const known2 = a2.active && (a2.angGroup || a2.isRight);
+        const eff = [];
+        if(known1 && !known2){
+          copyAngleProps(st, a1, a2);
+          if(!a2.active) eff.push({type:"angle", id:a2.id});
+          else eff.push({type:"angle", id:a2.id});
+          return {ruleId:4, name:"对顶角", cause:[src,tgt], effects:[{type:"angle",id:a2.id}],
+                  message:"对顶角相等：∠"+angName(a2)+" 被点亮"};
+        }
+        if(known2 && !known1){
+          copyAngleProps(st, a2, a1);
+          return {ruleId:4, name:"对顶角", cause:[src,tgt], effects:[{type:"angle",id:a1.id}],
+                  message:"对顶角相等：∠"+angName(a1)+" 被点亮"};
+        }
+        if(!known1 && !known2){
+          // 两未知对顶角 => 建立相等
+          const eff=[];
+          if(!a1.active) eff.push({type:"angle",id:a1.id});
+          if(!a2.active) eff.push({type:"angle",id:a2.id});
+          mergeAng(st, a1, a2);
+          return {ruleId:4, name:"对顶角", cause:[src,tgt], effects:eff,
+                  message:"对顶角相等：∠"+angName(a1)+" = ∠"+angName(a2)};
+        }
+        return null;
+      }
+
+      // 平角相邻两角（直角传递）
+      const share = (a1.p1===a2.p1||a1.p1===a2.p2||a1.p2===a2.p1||a1.p2===a2.p2);
+      if(share){
+        let otherA, otherB, sharedRay;
+        const pairs = [[a1.p1,a1.p2,a2.p1,a2.p2],[a1.p2,a1.p1,a2.p1,a2.p2]];
+        for(const [x1,x2,y1,y2] of [[a1.p1,a1.p2,a2.p1,a2.p2]]){
+          if(x1===y1){ sharedRay=x1; otherA=x2; otherB=y2; break; }
+          if(x1===y2){ sharedRay=x1; otherA=x2; otherB=y1; break; }
+          if(x2===y1){ sharedRay=x2; otherA=x1; otherB=y2; break; }
+          if(x2===y2){ sharedRay=x2; otherA=x1; otherB=y1; break; }
+        }
+        if(sharedRay && oppositeRays(v, st.points[otherA], st.points[otherB])){
+          if(a1.active && a1.isRight && !(a2.active && a2.isRight)){
+            copyAngleProps(st, a1, a2);
+            a2.isRight = true; a2.active = true;
+            return {ruleId:4, name:"平角直角", cause:[src,tgt], effects:[{type:"angle",id:a2.id}],
+                    message:"平角互补：∠"+angName(a2)+" 亦为直角 ∟"};
+          }
+          if(a2.active && a2.isRight && !(a1.active && a1.isRight)){
+            copyAngleProps(st, a2, a1);
+            a1.isRight = true; a1.active = true;
+            return {ruleId:4, name:"平角直角", cause:[src,tgt], effects:[{type:"angle",id:a1.id}],
+                    message:"平角互补：∠"+angName(a1)+" 亦为直角 ∟"};
+          }
+        }
+      }
+    }
+
+    /* ---- 规则 5：平行线判定与性质 ---- */
+    const T = lineContaining(a1.vertex, a2.vertex);
+    if(T){
+      const L1 = nonTransversalLine(a1, T);
+      const L2 = nonTransversalLine(a2, T);
+      if(L1 && L2 && L1.id!==L2.id){
+        const segs1 = segmentsOnLine(L1, st);
+        const segs2 = segmentsOnLine(L2, st);
+        const parAlready = segs1.length && segs2.length &&
+          segs1[0].parallelGroup && segs1[0].parallelGroup===segs2[0].parallelGroup;
+
+        // 判定：角 -> 线
+        if(a1.active && a2.active && a1.angGroup && a1.angGroup===a2.angGroup && !parAlready){
+          const eff = [];
+          for(const s of [...segs1, ...segs2]){
+            if(!s.parallelGroup) eff.push({type:"segment", id:s.id});
+          }
+          mergePar(st, segs1[0], segs2[0]);
+          return {ruleId:5, name:"平行线判定", cause:[src,tgt], effects:eff,
+                  message:"内错/同位角相等 → 两直线平行"};
+        }
+        // 性质：线 -> 角
+        if(parAlready){
+          const known = a1.active&&(a1.angGroup||a1.isRight) ? a1 : (a2.active&&(a2.angGroup||a2.isRight)? a2 : null);
+          const other = known===a1 ? a2 : a1;
+          if(known && !(other.active && (other.angGroup===known.angGroup || (known.isRight&&other.isRight)))){
+            copyAngleProps(st, known, other);
+            return {ruleId:5, name:"平行线性质", cause:[src,tgt], effects:[{type:"angle",id:other.id}],
+                    message:"平行线性质：∠"+angName(other)+" 被点亮"};
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function nonTransversalLine(a, T){
+  const v = a.vertex;
+  if(!T.points.includes(v)) return null;
+  const onT = [a.p1, a.p2].filter(p => T.points.includes(p));
+  if(onT.length !== 1) return null;
+  const other = onT[0]===a.p1 ? a.p2 : a.p1;
+  const line = lineContaining(v, other);
+  if(!line || line.id===T.id) return null;
+  return line;
+}
+
+/* ---------- 自动闭包推导：等顶角等腰三角形 => 底角相等 ---------- */
+function closureEqualApex(st){
+  const tris = getTriangles(st);
+  const isos = [];
+  for(const tri of tris){
+    for(const apex of tri){
+      const [b1,b2] = tri.filter(x=>x!==apex);
+      const s1 = findSeg(st, apex, b1), s2 = findSeg(st, apex, b2);
+      if(s1 && s2 && s1.lenGroup && s1.lenGroup===s2.lenGroup){
+        const apexAngle = findAngle(st, apex, b1, b2);
+        isos.push({apex, b1, b2, legGroup:s1.lenGroup, apexAngle});
+      }
+    }
+  }
+  let changed = false;
+  for(let i=0;i<isos.length;i++){
+    for(let j=i+1;j<isos.length;j++){
+      const x=isos[i], y=isos[j];
+      if(x.legGroup!==y.legGroup) continue;
+      if(!x.apexAngle || !y.apexAngle) continue;
+      if(!x.apexAngle.active || !y.apexAngle.active) continue;
+      if(!x.apexAngle.angGroup || x.apexAngle.angGroup!==y.apexAngle.angGroup) continue;
+      const bx1 = findAngle(st, x.b1, x.apex, x.b2);
+      const bx2 = findAngle(st, x.b2, x.apex, x.b1);
+      const by1 = findAngle(st, y.b1, y.apex, y.b2);
+      const by2 = findAngle(st, y.b2, y.apex, y.b1);
+      if(!bx1 || !bx2 || !by1 || !by2) continue;
+      if(mergeAng(st, bx1, bx2)) changed = true;
+      if(mergeAng(st, bx2, by1)) changed = true;
+      if(mergeAng(st, by1, by2)) changed = true;
+    }
+  }
+  return changed;
+}
+
+/* ---------- 事实快照（用于 dry-run 判断是否产生变化） ---------- */
+function factsSnapshot(st){
+  return JSON.stringify({
+    s: Object.values(st.segments).map(s=>[s.id,s.lenGroup,s.parallelGroup,s.dashed]),
+    a: Object.values(st.angles).map(a=>[a.id,a.angGroup,a.isRight,a.active])
+  });
+}
+
+function applyRule(src, tgt, dryRun){
+  if(dryRun){
+    const clone = JSON.parse(JSON.stringify(state));
+    const before = factsSnapshot(state);
+    const r = matchAndApply(clone, src, tgt);
+    if(!r) return null;
+    r.changed = before !== factsSnapshot(clone);
+    return r;
+  }
+  return matchAndApply(state, src, tgt);
+}
+
+/* =====================================================================
+   渲染
+   ===================================================================== */
+const gCircles = () => $("layerCircles");
+const gSegments = () => $("layerSegments");
+const gAngles = () => $("layerAngles");
+const gPoints = () => $("layerPoints");
+const gFx = () => $("layerFx");
+const gDrag = () => $("layerDrag");
+
+function groupStyles(){
+  const lens = [], angs = [], pars = [];
+  for(const s of Object.values(state.segments)){
+    if(s.lenGroup) lens.push(s.lenGroup);
+    if(s.parallelGroup) pars.push(s.parallelGroup);
+  }
+  for(const a of Object.values(state.angles)) if(a.angGroup) angs.push(a.angGroup);
+  const mk = (arr) => {
+    const map = {};
+    [...new Set(arr)].sort().forEach((g,i)=>{ map[g]={color:PALETTE[i%PALETTE.length], count:Math.floor(i/PALETTE.length)+1}; });
+    return map;
+  };
+  return { len:mk(lens), ang:mk(angs), par:mk(pars) };
+}
+
+function render(){
+  const st = state;
+  const styles = groupStyles();
+  // 清空各图层
+  gCircles().innerHTML = "";
+  gSegments().innerHTML = "";
+  gAngles().innerHTML = "";
+  gPoints().innerHTML = "";
+
+  // 圆
+  for(const c of Object.values(st.circles)){
+    const o = st.points[c.center];
+    el("circle", {cx:o.x, cy:o.y, r:c.radius, fill:"none", stroke:"#3b4a63",
+      "stroke-width":1.4, "stroke-dasharray":"4,6", opacity:.7}, gCircles());
+  }
+
+  // 线段
+  for(const s of Object.values(st.segments)){
+    drawSegment(s, st, styles);
+  }
+
+  // 角
+  for(const a of Object.values(st.angles)){
+    drawAngle(a, st, styles);
+  }
+
+  // 点
+  for(const p of Object.values(st.points)){
+    drawPoint(p, st);
+  }
+
+  renderSlots();
+  renderHeader();
+}
+
+function segmentColor(s, styles){
+  if(s.dashed) return "#475569";
+  if(s.parallelGroup && styles.par[s.parallelGroup]) return styles.par[s.parallelGroup].color;
+  if(s.lenGroup && styles.len[s.lenGroup]) return styles.len[s.lenGroup].color;
+  return "#cbd5e1";
+}
+
+function drawSegment(s, st, styles){
+  const p1 = st.points[s.p1], p2 = st.points[s.p2];
+  const g = el("g", {"class":"element seg", "data-seg":s.id}, gSegments());
+  const col = segmentColor(s, styles);
+  el("line", {x1:p1.x, y1:p1.y, x2:p2.x, y2:p2.y,
+    stroke:col, "stroke-width": s.dashed?2.2:3.6, "stroke-linecap":"round",
+    "stroke-dasharray": s.dashed? "6,6": "none",
+    filter: s.dashed? "none":"url(#glow)", opacity: s.dashed? .6 : 1}, g);
+  if(!s.dashed){
+    if(s.lenGroup && styles.len[s.lenGroup]) drawLenRunes(g, s, p1, p2, styles.len[s.lenGroup]);
+    if(s.parallelGroup && styles.par[s.parallelGroup]) drawParArrows(g, s, p1, p2, styles.par[s.parallelGroup]);
+  }
+}
+
+function drawLenRunes(g, s, p1, p2, style){
+  const m = midPt(p1,p2);
+  const ang = segAngle(p1,p2);
+  const ux = Math.cos(ang), uy = Math.sin(ang);
+  const px = -uy, py = ux;  // 垂线方向
+  const n = style.count;
+  const spacing = 15;
+  const h = 10;
+  const total = (n-1)*spacing;
+  for(let i=0;i<n;i++){
+    const off = -total/2 + i*spacing;
+    const cx = m.x + ux*off, cy = m.y + uy*off;
+    el("line", {x1:cx-px*h, y1:cy-py*h, x2:cx+px*h, y2:cy+py*h,
+      stroke:style.color, "stroke-width":3, "stroke-linecap":"round", filter:"url(#glow)"}, g);
+  }
+}
+
+function drawParArrows(g, s, p1, p2, style){
+  const m = midPt(p1,p2);
+  const ang = segAngle(p1,p2);
+  const ux = Math.cos(ang), uy = Math.sin(ang);
+  const px = -uy, py = ux;
+  const n = style.count;
+  const spacing = 18, len = 11;
+  const total = (n-1)*spacing;
+  for(let i=0;i<n;i++){
+    const off = -total/2 + i*spacing;
+    const cx = m.x + ux*off, cy = m.y + uy*off;
+    const tipX = cx + ux*len*0.6, tipY = cy + uy*len*0.6;
+    const b1x = cx - ux*len*0.6 + px*len*0.5, b1y = cy - uy*len*0.6 + py*len*0.5;
+    const b2x = cx - ux*len*0.6 - px*len*0.5, b2y = cy - uy*len*0.6 - py*len*0.5;
+    const path = el("path", {d:`M${b1x} ${b1y} L${tipX} ${tipY} L${b2x} ${b2y}`,
+      fill:"none", stroke:style.color, "stroke-width":3, "stroke-linecap":"round",
+      "stroke-linejoin":"round", filter:"url(#glow)"}, g);
+  }
+}
+
+function signedSweep(a1, a2){
+  let d = (a2 - a1) % (Math.PI*2);
+  if(d > Math.PI) d -= Math.PI*2;
+  if(d < -Math.PI) d += Math.PI*2;
+  return d;
+}
+
+function drawAngle(a, st, styles){
+  const v = st.points[a.vertex];
+  const p1 = st.points[a.p1], p2 = st.points[a.p2];
+  const a1 = Math.atan2(p1.y-v.y, p1.x-v.x);
+  const a2 = Math.atan2(p2.y-v.y, p2.x-v.x);
+  const sweep = signedSweep(a1, a2);
+  const g = el("g", {"class":"element ang", "data-ang":a.id}, gAngles());
+
+  if(a.active && a.isRight){
+    // 直角方框 ∟
+    const r = 22;
+    const u1x = Math.cos(a1), u1y = Math.sin(a1);
+    const u2x = Math.cos(a2), u2y = Math.sin(a2);
+    const pA = {x:v.x+u1x*r, y:v.y+u1y*r};
+    const pC = {x:v.x+u2x*r, y:v.y+u2y*r};
+    const pB = {x:pA.x+u2x*r, y:pA.y+u2y*r};
+    el("path", {d:`M${pA.x} ${pA.y} L${pB.x} ${pB.y} L${pC.x} ${pC.y}`,
+      fill:"none", stroke:"#fbbf24", "stroke-width":3.2, "stroke-linecap":"round",
+      "stroke-linejoin":"round", filter:"url(#glowStrong)"}, g);
+    return;
+  }
+
+  const style = (a.angGroup && styles.ang[a.angGroup]) || null;
+  const color = a.active ? (style ? style.color : "#94a3b8") : "#475569";
+  const arcs = (a.active && style) ? 2 : 1;
+  for(let k=0;k<arcs;k++){
+    const r = ARC_R - k*8;
+    const d = arcPath(v.x, v.y, r, a1, a1+sweep);
+    el("path", {d:d, fill:"none", stroke:color, "stroke-width":2.6,
+      "stroke-linecap":"round", "stroke-dasharray": a.active? "none":"5,5",
+      opacity: a.active? 1 : .55, filter: a.active? "url(#glow)":"none"}, g);
+  }
+}
+
+function arcPath(cx, cy, r, start, end){
+  const large = Math.abs(end-start) > Math.PI ? 1 : 0;
+  const sweepFlag = (end-start) >= 0 ? 1 : 0;
+  const x1 = cx + r*Math.cos(start), y1 = cy + r*Math.sin(start);
+  const x2 = cx + r*Math.cos(end),   y2 = cy + r*Math.sin(end);
+  return `M${x1} ${y1} A${r} ${r} 0 ${large} ${sweepFlag} ${x2} ${y2}`;
+}
+
+function drawPoint(p, st){
+  const g = el("g", {"class":"element point", "data-point":p.id}, gPoints());
+  if(p.isCircleCenter){
+    // 圆心十字
+    const r = 6;
+    el("circle", {cx:p.x, cy:p.y, r:r+4, fill:"none", stroke:"#22d3ee", "stroke-width":1.4,
+      opacity:.8, "stroke-dasharray":"2,3"}, g);
+    el("line", {x1:p.x-r, y1:p.y, x2:p.x+r, y2:p.y, stroke:"#22d3ee","stroke-width":2, filter:"url(#glow)"}, g);
+    el("line", {x1:p.x, y1:p.y-r, x2:p.x, y2:p.y+r, stroke:"#22d3ee","stroke-width":2, filter:"url(#glow)"}, g);
+    el("circle", {cx:p.x, cy:p.y, r:3, fill:"#e0f2fe"}, g);
+  }else{
+    el("circle", {cx:p.x, cy:p.y, r:4.6, fill:"#e2e8f0", stroke:"#0f172a", "stroke-width":1.2}, g);
+  }
+  // 字母标签（与提示/目标槽对应）
+  const offX = p.isCircleCenter ? 14 : 13;
+  const offY = p.isCircleCenter ? 15 : -8;
+  const t = el("text", {x:p.x+offX, y:p.y+offY, "font-size":16, "font-weight":"700",
+    fill:"#fde68a", stroke:"#0b1220", "stroke-width":4, "paint-order":"stroke",
+    "font-family":"Segoe UI, PingFang SC, Microsoft YaHei, sans-serif"}, g);
+  t.textContent = p.id;
+  // 命中扩展区（透明）
+  el("circle", {cx:p.x, cy:p.y, r:16, fill:"transparent"}, g);
+}
+
+/* =====================================================================
+   交互：能量连线 (Drag-to-Connect)
+   ===================================================================== */
+const svg = $("board");
+
+function svgPoint(clientX, clientY){
+  const ctm = svg.getScreenCTM();
+  const pt = new DOMPoint(clientX, clientY);
+  const p = ctm ? pt.matrixTransform(ctm.inverse()) : pt;
+  return {x:p.x, y:p.y};
+}
+
+function anchorOf(type, id){
+  const st = state;
+  if(type==="point"){ const p=st.points[id]; return {x:p.x, y:p.y}; }
+  if(type==="segment"){ const s=st.segments[id]; return midPt(st.points[s.p1], st.points[s.p2]); }
+  if(type==="angle"){
+    const a=st.angles[id]; const v=st.points[a.vertex];
+    const p1=st.points[a.p1], p2=st.points[a.p2];
+    const a1=Math.atan2(p1.y-v.y,p1.x-v.x), a2=Math.atan2(p2.y-v.y,p2.x-v.x);
+    const mid = a1 + signedSweep(a1,a2)/2;
+    return {x:v.x+ARC_R*Math.cos(mid), y:v.y+ARC_R*Math.sin(mid)};
+  }
+  return {x:0,y:0};
+}
+
+function angleContains(ang, x, y){
+  const st = state; const v = st.points[ang.vertex];
+  const d = dist(v.x, v.y, x, y);
+  if(d > ARC_R+22 || d < ARC_R*0.28) return false;
+  const p1 = st.points[ang.p1], p2 = st.points[ang.p2];
+  const a = Math.atan2(y-v.y, x-v.x);
+  const a1 = Math.atan2(p1.y-v.y, p1.x-v.x);
+  const a2 = Math.atan2(p2.y-v.y, p2.x-v.x);
+  const sweep = signedSweep(a1, a2);
+  if(Math.abs(sweep) < 1e-6) return true;
+  let da = (a - a1) % (Math.PI*2);
+  if(da > Math.PI) da -= Math.PI*2;
+  if(da < -Math.PI) da += Math.PI*2;
+  if(sweep > 0) return da >= -0.05 && da <= sweep + 0.05;
+  return da <= 0.05 && da >= sweep - 0.05;
+}
+
+function hitTest(x, y){
+  const st = state;
+  // 点优先（仅圆心与圆周点可交互，普通顶点只是视觉端点，落到边/角）
+  let best = null, bestD = 15;
+  for(const p of Object.values(st.points)){
+    if(!p.isCircleCenter && !p.onCircle) continue;
+    const d = dist(p.x, p.y, x, y);
+    if(d < bestD){ bestD = d; best = {type:"point", id:p.id}; }
+  }
+  if(best) return best;
+  // 角
+  for(const a of Object.values(st.angles)){
+    if(angleContains(a, x, y)) return {type:"angle", id:a.id};
+  }
+  // 线段
+  let bestSeg = null, bestSegD = 13;
+  for(const s of Object.values(st.segments)){
+    const p1 = st.points[s.p1], p2 = st.points[s.p2];
+    const d = pointSegDist(x, y, p1, p2);
+    if(d < bestSegD){ bestSegD = d; bestSeg = {type:"segment", id:s.id}; }
+  }
+  return bestSeg;
+}
+
+function pointSegDist(px, py, a, b){
+  const dx = b.x-a.x, dy = b.y-a.y;
+  const len2 = dx*dx+dy*dy;
+  let t = len2 ? ((px-a.x)*dx + (py-a.y)*dy)/len2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  const cx = a.x + t*dx, cy = a.y + t*dy;
+  return dist(px, py, cx, cy);
+}
+
+function isSource(el){
+  if(!el) return false;
+  if(el.type==="point"){ const p = state.points[el.id]; return !!(p.isCircleCenter || p.onCircle); }
+  if(el.type==="segment") return !state.segments[el.id].dashed;
+  if(el.type==="angle") return state.angles[el.id].active;
+  return false;
+}
+
+function renderDragLine(src, pt){
+  const g = gDrag(); g.innerHTML = "";
+  const a = anchorOf(src.type, src.id);
+  el("line", {x1:a.x, y1:a.y, x2:pt.x, y2:pt.y, stroke:"#fbbf24", "stroke-width":3,
+    "stroke-dasharray":"7,6", "stroke-linecap":"round", filter:"url(#glowStrong)", class:"fx-arc"}, g);
+  el("circle", {cx:a.x, cy:a.y, r:8, fill:"none", stroke:"#fbbf24", "stroke-width":2, filter:"url(#glowStrong)"}, g);
+  el("circle", {cx:pt.x, cy:pt.y, r:7, fill:"none", stroke:"#fde68a", "stroke-width":2, filter:"url(#glow)"}, g);
+}
+
+function clearDrag(){ gDrag().innerHTML = ""; }
+
+/* ---------- 因果动画 ---------- */
+function animateCausal(result){
+  const a0 = anchorOf(result.cause[0].type, result.cause[0].id);
+  const a1 = result.cause[1] ? anchorOf(result.cause[1].type, result.cause[1].id) : a0;
+  const causeAnchor = midPt(a0, a1);   // 两个“原因”元素的中心作为起点
+  const fx = gFx();
+  const targets = result.effects && result.effects.length ? result.effects : [];
+  // 高亮效果元素
+  for(const e of targets){
+    flashElement(e);
+  }
+  for(const e of targets){
+    const to = anchorOf(e.type, e.id);
+    drawArc(causeAnchor, to, "#fbbf24", fx);
+  }
+  if(!targets.length){
+    // 没有新元素时，仍在两因之间画一道确认弧
+    const to = anchorOf(result.cause[1].type, result.cause[1].id);
+    drawArc(causeAnchor, to, "#fde68a", fx);
+  }
+}
+
+function drawArc(from, to, color, fx){
+  const mx = (from.x+to.x)/2, my = (from.y+to.y)/2;
+  const dx = to.x-from.x, dy = to.y-from.y;
+  const len = Math.hypot(dx,dy) || 1;
+  const nx = -dy/len, ny = dx/len;
+  const bulge = Math.min(60, len*0.45);
+  const cx = mx + nx*bulge, cy = my + ny*bulge;
+  const path = el("path", {d:`M${from.x} ${from.y} Q${cx} ${cy} ${to.x} ${to.y}`,
+    fill:"none", stroke:color, "stroke-width":3.5, "stroke-linecap":"round",
+    filter:"url(#glowStrong)", pathLength:"1", class:"fx-arc"}, fx);
+  path.style.strokeDasharray = "1";
+  path.style.strokeDashoffset = "1";
+  path.animate(
+    [{strokeDashoffset:"1"},{strokeDashoffset:"0"}],
+    {duration:520, easing:"cubic-bezier(.2,.7,.3,1)"}
+  );
+  setTimeout(()=> path.remove(), 1050);
+}
+
+function flashElement(e){
+  const id = e.id;
+  const sel = e.type==="angle" ? `[data-ang="${id}"]` :
+               e.type==="segment" ? `[data-seg="${id}"]` :
+               e.type==="point" ? `[data-point="${id}"]` : null;
+  if(!sel) return;
+  const node = svg.querySelector(sel);
+  if(!node) return;
+  const r = el("circle", {cx:0, cy:0, r:16, fill:"none", stroke:"#fde68a",
+    "stroke-width":2.5, filter:"url(#glowStrong)", class:"fx-arc"}, gFx());
+  const a = anchorOf(e.type, e.id);
+  r.setAttribute("cx", a.x); r.setAttribute("cy", a.y);
+  r.animate(
+    [{transform:"scale(.6)", opacity:1},{transform:"scale(2)", opacity:0}],
+    {duration:650, easing:"ease-out"}
+  );
+  setTimeout(()=> r.remove(), 700);
+}
+
+function bounceBack(src){
+  const a = anchorOf(src.type, src.id);
+  const fx = gFx();
+  // 抖动：在源元素附近画一道快速收缩的弧
+  drawArc({x:a.x, y:a.y}, {x:a.x+14, y:a.y-14}, "#f87171", fx);
+  const node = svg.querySelector(
+    src.type==="angle" ? `[data-ang="${src.id}"]` :
+    src.type==="segment" ? `[data-seg="${src.id}"]` : `[data-point="${src.id}"]`
+  );
+  if(node){
+    node.animate(
+      [{transform:"translate(0,0)"},{transform:"translate(5px,0)"},{transform:"translate(-5px,0)"},
+       {transform:"translate(4px,0)"},{transform:"translate(0,0)"}],
+      {duration:260, easing:"ease-in-out"}
+    );
+  }
+}
+
+/* =====================================================================
+   游戏流程
+   ===================================================================== */
+function loadLevel(i){
+  levelIndex = i;
+  LEVEL = LEVELS[i];
+  state = initState(LEVEL);
+  won = false;
+  clearDrag();
+  gFx().innerHTML = "";
+  render();
+  $("hintText").textContent = INTROS[i] + "（按住元素拖线连接，卡住可点「💡 提示」）";
+  renderLevelTabs();
+  $("btnNext").style.display = (i < LEVELS.length-1) ? "" : "none";
+  $("win").classList.remove("show");
+}
+
+function renderHeader(){
+  $("levelDesc").innerHTML = `<b>第 ${LEVEL.id} 关 · ${LEVEL.title}</b>　${LEVEL.short}`;
+}
+
+function renderSlots(){
+  const box = $("slots"); box.innerHTML = "";
+  for(const slot of LEVEL.goal.slots){
+    const ok = slot.check(state);
+    const d = document.createElement("div");
+    d.className = "slot" + (ok ? " lit" : "");
+    d.innerHTML = `<span class="dot"></span><span>${slot.label}</span>`;
+    box.appendChild(d);
+  }
+}
+
+function renderLevelTabs(){
+  const box = $("lv"); box.innerHTML = "";
+  for(let i=0;i<LEVELS.length;i++){
+    const b = document.createElement("button");
+    b.className = "btn" + (i===levelIndex ? " on" : "");
+    b.textContent = (i+1);
+    b.title = "第"+(i+1)+"关："+LEVELS[i].title;
+    b.addEventListener("click", ()=> loadLevel(i));
+    box.appendChild(b);
+  }
+}
+
+function checkWin(){
+  if(won) return;
+  const all = LEVEL.goal.slots.every(s => s.check(state));
+  if(all){
+    won = true;
+    AudioSys.win();
+    const next = levelIndex < LEVELS.length-1;
+    $("winText").textContent = LEVEL.goal.title + " — 已全部点亮！" + (next ? " 继续挑战下一关吧。" : " 恭喜你通关全部 8 关！");
+    $("btnNext").style.display = next ? "" : "none";
+    $("win").classList.add("show");
+  }
+}
+
+function showToast(msg, kind){
+  const t = $("toast");
+  t.textContent = msg;
+  t.style.color = kind==="error" ? "#fca5a5" : "#fbbf24";
+  t.style.borderColor = kind==="error" ? "#7f1d1d" : "#b45309";
+  t.classList.add("show");
+  clearTimeout(t._t);
+  t._t = setTimeout(()=> t.classList.remove("show"), 1900);
+}
+
+function findValidMoves(){
+  const st = state;
+  const srcs = [];
+  for(const p of Object.values(st.points)) if(p.isCircleCenter || p.onCircle) srcs.push({type:"point", id:p.id});
+  for(const s of Object.values(st.segments)) if(!s.dashed) srcs.push({type:"segment", id:s.id});
+  for(const a of Object.values(st.angles)) if(a.active) srcs.push({type:"angle", id:a.id});
+  const tgts = [];
+  for(const p of Object.values(st.points)) if(p.isCircleCenter || p.onCircle) tgts.push({type:"point", id:p.id});
+  for(const s of Object.values(st.segments)) tgts.push({type:"segment", id:s.id});
+  for(const a of Object.values(st.angles)) tgts.push({type:"angle", id:a.id});
+  const moves = [];
+  for(const s of srcs){
+    for(const t of tgts){
+      if(s.type===t.type && s.id===t.id) continue;
+      const r = applyRule(s, t, true);
+      if(r && r.changed) moves.push({src:s, tgt:t, ruleId:r.ruleId, name:r.name, message:r.message});
+    }
+  }
+  return moves;
+}
+
+function hint(){
+  const moves = findValidMoves();
+  clearHintMark();
+  if(!moves.length){
+    showToast("已无可推进的连线（可能已通关）", "error");
+    return;
+  }
+  // 选择能点亮最多效果的步骤
+  moves.sort((a,b)=> {
+    const ra = applyRule(a.src,a.tgt,true), rb = applyRule(b.src,b.tgt,true);
+    return (rb.effects.length||0) - (ra.effects.length||0);
+  });
+  const m = moves[0];
+  const a1 = anchorOf(m.src.type, m.src.id);
+  const a2 = anchorOf(m.tgt.type, m.tgt.id);
+  const fx = gFx();
+  const mk = (anchor, color) => {
+    const r = el("circle", {cx:anchor.x, cy:anchor.y, r:13, fill:"none", stroke:color,
+      "stroke-width":2.6, filter:"url(#glowStrong)", class:"hint-mark"}, fx);
+    r.animate([{transform:"scale(.7)",opacity:.5},{transform:"scale(1.15)",opacity:1},{transform:"scale(.7)",opacity:.5}],
+      {duration:1200, iterations:Infinity});
+    return r;
+  };
+  mk(a1, "#22d3ee");
+  mk(a2, "#22d3ee");
+  el("line", {x1:a1.x, y1:a1.y, x2:a2.x, y2:a2.y, stroke:"#22d3ee", "stroke-width":2,
+    "stroke-dasharray":"6,6", opacity:.7, class:"hint-mark"}, fx);
+  $("hintText").textContent = `💡 提示：${m.message}（试着连接「${label(m.src)}」与「${label(m.tgt)}」）`;
+  AudioSys.chime();
+}
+
+function label(el){
+  if(el.type==="point") return "点 "+el.id;
+  if(el.type==="segment") return "线段 "+el.id;
+  if(el.type==="angle") return "∠"+angName(el);
+}
+
+function clearHintMark(){
+  const fx = gFx();
+  fx.querySelectorAll(".hint-mark").forEach(n=> n.remove());
+}
+
+/* =====================================================================
+   事件绑定
+   ===================================================================== */
+svg.addEventListener("pointerdown", (e)=>{
+  AudioSys.init();
+  const pt = svgPoint(e.clientX, e.clientY);
+  const elH = hitTest(pt.x, pt.y);
+  if(!elH || !isSource(elH)) return;
+  drag = {src:elH, pt:pt};
+  try{ svg.setPointerCapture(e.pointerId); }catch(err){}
+  AudioSys.stone();
+  renderDragLine(elH, pt);
+  e.preventDefault();
+});
+
+svg.addEventListener("pointermove", (e)=>{
+  if(!drag) return;
+  const pt = svgPoint(e.clientX, e.clientY);
+  drag.pt = pt;
+  renderDragLine(drag.src, pt);
+  e.preventDefault();
+});
+
+function endDrag(e){
+  if(!drag) return;
+  const pt = svgPoint(e.clientX, e.clientY);
+  const src = drag.src;
+  drag = null;
+  clearDrag();
+  const tgt = hitTest(pt.x, pt.y);
+  if(tgt){
+    const r = applyRule(src, tgt, false);
+    if(r){
+      AudioSys.rune();
+      const closureChanged = closureEqualApex(state);
+      render();
+      animateCausal(r);
+      showToast(r.message);
+      if(closureChanged){ AudioSys.chime(); }
+      clearHintMark();
+      checkWin();
+    }else{
+      AudioSys.error();
+      bounceBack(src);
+      showToast("未匹配任何公理，连线弹回", "error");
+    }
+  }
+}
+
+svg.addEventListener("pointerup", endDrag);
+svg.addEventListener("pointercancel", (e)=>{ drag=null; clearDrag(); });
+
+$("btnReset").addEventListener("click", ()=>{
+  AudioSys.init(); AudioSys.stone();
+  loadLevel(levelIndex);
+});
+$("btnHint").addEventListener("click", hint);
+$("btnSound").addEventListener("click", ()=>{
+  AudioSys.init();
+  AudioSys.enabled = !AudioSys.enabled;
+  if(AudioSys.master) AudioSys.master.gain.value = AudioSys.enabled ? 0.55 : 0;
+  $("btnSound").textContent = AudioSys.enabled ? "🔊 音效" : "🔇 静音";
+});
+$("btnNext").addEventListener("click", ()=>{
+  if(levelIndex < LEVELS.length-1){ loadLevel(levelIndex+1); }
+});
+$("btnAgain").addEventListener("click", ()=> loadLevel(levelIndex));
+$("btnWinClose").addEventListener("click", ()=> $("win").classList.remove("show"));
+
+/* 启动 */
+renderLevelTabs();
+loadLevel(0);
+</script>
+</body>
+</html>
