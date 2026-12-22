@@ -10657,18 +10657,9 @@ const BUILTIN_CURRICULUM = {
                   {
                     "vertices": [
                       "A",
-                      "B",
-                      "C",
-                      "D"
-                    ],
-                    "fill": true
-                  },
-                  {
-                    "vertices": [
-                      "B",
                       "F",
                       "G",
-                      "C"
+                      "D"
                     ],
                     "fill": true
                   }
@@ -10774,27 +10765,9 @@ const BUILTIN_CURRICULUM = {
                   {
                     "vertices": [
                       "A",
-                      "B",
-                      "C",
-                      "D"
-                    ],
-                    "fill": true
-                  },
-                  {
-                    "vertices": [
-                      "B",
-                      "F",
-                      "G",
-                      "C"
-                    ],
-                    "fill": true
-                  },
-                  {
-                    "vertices": [
-                      "F",
                       "I",
                       "J",
-                      "G"
+                      "D"
                     ],
                     "fill": true
                   }
@@ -10901,15 +10874,6 @@ const BUILTIN_CURRICULUM = {
                     "vertices": [
                       "A",
                       "B",
-                      "C",
-                      "D"
-                    ],
-                    "fill": true
-                  },
-                  {
-                    "vertices": [
-                      "D",
-                      "C",
                       "F",
                       "G"
                     ],
@@ -11017,27 +10981,9 @@ const BUILTIN_CURRICULUM = {
                   {
                     "vertices": [
                       "A",
-                      "B",
-                      "C",
-                      "D"
-                    ],
-                    "fill": true
-                  },
-                  {
-                    "vertices": [
-                      "B",
-                      "F",
-                      "G",
-                      "C"
-                    ],
-                    "fill": true
-                  },
-                  {
-                    "vertices": [
-                      "F",
                       "I",
                       "J",
-                      "G"
+                      "D"
                     ],
                     "fill": true
                   }
@@ -22459,6 +22405,13 @@ const BUILTIN_CURRICULUM = {
                     "color": "#f59e0b"
                   },
                   {
+                    "p1": "C",
+                    "vertex": "O",
+                    "p2": "D",
+                    "radius": 1.1,
+                    "color": "#f59e0b"
+                  },
+                  {
                     "p1": "B",
                     "vertex": "O",
                     "p2": "C",
@@ -22487,6 +22440,11 @@ const BUILTIN_CURRICULUM = {
                     "text": "邻补角(干扰)",
                     "x": -0.7818350787111097,
                     "y": 2.47966407194539
+                  },
+                  {
+                    "text": "∠2 ?",
+                    "x": -1.0348944293148254,
+                    "y": -0.3487006784950994
                   }
                 ]
               }
@@ -22878,7 +22836,7 @@ const BUILTIN_CURRICULUM = {
               "highlightIds": [
                 "lbl_a"
               ],
-              "formulaPrefix": "和 =",
+              "formulaPrefix": "∠1 + ∠2  =",
               "formulaSuffix": "°",
               "expectedAnswer": 180,
               "requireOperator": true,
@@ -22936,6 +22894,13 @@ const BUILTIN_CURRICULUM = {
                     "color": "#f59e0b"
                   },
                   {
+                    "p1": "C",
+                    "vertex": "O",
+                    "p2": "D",
+                    "radius": 1.1,
+                    "color": "#f59e0b"
+                  },
+                  {
                     "p1": "B",
                     "vertex": "O",
                     "p2": "C",
@@ -22952,7 +22917,18 @@ const BUILTIN_CURRICULUM = {
                     "y": 0.9177222981616737
                   }
                 ],
-                "extraAnnotations": []
+                "extraAnnotations": [
+                  {
+                    "text": "∠1",
+                    "x": -1,
+                    "y": -1
+                  },
+                  {
+                    "text": "∠2",
+                    "x": -1,
+                    "y": 1
+                  }
+                ]
               }
             },
             {
@@ -22961,7 +22937,7 @@ const BUILTIN_CURRICULUM = {
               "promptText": "两条直线相交，∠1 = 55°。求 ∠1 的邻补角与对顶角之差。",
               "hintText": "",
               "highlightIds": [],
-              "formulaPrefix": "差 =",
+              "formulaPrefix": "∠2 - ∠1 =",
               "formulaSuffix": "°",
               "expectedAnswer": 70,
               "requireOperator": true,
@@ -23019,6 +22995,13 @@ const BUILTIN_CURRICULUM = {
                     "color": "#f59e0b"
                   },
                   {
+                    "p1": "C",
+                    "vertex": "O",
+                    "p2": "D",
+                    "radius": 1.1,
+                    "color": "#f59e0b"
+                  },
+                  {
                     "p1": "B",
                     "vertex": "O",
                     "p2": "C",
@@ -23035,7 +23018,18 @@ const BUILTIN_CURRICULUM = {
                     "y": 0.7387977811760543
                   }
                 ],
-                "extraAnnotations": []
+                "extraAnnotations": [
+                  {
+                    "text": "∠1",
+                    "x": -1,
+                    "y": -0.5
+                  },
+                  {
+                    "text": "∠2",
+                    "x": -1,
+                    "y": 1
+                  }
+               ]
               }
             },
             {
@@ -27139,9 +27133,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "A",
+                    "p1": "C",
                     "vertex": "B",
-                    "p2": "C",
+                    "p2": "A",
                     "radius": 0.9,
                     "isRight": true,
                     "color": "#ef4444"
@@ -27480,9 +27474,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "A",
+                    "p1": "C",
                     "vertex": "B",
-                    "p2": "C",
+                    "p2": "A",
                     "radius": 0.9,
                     "isRight": true,
                     "color": "#ef4444"
@@ -27574,9 +27568,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "A",
+                    "p1": "C",
                     "vertex": "B",
-                    "p2": "C",
+                    "p2": "A",
                     "radius": 0.9,
                     "isRight": true,
                     "color": "#ef4444"
@@ -27668,9 +27662,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "A",
+                    "p1": "C",
                     "vertex": "B",
-                    "p2": "C",
+                    "p2": "A",
                     "radius": 0.9,
                     "isRight": true,
                     "color": "#ef4444"
@@ -27762,9 +27756,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "A",
+                    "p1": "C",
                     "vertex": "B",
-                    "p2": "C",
+                    "p2": "A",
                     "radius": 0.9,
                     "isRight": true,
                     "color": "#ef4444"
@@ -29016,9 +29010,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "A",
+                    "p1": "C",
                     "vertex": "B",
-                    "p2": "C",
+                    "p2": "A",
                     "radius": 0.9,
                     "isRight": true,
                     "color": "#ef4444"
@@ -35795,9 +35789,9 @@ const BUILTIN_CURRICULUM = {
                     "color": "#ef4444"
                   },
                   {
-                    "p1": "B",
+                    "p1": "A",
                     "vertex": "H",
-                    "p2": "A",
+                    "p2": "B",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#10b981"
@@ -35901,9 +35895,9 @@ const BUILTIN_CURRICULUM = {
                     "color": "#ef4444"
                   },
                   {
-                    "p1": "B",
+                    "p1": "A",
                     "vertex": "H",
-                    "p2": "A",
+                    "p2": "B",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#10b981"
@@ -36007,9 +36001,9 @@ const BUILTIN_CURRICULUM = {
                     "color": "#ef4444"
                   },
                   {
-                    "p1": "B",
+                    "p1": "A",
                     "vertex": "H",
-                    "p2": "A",
+                    "p2": "B",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#10b981"
@@ -36113,9 +36107,9 @@ const BUILTIN_CURRICULUM = {
                     "color": "#ef4444"
                   },
                   {
-                    "p1": "B",
+                    "p1": "A",
                     "vertex": "H",
-                    "p2": "A",
+                    "p2": "B",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#10b981"
@@ -36260,9 +36254,9 @@ const BUILTIN_CURRICULUM = {
                     "color": "#ef4444"
                   },
                   {
-                    "p1": "B",
+                    "p1": "A",
                     "vertex": "H",
-                    "p2": "A",
+                    "p2": "B",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#10b981"
@@ -36366,9 +36360,9 @@ const BUILTIN_CURRICULUM = {
                     "color": "#ef4444"
                   },
                   {
-                    "p1": "B",
+                    "p1": "A",
                     "vertex": "H",
-                    "p2": "A",
+                    "p2": "B",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#10b981"
@@ -36472,9 +36466,9 @@ const BUILTIN_CURRICULUM = {
                     "color": "#ef4444"
                   },
                   {
-                    "p1": "B",
+                    "p1": "A",
                     "vertex": "H",
-                    "p2": "A",
+                    "p2": "B",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#10b981"
@@ -36578,9 +36572,9 @@ const BUILTIN_CURRICULUM = {
                     "color": "#ef4444"
                   },
                   {
-                    "p1": "B",
+                    "p1": "A",
                     "vertex": "H",
-                    "p2": "A",
+                    "p2": "B",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#10b981"
@@ -36715,9 +36709,9 @@ const BUILTIN_CURRICULUM = {
                     "color": "#ef4444"
                   },
                   {
-                    "p1": "B",
+                    "p1": "A",
                     "vertex": "H",
-                    "p2": "A",
+                    "p2": "B",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#10b981"
@@ -36821,9 +36815,9 @@ const BUILTIN_CURRICULUM = {
                     "color": "#ef4444"
                   },
                   {
-                    "p1": "B",
+                    "p1": "A",
                     "vertex": "H",
-                    "p2": "A",
+                    "p2": "B",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#10b981"
@@ -36927,9 +36921,9 @@ const BUILTIN_CURRICULUM = {
                     "color": "#ef4444"
                   },
                   {
-                    "p1": "B",
+                    "p1": "A",
                     "vertex": "H",
-                    "p2": "A",
+                    "p2": "B",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#10b981"
@@ -37033,9 +37027,9 @@ const BUILTIN_CURRICULUM = {
                     "color": "#ef4444"
                   },
                   {
-                    "p1": "B",
+                    "p1": "A",
                     "vertex": "H",
-                    "p2": "A",
+                    "p2": "B",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#10b981"
@@ -37170,9 +37164,9 @@ const BUILTIN_CURRICULUM = {
                     "color": "#ef4444"
                   },
                   {
-                    "p1": "B",
+                    "p1": "A",
                     "vertex": "H",
-                    "p2": "A",
+                    "p2": "B",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#10b981"
@@ -37276,9 +37270,9 @@ const BUILTIN_CURRICULUM = {
                     "color": "#ef4444"
                   },
                   {
-                    "p1": "B",
+                    "p1": "A",
                     "vertex": "H",
-                    "p2": "A",
+                    "p2": "B",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#10b981"
@@ -37394,9 +37388,9 @@ const BUILTIN_CURRICULUM = {
                     "color": "#ef4444"
                   },
                   {
-                    "p1": "B",
+                    "p1": "A",
                     "vertex": "H",
-                    "p2": "A",
+                    "p2": "B",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#10b981"
@@ -37500,9 +37494,9 @@ const BUILTIN_CURRICULUM = {
                     "color": "#ef4444"
                   },
                   {
-                    "p1": "B",
+                    "p1": "A",
                     "vertex": "H",
-                    "p2": "A",
+                    "p2": "B",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#10b981"
@@ -37635,9 +37629,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "C",
+                    "p1": "B",
                     "vertex": "A",
-                    "p2": "B",
+                    "p2": "C",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#ef4444"
@@ -37732,9 +37726,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "C",
+                    "p1": "B",
                     "vertex": "A",
-                    "p2": "B",
+                    "p2": "C",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#ef4444"
@@ -37829,9 +37823,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "C",
+                    "p1": "B",
                     "vertex": "A",
-                    "p2": "B",
+                    "p2": "C",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#ef4444"
@@ -37926,9 +37920,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "C",
+                    "p1": "B",
                     "vertex": "A",
-                    "p2": "B",
+                    "p2": "C",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#ef4444"
@@ -38064,9 +38058,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "C",
+                    "p1": "B",
                     "vertex": "A",
-                    "p2": "B",
+                    "p2": "C",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#ef4444"
@@ -38161,9 +38155,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "C",
+                    "p1": "B",
                     "vertex": "A",
-                    "p2": "B",
+                    "p2": "C",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#ef4444"
@@ -38258,9 +38252,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "C",
+                    "p1": "B",
                     "vertex": "A",
-                    "p2": "B",
+                    "p2": "C",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#ef4444"
@@ -38355,9 +38349,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "C",
+                    "p1": "B",
                     "vertex": "A",
-                    "p2": "B",
+                    "p2": "C",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#ef4444"
@@ -38493,9 +38487,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "C",
+                    "p1": "B",
                     "vertex": "A",
-                    "p2": "B",
+                    "p2": "C",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#ef4444"
@@ -38590,9 +38584,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "C",
+                    "p1": "B",
                     "vertex": "A",
-                    "p2": "B",
+                    "p2": "C",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#ef4444"
@@ -38687,9 +38681,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "C",
+                    "p1": "B",
                     "vertex": "A",
-                    "p2": "B",
+                    "p2": "C",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#ef4444"
@@ -38784,9 +38778,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "C",
+                    "p1": "B",
                     "vertex": "A",
-                    "p2": "B",
+                    "p2": "C",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#ef4444"
@@ -38922,9 +38916,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "C",
+                    "p1": "B",
                     "vertex": "A",
-                    "p2": "B",
+                    "p2": "C",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#ef4444"
@@ -39019,9 +39013,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "C",
+                    "p1": "B",
                     "vertex": "A",
-                    "p2": "B",
+                    "p2": "C",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#ef4444"
@@ -39116,9 +39110,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "C",
+                    "p1": "B",
                     "vertex": "A",
-                    "p2": "B",
+                    "p2": "C",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#ef4444"
@@ -39213,9 +39207,9 @@ const BUILTIN_CURRICULUM = {
                 "segments": [],
                 "angles": [
                   {
-                    "p1": "C",
+                    "p1": "B",
                     "vertex": "A",
-                    "p2": "B",
+                    "p2": "C",
                     "radius": 0.6,
                     "isRight": true,
                     "color": "#ef4444"
