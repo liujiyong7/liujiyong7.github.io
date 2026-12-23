@@ -189,30 +189,35 @@
     display:flex; align-items:center; flex-wrap:wrap; gap:7px;
     padding:14px; border-radius:14px; background:#f6f9ff; border:2px solid #dbe4f3; min-height:58px;
   }
-  .rchip{
-    display:inline-flex; align-items:center; gap:6px; font-weight:800; font-size:20px;
-    border-radius:12px; padding:7px 11px; color:var(--blue2); background:#dbeafe;
-    border:2px solid #bfdbfe; transition:transform .1s;
+  .rchip.num{
+    display:inline-flex; align-items:center; justify-content:center;
+    min-width:40px; min-height:40px; font-weight:800; font-size:20px;
+    border-radius:11px; padding:6px 11px; color:var(--blue2);
+    background:#fff; border:2px solid #c7d8f5; transition:transform .12s;
   }
-  .rchip .rops{ color:#92400e; background:#fef3c7; border-radius:7px; padding:0 7px; font-size:18px; }
-  .rchip.num{ background:#fff; border-color:#c7d8f5; }
-  .rchip.op.hot{
-    background:#fff7e6; border-color:var(--gold); color:#b45309; cursor:pointer;
-    box-shadow:0 0 0 3px rgba(245,158,11,.22); animation:hotGlow 1.4s ease-in-out infinite;
+  .rchip.num.drag{ cursor:grab; border-color:#93c5fd; box-shadow:0 2px 0 rgba(147,197,253,.5); touch-action:none; }
+  .rchip.num.drag:hover{ border-color:var(--blue); }
+  .rchip.num.drag:active{ cursor:grabbing; }
+  .rchip.num.drop-valid{ border-color:var(--green); background:#dcfce7; box-shadow:0 0 0 3px rgba(22,163,74,.22); }
+  .rchip.num.drop-invalid{ border-color:var(--red); background:#fee2e2; box-shadow:0 0 0 3px rgba(220,38,38,.18); }
+  .rchip.num.drag-source{ opacity:.3; }
+  .rops{ color:#92400e; background:#fef3c7; border-radius:7px; padding:2px 8px; font-size:18px; font-weight:900; }
+  .paren{ font-weight:800; font-size:20px; color:#64748b; }
+  .num-ghost{
+    position:fixed; z-index:70; pointer-events:none;
+    display:inline-flex; align-items:center; justify-content:center;
+    min-width:40px; min-height:40px; font-weight:800; font-size:20px;
+    border-radius:11px; padding:6px 11px; color:var(--blue2);
+    background:#fff; border:2px solid var(--blue);
+    box-shadow:0 10px 22px rgba(0,0,0,.2); transform:scale(1.1);
   }
-  .rchip.op.hot::after{ content:"="; margin-left:2px; font-size:16px; color:var(--gold); font-weight:900; }
-  .rchip.op.hot:hover{ transform:scale(1.05); }
-  @keyframes hotGlow{ 0%,100%{ box-shadow:0 0 0 3px rgba(245,158,11,.18);} 50%{ box-shadow:0 0 0 7px rgba(245,158,11,.34);} }
 
-  .step-log{ margin-top:12px; display:flex; flex-direction:column; gap:5px; }
-  .step-title{ font-size:13px; font-weight:800; color:var(--muted); margin-bottom:2px; }
-  .stepline{
-    display:flex; align-items:center; gap:8px; font-size:16px; font-weight:700;
-    background:#f1f8f1; color:#14532d; border:1px solid #c7e7cf; border-radius:10px; padding:6px 12px;
-    animation:stepIn .3s ease;
-  }
-  .stepline .seq{ color:#64748b; }
-  .stepline .scheck{ color:var(--green); font-weight:900; margin-left:auto; }
+  .step-log{ margin-top:12px; }
+  .step-title{ font-size:13px; font-weight:800; color:var(--muted); margin-bottom:8px; }
+  .eq-chain{ display:grid; grid-template-columns:max-content max-content; column-gap:8px; row-gap:7px; justify-content:start; align-items:baseline; }
+  .eq-pre{ text-align:right; font-weight:800; color:var(--blue2); font-size:16px; white-space:nowrap; }
+  .eq-body{ font-weight:700; font-size:16px; color:#14532d; animation:stepIn .3s ease; }
+  .eq-body.answer{ color:var(--green2); font-weight:900; }
   @keyframes stepIn{ from{ opacity:0; transform:translateY(-6px);} to{ opacity:1; transform:none;} }
 
   /* toast */
@@ -300,7 +305,7 @@
       </div>
 
       <div id="reduceArea" hidden>
-        <div class="reduce-hint">👇 点击发光的算式块，一步一步算出最终结果</div>
+        <div class="reduce-hint">👇 拖动数字卡片，放到同一个运算符旁、要一起算的那个数字上</div>
         <div class="reduce-expr" id="reduceExpr"></div>
         <div class="f-actions">
           <button class="btn ghost" id="retypeBtn">↩ 重输算式</button>
@@ -356,7 +361,6 @@ const $ = id => document.getElementById(id);
  * 1. 内置题库（纯 JSON 数据驱动：章 → 关 → geometry/clickableLabels/keypad/answer）
  * ======================================================================== */
 const DEFAULT_KEYPAD = ["+","-","×","÷","清除","退格", "1","2","3","4","5","6","7","8","9","0","(",")"];
-/* const DEFAULT_KEYPAD = ["1","2","3","4","5","6","7","8","9","0","(",")","+","-","×","÷","清除","退格"]; */
 
 const BUILTIN_CURRICULUM = {
   "chapters": [
@@ -44332,60 +44336,104 @@ function fmtNum(n){
   return String(Math.round(n * 1000) / 1000);
 }
 
-function assignIds(node){
+/* 最小括号：仅当子式优先级低于父运算符，或 −/÷ 的右子式同优先级时才加括号 */
+function needsParen(node, parentOp, isRight){
+  if(!parentOp) return false;
+  const prec = (node.op === '+' || node.op === '-') ? 1 : 2;
+  const pp = (parentOp === '+' || parentOp === '-') ? 1 : 2;
+  if(prec < pp) return true;
+  if(prec === pp && isRight && (parentOp === '-' || parentOp === '÷')) return true;
+  return false;
+}
+
+/* 纯文本式子（用于竖式解题过程） */
+function treeToString(node, parentOp, isRight){
+  if(node.type === 'num') return fmtNum(node.value);
+  const inner = treeToString(node.left, node.op, false) + ' ' + node.op + ' ' + treeToString(node.right, node.op, true);
+  return needsParen(node, parentOp, isRight) ? '(' + inner + ')' : inner;
+}
+
+function assignIds(node, parent, side){
+  node._id = 'n' + (idCounter++);
+  idMap[node._id] = node;
+  node._parent = parent || null;
+  node._side = side || null;
   if(node.type === 'op'){
-    node._id = 'n' + (idCounter++);
-    idMap[node._id] = node;
-    assignIds(node.left);
-    assignIds(node.right);
+    assignIds(node.left, node, 'left');
+    assignIds(node.right, node, 'right');
   }
   return node;
 }
 
-function renderNode(node){
+/* 该数字是否可合并：其父运算符的另一侧也是数字 */
+function mergeableNum(node){
+  const p = node._parent;
+  if(!p || p.type !== 'op') return false;
+  const sib = (p.left === node) ? p.right : p.left;
+  return sib.type === 'num';
+}
+
+function renderNode(node, parentOp, isRight){
   if(node.type === 'num'){
-    return `<span class="rchip num">${fmtNum(node.value)}</span>`;
+    const drag = mergeableNum(node) ? ' drag' : '';
+    return `<span class="rchip num${drag}" data-nid="${node._id}">${fmtNum(node.value)}</span>`;
   }
-  const reducible = node.left.type === 'num' && node.right.type === 'num';
-  const inner = renderNode(node.left) + `<span class="rops">${node.op}</span>` + renderNode(node.right);
-  if(reducible){
-    return `<button class="rchip op hot" data-nid="${node._id}">${inner}</button>`;
-  }
-  return `<span class="rchip op">${inner}</span>`;
+  const inner = renderNode(node.left, node.op, false) +
+    `<span class="rops">${node.op}</span>` +
+    renderNode(node.right, node.op, true);
+  return needsParen(node, parentOp, isRight) ? `<span class="paren">(</span>${inner}<span class="paren">)</span>` : inner;
+}
+
+/* 竖式等式链：周长 C = (4 + 5) × 2
+                       = 9 × 2
+                       = 18 */
+function renderStepLog(){
+  const rows = [];
+  const initial = reduceSteps.length ? reduceSteps[0].before : treeToString(reduceTree);
+  rows.push({ pre: problem.formulaPrefix, expr: initial });
+  reduceSteps.forEach(s => rows.push({ pre: '', expr: s.after }));
+  const done = reduceTree.type === 'num';
+  $('stepLog').innerHTML =
+    `<div class="step-title">📝 解题过程</div><div class="eq-chain">` +
+    rows.map((r, i) => {
+      const last = done && i === rows.length - 1;
+      return `<span class="eq-pre">${r.pre}</span><span class="eq-body${last ? ' answer' : ''}">= ${r.expr}</span>`;
+    }).join('') +
+    `</div>`;
 }
 
 function renderReduce(){
   idCounter = 0; idMap = {};
-  assignIds(reduceTree);
-  $('reduceExpr').innerHTML = renderNode(reduceTree);
-  $('stepLog').innerHTML = `<div class="step-title">📝 解题过程</div>` + reduceSteps.map((s, i) =>
-    `<div class="stepline"><span>${s.from}</span><span class="seq">=</span><span>${fmtNum(s.to)}</span>` +
-    (i === reduceSteps.length - 1 ? `<span class="scheck">✓</span>` : '') + `</div>`
-  ).join('');
+  assignIds(reduceTree, null, null);
+  $('reduceExpr').innerHTML = renderNode(reduceTree, null, false);
+  renderStepLog();
 }
 
-function onReduceTap(nid){
-  const node = idMap[nid];
-  if(!node || node.type !== 'op') return;
-  if(node.left.type !== 'num' || node.right.type !== 'num') return;
-  const a = node.left.value, b = node.right.value;
+/* 把两个数字合并：要求它们同属一个运算符的左右两侧，结果由该运算符算出 */
+function mergePair(numA, numB){
+  const p = numA._parent;
+  if(!p || p.type !== 'op') return false;
+  if(p.left !== numA && p.right !== numA) return false;
+  if(p.left !== numB && p.right !== numB) return false;
+  const a = p.left.value, b = p.right.value, op = p.op;
   let v;
-  if(node.op === '+') v = a + b;
-  else if(node.op === '-') v = a - b;
-  else if(node.op === '×') v = a * b;
+  if(op === '+') v = a + b;
+  else if(op === '-') v = a - b;
+  else if(op === '×') v = a * b;
   else { // ÷
-    if(b === 0){ toast('除数不能为 0，请重输算式', true); playInvalid(); return; }
+    if(b === 0){ toast('除数不能为 0，请重输算式', true); playInvalid(); return false; }
     v = a / b;
   }
-  const fromStr = fmtNum(a) + node.op + fmtNum(b);
-  reduceSteps.push({ from: fromStr, to: v });
-  node.type = 'num'; node.value = v;
-  delete node.op; delete node.left; delete node.right; delete node._id;
+  const before = treeToString(reduceTree);
+  p.type = 'num'; p.value = v;
+  delete p.op; delete p.left; delete p.right; delete p._id; delete p._parent; delete p._side;
+  reduceSteps.push({ before, after: treeToString(reduceTree) });
   renderReduce();
   playMerge();
   if(reduceTree.type === 'num'){
     setTimeout(() => checkAnswer(reduceTree.value), 220);
   }
+  return true;
 }
 
 function checkAnswer(val){
@@ -44855,11 +44903,80 @@ $('formulaLine').addEventListener('click', e => {
   renderFormula();
 });
 
-// 归约区（事件委托）
-$('reduceExpr').addEventListener('click', e => {
-  const btn = e.target.closest('[data-nid]');
-  if(btn) onReduceTap(btn.getAttribute('data-nid'));
-});
+// 归约区：拖拽数字卡片合并（DragonBox 式）
+let reduceDrag = null;
+
+function clearReduceHover(){
+  if(reduceDrag && reduceDrag.hover){
+    reduceDrag.hover.el.classList.remove('drop-valid', 'drop-invalid');
+    reduceDrag.hover = null;
+  }
+}
+
+function startReduceDrag(e){
+  if(stage !== 'reduce') return;
+  const el = e.target.closest('.rchip.num.drag[data-nid]');
+  if(!el) return;
+  const node = idMap[el.getAttribute('data-nid')];
+  if(!node || node.type !== 'num') return;
+  if(e.cancelable) e.preventDefault();
+  const r = el.getBoundingClientRect();
+  const ghost = el.cloneNode(true);
+  ghost.classList.remove('drag', 'drop-valid', 'drop-invalid');
+  ghost.classList.add('num-ghost');
+  ghost.style.left = r.left + 'px';
+  ghost.style.top = r.top + 'px';
+  document.body.appendChild(ghost);
+  reduceDrag = { node, el, ghost, startX: e.clientX, startY: e.clientY, moved: false, hover: null };
+  playPick();
+}
+
+function onReduceMove(e){
+  if(!reduceDrag) return;
+  const dx = e.clientX - reduceDrag.startX, dy = e.clientY - reduceDrag.startY;
+  if(!reduceDrag.moved && (dx*dx + dy*dy) > 16){
+    reduceDrag.moved = true;
+    reduceDrag.el.classList.add('drag-source');
+  }
+  if(reduceDrag.moved){
+    reduceDrag.ghost.style.left = (e.clientX - reduceDrag.ghost.offsetWidth / 2) + 'px';
+    reduceDrag.ghost.style.top = (e.clientY - reduceDrag.ghost.offsetHeight / 2) + 'px';
+  }
+  clearReduceHover();
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  if(under){
+    const t = under.closest('.rchip.num[data-nid]');
+    if(t && t !== reduceDrag.el){
+      const tNode = idMap[t.getAttribute('data-nid')];
+      const valid = !!(tNode && tNode.type === 'num' && tNode._parent === reduceDrag.node._parent);
+      t.classList.add(valid ? 'drop-valid' : 'drop-invalid');
+      reduceDrag.hover = { el: t, node: tNode, valid };
+    }
+  }
+  if(e.cancelable) e.preventDefault();
+}
+
+function onReduceUp(e){
+  if(!reduceDrag) return;
+  const { node, el, ghost, moved, hover } = reduceDrag;
+  reduceDrag = null;
+  el.classList.remove('drag-source');
+  if(hover) hover.el.classList.remove('drop-valid', 'drop-invalid');
+  if(ghost) ghost.remove();
+  if(!moved) return;
+  if(hover && hover.valid){ mergePair(node, hover.node); return; }
+  playInvalid();
+  if(hover){
+    toast('这两个数还不能合并：先算同一层括号里的两个数', true);
+  } else {
+    toast('把数字拖到同一个运算符旁、要一起算的那个数字上', true);
+  }
+}
+
+$('reduceExpr').addEventListener('pointerdown', startReduceDrag);
+window.addEventListener('pointermove', onReduceMove);
+window.addEventListener('pointerup', onReduceUp);
+window.addEventListener('pointercancel', onReduceUp);
 
 $('submitBtn').addEventListener('click', submitFormula);
 $('clearBtn').addEventListener('click', () => { tokens = []; pendingNum = ''; selIndex = -1; editNum = false; renderFormula(); playPick(); });
