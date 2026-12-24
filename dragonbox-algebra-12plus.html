@@ -1166,14 +1166,13 @@ function algRender(node, signDone){
       return `<span class="addgroup alg">${out}</span>`;
     }
     case 'MulGroup': {
-      let out = '';
-      node.factors.forEach((f, i)=>{
-        const neg = leadingSign(f) < 0;
-        const seg = algRender(f, true);
-        if(i === 0) out += ((neg && !signDone) ? '−' : '') + seg;
-        else out += '·' + (neg ? '−' : '') + seg;
-      });
-      return `<span class="mulgroup alg">${out}</span>`;
+      // 项的负号由上层 AddGroup 依据 leadingSign 统一渲染一次；
+      // 乘法组内部因子一律取“绝对值”（不再各自输出负号），
+      // 仅当整个乘法组作为根节点（signDone=false）且整体为负时，在最前面补一个负号，
+      // 避免「− a·(−b)」这类双重负号（会误读成 +ab）。
+      const out = node.factors.map(f => algRender(f, true)).join('·');
+      const neg = !signDone && leadingSign(node) < 0;
+      return `${neg ? '−' : ''}<span class="mulgroup alg">${out}</span>`;
     }
     case 'Fraction': {
       const pre = (leadingSign(node) < 0 && !signDone) ? '−' : '';
